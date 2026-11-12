@@ -83,9 +83,9 @@
 .attendance-review-surface .monthly-scroll td {
   height: 40px;
 }
-/* Shared compact sizing: content may grow, spare viewport width does not stretch columns. */
+/* Fill the report viewport; reserve compact, content-safe identity columns. */
 .attendance-review-surface :is(.hours-summary-scroll, .days-summary-scroll) table {
-  width: max-content;
+  width: 100%;
   min-width: 0;
   font-size: 13px;
 }
@@ -94,6 +94,10 @@
   min-width: 108px;
   padding: 12px 10px;
   line-height: 1.6;
+}
+/* Only header identity cells set width, so the merged footer cannot resize one column. */
+.attendance-review-surface :is(.hours-summary-scroll, .days-summary-scroll) thead th:nth-child(-n + 3) {
+  width: 1%;
 }
 .attendance-review-surface :is(.hours-summary-scroll, .days-summary-scroll) td {
   height: 44px;
