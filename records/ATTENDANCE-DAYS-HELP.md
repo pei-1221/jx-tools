@@ -15,3 +15,9 @@
 - 与基线Git树逐文件摘要核对，src/tests/scripts中除上述3个展示文件外没有修改。
 - 当前系统Chromium启动失败：socket() failed: Operation not permitted；实际浏览器点击、Esc、焦点恢复及窄屏滚动仍待用户验收，未宣称已通过。
 - 沿用V41数据保护和原导出；main未变，未部署网站。
+
+## 弹窗视觉修正
+
+用户反馈弹窗贴左上角、整体偏大。原因是Tailwind全局reset设置 margin:0，而弹窗没有显式恢复自动外边距。仅调整DayCalculationHelp和对应CSS：fixed/inset:0/margin:auto强制居中，宽880→800px，最大高度预留上下64px，收紧表格及段落间距；关闭按钮和底部按钮按确认图样式，说明文字精简为确认图版本，指标算法未改。
+
+修正后186项测试、lint、类型检查和构建通过，构建产物包含居中规则；范围外src/tests/scripts摘要与df87a7a一致。系统Chromium仍因socket权限限制无法启动，不能声称像素级实测一致，浏览器实际显示待用户核对。main不变，未部署。
