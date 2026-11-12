@@ -1,3 +1,4 @@
+import { hourReportColumnIndices } from '../domain/attendance-report-labels.ts'
 import { attendanceLabel } from '../domain/attendance-workbench/types.ts'
 import { hours } from '../domain/attendance-workbench/time.ts'
 import type { Cell } from '../domain/spreadsheet.ts'
@@ -69,7 +70,7 @@ export function summaryColumnIndices(
   expanded = false
 ): number[] {
   return expanded
-    ? header.map((_, i) => i)
+    ? hourReportColumnIndices(header)
     : [
         '工号',
         '姓名',
@@ -79,7 +80,6 @@ export function summaryColumnIndices(
         '因公外出小时',
         '认可工作合计小时',
         '休假合计小时',
-        '待核对天数',
         '完整性',
       ].map((heading) => header.indexOf(heading))
 }

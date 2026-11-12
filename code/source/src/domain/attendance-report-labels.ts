@@ -16,3 +16,8 @@ export function attendanceHeading(value: unknown): string {
 }
 export const hoursExplanation =
   '打卡记录工时：有效打卡覆盖的班次内时段。因公外出：按登记与班次交集计入，不与打卡重复。认可工时＝打卡记录工时＋因公外出；请假分类单列，待核对部分不自动补满。应出勤沿用日历，已确认的人工调整仅作用于对应员工和半天；各合计按原始秒数累加后换算小时，不计算薪资。'
+
+/** Hour reports omit day metrics without changing the shared calculated rows. */
+export function hourReportColumnIndices(headers: unknown[]): number[] {
+  return headers.flatMap((heading, i) => /天数$/.test(String(heading)) ? [] : [i])
+}

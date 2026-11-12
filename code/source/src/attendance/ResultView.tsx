@@ -433,7 +433,7 @@ export function ResultView({
             </table>
           </ReportScroll>
           <p className="review-table-guide hours-total-note">
-            合计统计当前筛选的全部员工，包含分页外记录；按员工日期统计待核对天数。导出仍为本月全部员工。
+            合计统计当前筛选的全部员工，包含分页外记录。导出仍为本月全部员工。
           </p>
           <div className="review-table-pagination">
             <span>

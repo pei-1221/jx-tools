@@ -1,7 +1,7 @@
 import type { Cell, ExportTable } from '../spreadsheet.ts'
 import type { AttendanceSource, AttendanceWorkspace } from './types.ts'
 import type { ReportSection } from '../xlsx-report.ts'
-import { attendanceHeading } from '../attendance-report-labels.ts'
+import { attendanceHeading, hourReportColumnIndices } from '../attendance-report-labels.ts'
 
 const kinds = (headers: Cell[]) => headers.map((h) => {
   const text = String(h)
@@ -68,7 +68,8 @@ export function attendanceExportTables(args: {
     sections.push({ titleRow: name ? headerRow - 1 : undefined, headerRow,
       endRow: hourRows.length, kinds: kinds(rows[0]) })
   }
-  add(undefined, summaryRows.map((row, i) => i ? [...row] : row.map(attendanceHeading)))
+  const hourColumns = hourReportColumnIndices(summaryRows[0])
+  add(undefined, summaryRows.map((row, i) => hourColumns.map((c) => i ? row[c] : attendanceHeading(row[c]))))
   add('逐日明细', detailRows.map((row, i) => i ? [...row] : row.map(attendanceHeading)))
   add('补充记录', [['工号', '日期', '类型', '开始', '结束', '原因'], ...w.supplements.map((n): Cell[] =>
     [n.employee, n.date, n.type === '外出' ? '因公外出' : n.type === '休息日确认' ? '确认休息' : n.type, n.start, n.end, n.reason])])

@@ -1,3 +1,4 @@
+import { summaryColumnIndices } from '../src/attendance/presentation.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
@@ -41,6 +42,23 @@ void test('exported headings match public hour labels while internal data column
   assert.ok(header >= 0)
   assert.ok(sheet[header].includes('认可工时(h)'))
   assert.ok(sheet[header].includes('请假(h)'))
-  assert.deepEqual(sheet[header + 1], reports.summaryRows[1])
+  assert.deepEqual(sheet[header + 1], reports.summaryRows[1].filter((_, i) => !/天数$/.test(String(reports.summaryRows[0][i]))))
+  assert.ok(sheet[header].every(h => !/天数$/.test(String(h))))
   assert.ok(reports.summaryRows[0].includes('打卡确认工时小时'))
+})
+
+void test('hour view hides all day metrics in both modes while retaining original indices and day statistics', () => {
+  const reports = makeAttendanceReports(source, days, '2026-10', workspace)
+  const before = structuredClone(reports)
+  for (const expanded of [false, true]) {
+    const indices = summaryColumnIndices(reports.summaryRows[0], expanded)
+    assert.ok(indices.every(i => i >= 0 && !/天数$/.test(String(reports.summaryRows[0][i]))))
+    assert.deepEqual(indices.slice(0, 3), [0, 1, 2])
+    assert.ok(indices.includes(11))
+  }
+  const expanded = summaryColumnIndices(reports.summaryRows[0], true)
+  assert.ok(expanded.includes(8) && expanded.includes(9))
+  assert.ok(reports.dayRows[0].includes('应出勤天数'))
+  assert.ok(reports.dayRows[0].includes('待核对天数'))
+  assert.deepEqual(reports, before)
 })
