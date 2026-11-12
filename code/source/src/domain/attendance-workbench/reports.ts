@@ -1,8 +1,8 @@
 import {
-  attendanceHeading,
   hoursExplanation,
 } from '../attendance-report-labels.ts'
-import type { Cell, ExportTable } from '../spreadsheet.ts'
+import { attendanceExportTables } from './export-layout.ts'
+import type { Cell } from '../spreadsheet.ts'
 import type {
   AttendanceSource,
   AttendanceWorkspace,
@@ -260,63 +260,7 @@ export function makeAttendanceReports(
       '不计算薪资；确认休息不增加工时；已确认的休假或因公外出仅调整该员工对应半天，其余沿用日历；历史“外出”按因公外出解释，须复核；有待核对事项的汇总未完整。',
     ],
   ]
-  const reportSheets: ExportTable[] = [
-    {
-      name: '考勤明细',
-      rows: [...metadata, [], ...monthlyRows],
-      columnWidths: [12, 14, 16, 8, ...dates.map(() => 9)],
-      merges:
-        w.rules.mode === 'four'
-          ? source.employees.flatMap((_, index) =>
-              [0, 1, 2].map((c) => ({
-                s: { r: metadata.length + 2 + index * 2, c },
-                e: { r: metadata.length + 3 + index * 2, c },
-              }))
-            )
-          : [],
-    },
-    {
-      name: '工时表',
-      columnWidths: detailRows[0].map((_, i) => (i < 3 ? 14 : 18)),
-      rows: [
-        ...metadata,
-        [],
-        ...summaryRows.map((row, index) =>
-          index === 0 ? row.map(attendanceHeading) : row
-        ),
-        [],
-        ['逐日明细（小时为展示值，月度按原始秒数汇总）'],
-        ...detailRows.map((row, index) =>
-          index === 0 ? row.map(attendanceHeading) : row
-        ),
-        [],
-        ['补充记录'],
-        ['工号', '日期', '类型', '开始', '结束', '原因'],
-        ...w.supplements.map((n) => [
-          n.employee,
-          n.date,
-          attendanceLabel(n.type),
-          n.start,
-          n.end,
-          n.reason,
-        ]),
-        [],
-        ['补充记录修改历史'],
-        ['时间', '操作', '修改前', '修改后'],
-        ...w.journal.map((j) => [
-          j.at,
-          j.action,
-          JSON.stringify(j.before ?? null),
-          JSON.stringify(j.after ?? null),
-        ]),
-      ] as Cell[][],
-    },
-  ]
-  reportSheets.push({
-    name: '天数统计',
-    columnWidths: dayRows[0].map(() => 16),
-    rows: [...metadata, ['天数口径', '每半天0.5天；混合半天保留小时，天数待确认；因公外出计入出勤，年假等计入休假合计。' + (w.rules.mode === 'two' && w.rules.lunch?.enabled ? '两卡班次按午休前后划分半天。' : '两卡班次按起止中点划分半天。')], [], ...dayRows],
-  })
+  const reportSheets = attendanceExportTables({ metadata, month, source, w, monthlyRows, summaryRows, detailRows, dayRows })
   return { detailRows, summaryRows, monthlyRows, reportSheets, dayRows, draft }
 }
 export function statusTone(statuses: DayStatus[]): string {

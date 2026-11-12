@@ -6,7 +6,7 @@ import { calculateWorkbench } from '../../src/domain/attendance-workbench/calcul
 import { makeAttendanceReports } from '../../src/domain/attendance-workbench/reports.ts'
 import type { DataVersion } from '../../src/domain/project.ts'
 
-export function baselineDigests() {
+export function baselineDigests(scope: 'all' | 'unchanged' = 'all') {
   const rows = JSON.parse(readFileSync(new URL('../fixtures/attendance-blocks.json', import.meta.url), 'utf8')) as DataVersion['rows']
   const data: DataVersion = { id: 'source', label: 'source', sheetName: 'Sheet1', rows,
     sourceRows: rows.slice(1).map((_, i) => i + 2), date1904: false, kind: 'source' }
@@ -23,7 +23,13 @@ export function baselineDigests() {
     ]
     const days = calculateWorkbench(source, '2026-10', w)
     const reports = makeAttendanceReports(source, days, '2026-10', w)
+    const projection = scope === 'all' ? { days, reports } : {
+      days, detailRows: reports.detailRows, monthlyRows: reports.monthlyRows, draft: reports.draft,
+      summaryRows: reports.summaryRows.map((row) => row.map((cell, i) =>
+        i === reports.summaryRows[0].indexOf('应出勤天数') ? null : cell)),
+      dayRows: reports.dayRows.map((row) => row.map((cell, i) => i === 3 ? null : cell)),
+    }
     return [(four ? 'four' : 'two') + (notes ? '-notes' : '-original'),
-      createHash('sha256').update(JSON.stringify({ days, reports })).digest('hex')]
+      createHash('sha256').update(JSON.stringify(projection)).digest('hex')]
   })))
 }

@@ -31,3 +31,7 @@ GitHub 是版本交接点。当前未配置定时轮询、自动合并、聊天�
 ## 用户指定基线的午休独立增量
 
 `work/attendance-lunch-only` 从 5de7c26 直接分出，仅增加“工时不计午休”及相关联动，不包含 e783cab 的其他改动。修改范围与179项检查结果见 [records/ATTENDANCE-LUNCH-ONLY.md](records/ATTENDANCE-LUNCH-ONLY.md)。后续以该分支的明确提交接续。
+
+## 工作日历应出勤与导出美化
+
+`work/attendance-export-calendar` 从已确认的 bfba267 午休独立版继续，只修正应出勤天数并美化导出。186项测试、类型检查和构建通过；浏览器及Excel/WPS实机仍待验收。范围和验证见 [records/ATTENDANCE-EXPORT-CALENDAR.md](records/ATTENDANCE-EXPORT-CALENDAR.md)。接续时核对具体提交，main与网站未改。

@@ -140,8 +140,8 @@ void test('hour and day exports share the lunch-adjusted calculation and rule sn
   w.supplements = [clock(), note()]
   const reports = makeAttendanceReports(s, calculateWorkbench(s, month, w), month, w)
   const book = read(exportTables(reports.reportSheets), { type: 'array' })
-  assert.deepEqual(book.SheetNames, ['考勤明细', '工时表', '天数统计'])
-  const rows = utils.sheet_to_json(book.Sheets['天数统计'], { header: 1 })
+  assert.deepEqual(book.SheetNames, ['使用说明', '考勤明细', '工时表', '天数统计'])
+  const rows = utils.sheet_to_json(book.Sheets['使用说明'], { header: 1 })
   assert.match(JSON.stringify(rows), /lunch.*enabled/)
   assert.match(JSON.stringify(rows), /午休前后/)
   assert.equal(reports.dayRows[1][0], '001')

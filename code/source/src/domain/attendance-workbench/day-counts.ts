@@ -1,4 +1,5 @@
 import type { AttendanceWorkspace, DayResult } from './types.ts'
+import { isRestDate } from './calendar.ts'
 import { leaveTypes } from './types.ts'
 import { halfDaySegments, shiftSegments } from './day-schedule.ts'
 import { intersect, length, seconds } from './time.ts'
@@ -13,6 +14,7 @@ export const dayCountHeaders = [
 export function dayCountResult(day: DayResult, w: AttendanceWorkspace) {
   const pending: number[] = []
   const counts = Array<number>(dayCountHeaders.length).fill(0)
+  counts[0] = isRestDate(day.date, w.rules) ? 0 : 1
   const active = day.workingIntervals
   for (const [halfIndex, half] of halfDaySegments(w).entries()) {
     const expected = length(active.map((interval) => intersect(interval, half)))
@@ -20,7 +22,6 @@ export function dayCountResult(day: DayResult, w: AttendanceWorkspace) {
       counts[11] += 0.5
       continue
     }
-    counts[0] += 0.5
     if (expected !== length([half])) {
       counts[12]++
       pending.push(halfIndex)

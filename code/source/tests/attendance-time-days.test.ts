@@ -228,7 +228,7 @@ void test('monthly day totals equal employee rows and export with the existing h
     assert.equal(total[i], reports.dayRows.slice(1, -1).reduce((n, row) => n + Number(row[i]), 0))
   }
   const book = read(exportTables(reports.reportSheets), { type: 'array' })
-  assert.deepEqual(book.SheetNames, ['考勤明细', '工时表', '天数统计'])
+  assert.deepEqual(book.SheetNames, ['使用说明', '考勤明细', '工时表', '天数统计'])
   assert.ok(JSON.stringify(utils.sheet_to_json(book.Sheets['天数统计'], { header: 1 })).includes('待确认半天数'))
 })
 

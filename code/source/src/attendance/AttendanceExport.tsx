@@ -103,7 +103,7 @@ export function AttendanceExport({
                 {t === 'monthly' ? '考勤明细' : t === 'days' ? '天数统计' : '工时表'}
               </button>
             ))}
-            <small>三张工作表 · 本月全部员工</small>
+            <small>四张工作表 · 本月全部员工</small>
           </div>
           <div className="export-report-title">
             <div>
@@ -223,7 +223,7 @@ export function AttendanceExport({
               </div>
             </dl>
             <p className="rule-help">
-              包含明细、工时与天数统计。
+              包含使用说明、考勤明细、工时与天数统计。
             </p>
             <div className="export-included">
               <b>✓</b>

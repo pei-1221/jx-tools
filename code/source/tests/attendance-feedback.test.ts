@@ -36,7 +36,7 @@ void test('filtered employee totals cover all their dates and accumulate seconds
   assert.equal(total[10], new Set(selected.filter(d => d.pending).map(d => d.employee + '|' + d.date)).size)
 })
 void test('exported headings match public hour labels while internal data columns and numeric values stay stable', () => {
-  const reports = makeAttendanceReports(source, days, '2026-10', workspace), sheet = reports.reportSheets[1].rows
+  const reports = makeAttendanceReports(source, days, '2026-10', workspace), sheet = reports.reportSheets.find((s) => s.name === '工时表')!.rows
   const header = sheet.findIndex(row => row[0] === '工号' && row.includes('打卡记录工时(h)'))
   assert.ok(header >= 0)
   assert.ok(sheet[header].includes('认可工时(h)'))
