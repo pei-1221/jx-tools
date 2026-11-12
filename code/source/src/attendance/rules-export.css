@@ -123,3 +123,15 @@
 .attendance-review-surface .bulk-panel {
   padding: 11px 15px;
 }
+
+/* Two-punch duty times and optional lunch share the approved desktop row. */
+.rule-two-times{grid-template-columns:1fr 1fr 2fr;align-items:end;gap:24px;}
+.rule-lunch{min-width:0;}
+.rule-layout .rule-lunch-switch{flex-direction:row;align-items:center;gap:8px;color:#213f66;margin-bottom:7px;cursor:pointer;}
+.rule-layout .rule-lunch-switch input{appearance:none;width:34px;height:20px;padding:0;border:0;border-radius:12px;background:#a5b3c8;flex:none;cursor:pointer;position:relative;}
+.rule-layout .rule-lunch-switch input::after{content:'';position:absolute;width:16px;height:16px;top:2px;left:2px;background:white;border-radius:50%;}
+.rule-layout .rule-lunch-switch input:checked{background:#3264ed;}
+.rule-layout .rule-lunch-switch input:checked::after{left:16px;}
+.rule-duty-summary{display:flex;gap:28px;flex-wrap:wrap;margin-top:14px;padding-top:10px;border-top:1px solid #dce5f3;color:#5f7694;font-size:12px;}
+@media(max-width:1200px){.rule-two-times{grid-template-columns:1fr 1fr;gap:14px;}.rule-lunch{grid-column:1 / -1;}}
+@media(max-width:480px){.rule-two-times{grid-template-columns:1fr;}.rule-lunch .rule-field-grid{grid-template-columns:1fr;}.rule-duty-summary{gap:8px;flex-direction:column;}}

@@ -8,7 +8,7 @@ import type {
 import { absenceTypes, leaveTypes } from './types.ts'
 import { isRestDate } from './calendar.ts'
 import { dayCountResult } from './day-counts.ts'
-import { shiftSegments, workingIntervals, validateScheduleRecord } from './day-schedule.ts'
+import { shiftSegments, workSegments, workingIntervals, validateScheduleRecord } from './day-schedule.ts'
 import { makeSessions } from './sessions.ts'
 import { validateRules, validateSupplements } from './rules.ts'
 import { intersect, length, monthDates, seconds, subtract } from './time.ts'
@@ -228,7 +228,10 @@ export function calculateWorkbench(
         if (earlySeconds) statuses.push('早退')
       }
       const restIssues = baseSegments.map((segment) => {
-        const remainingRest = subtract(segment, active)
+        const duty = r.mode === 'two' && r.lunch?.enabled
+          ? workSegments(r).map((part) => intersect(segment, part)).filter(([a, b]) => b > a)
+          : [segment]
+        const remainingRest = duty.flatMap((part) => subtract(part, active))
           .flatMap((interval) => subtract(interval, notes
             .filter((note) => note.type === '休息日确认')
             .map((note): Interval => [seconds(note.start), seconds(note.end)])))

@@ -27,3 +27,7 @@ GitHub 是版本交接点。当前未配置定时轮询、自动合并、聊天�
 ## 考勤增量分支
 
 `work/attendance-time-template-days` 的规则、实现、测试与待验收项目见 [records/ATTENDANCE-TIME-DAYS.md](records/ATTENDANCE-TIME-DAYS.md)。这是相对于 V41 的分支改动；浏览器与 Excel/WPS 交互仍待验收。接续时先核对远端该分支的具体提交。
+
+## 用户指定基线的午休独立增量
+
+`work/attendance-lunch-only` 从 5de7c26 直接分出，仅增加“工时不计午休”及相关联动，不包含 e783cab 的其他改动。修改范围与179项检查结果见 [records/ATTENDANCE-LUNCH-ONLY.md](records/ATTENDANCE-LUNCH-ONLY.md)。后续以该分支的明确提交接续。

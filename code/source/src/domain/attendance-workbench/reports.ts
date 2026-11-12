@@ -315,7 +315,7 @@ export function makeAttendanceReports(
   reportSheets.push({
     name: '天数统计',
     columnWidths: dayRows[0].map(() => 16),
-    rows: [...metadata, ['天数口径', '每半天0.5天；混合半天保留小时，天数待确认；因公外出计入出勤，年假等计入休假合计。两卡班次按起止中点划分半天。'], [], ...dayRows],
+    rows: [...metadata, ['天数口径', '每半天0.5天；混合半天保留小时，天数待确认；因公外出计入出勤，年假等计入休假合计。' + (w.rules.mode === 'two' && w.rules.lunch?.enabled ? '两卡班次按午休前后划分半天。' : '两卡班次按起止中点划分半天。')], [], ...dayRows],
   })
   return { detailRows, summaryRows, monthlyRows, reportSheets, dayRows, draft }
 }

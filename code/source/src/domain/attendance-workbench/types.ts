@@ -75,6 +75,7 @@ export type AttendanceSource = {
 export type ShiftPoint = { scheduled: string; from: string; to: string }
 export type Rules = {
   mode: 'four' | 'two'
+  lunch?: { enabled: boolean; start: string; end: string }
   points: [ShiftPoint, ShiftPoint, ShiftPoint, ShiftPoint]
   noonFrom: string
   noonTo: string

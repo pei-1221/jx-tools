@@ -1,6 +1,7 @@
 import type { Rules } from './types.ts'
-import { monthDates, seconds } from './time.ts'
+import { monthDates, length } from './time.ts'
 import { validateRules } from './rules.ts'
+import { workSegments } from './day-schedule.ts'
 
 export function isRestDate(date: string, rules: Rules): boolean {
   return (
@@ -26,9 +27,7 @@ export function plannedAttendance(rules: Rules, month: string) {
   validateRules(rules)
   const dates = monthDates(month),
     workDays = dates.filter((d) => !isRestDate(d, rules)).length
-  const p = rules.points.map((p) => seconds(p.scheduled))
-  const dailySeconds =
-    rules.mode === 'four' ? p[1] - p[0] + p[3] - p[2] : p[3] - p[0]
+  const dailySeconds = length(workSegments(rules))
   return {
     workDays,
     restDays: dates.length - workDays,
