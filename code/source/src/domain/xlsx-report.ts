@@ -60,6 +60,13 @@ export function formatReports(bytes: Uint8Array, tables: Table[]): Uint8Array {
       if (n > 3 && !headerRows.has(n) && layout.kind !== 'calendar') {
         const lines = Math.max(1, ...values.map((v, c) => typeof v === 'string' ? Math.ceil(v.length / Math.max(8, table.columnWidths?.[c] ?? 19)) : 1))
         ht = Math.min(409, Math.max(ht, lines * 16 + 6))
+        // Only the appended day explanation needs Chinese-aware wrapping height.
+        const last = values.length - 1
+        if (layout.kind === 'days' && table.rows[2]?.[last] === '说明') {
+          const width = Array.from(String(values[last] ?? '')).reduce((n, ch) => n + (ch.charCodeAt(0) > 255 ? 2 : 1), 0)
+          const noteLines = Math.ceil(width / Math.max(8, (table.columnWidths?.[last] ?? 90) - 4))
+          ht = Math.min(409, Math.max(ht, noteLines * 16 + 6))
+        }
       }
       return '<row r="' + row + '"' + attrs.replace(/ (?:ht|customHeight)="[^"]*"/g, '') + ' ht="' + ht + '" customHeight="1">'
     })

@@ -11,12 +11,31 @@ const kinds = (headers: Cell[]) => headers.map((h) => {
   return 'text' as const
 })
 
+/** Read existing day totals only; do not reclassify attendance or alter web rows. */
+function dayExplanation(row: Cell[], headers: Cell[]): string {
+  const value = (name: string) => Number(row[headers.indexOf(name)] ?? 0)
+  const leave = ['一般请假', '年假', '调休', '病假', '事假', '其他假']
+    .filter((name) => value(name + '天数') > 0)
+    .map((name) => name + value(name + '天数') + '天')
+  const parts = [
+    '应出勤' + value('应出勤天数') + '天',
+    '实际出勤' + value('出勤天数') + '天（含因公外出' + value('因公外出天数') + '天）',
+    '休息' + value('休息天数') + '天',
+    '休假' + value('休假合计天数') + '天' + (leave.length ? '（' + leave.join('，') + '）' : ''),
+  ]
+  if (value('登记旷工天数')) parts.push('登记旷工' + value('登记旷工天数') + '天')
+  if (value('待确认半天数')) parts.push('待确认' + value('待确认半天数') + '个半天')
+  if (value('待核对天数')) parts.push('待核对' + value('待核对天数') + '天')
+  return parts.join('；') + '。'
+}
+
 /** Export presentation only: source matrices and attendance decisions stay untouched. */
 export function attendanceExportTables(args: {
   metadata: Cell[][]; month: string; source: AttendanceSource; w: AttendanceWorkspace
   monthlyRows: Cell[][]; summaryRows: Cell[][]; detailRows: Cell[][]; dayRows: Cell[][]
 }): ExportTable[] {
   const { metadata, month, source, w, monthlyRows, summaryRows, detailRows, dayRows } = args
+  const explainedDays = dayRows.map((row, i) => [...row, i ? dayExplanation(row, dayRows[0]) : '说明'])
   const title = (name: string) => [[month + ' ' + name], []] as Cell[][]
   const dayPolicy = '每半天0.5天；混合半天保留小时，天数待确认；因公外出计入出勤，年假等计入休假合计。' +
     (w.rules.mode === 'two' && w.rules.lunch?.enabled ? '两卡班次按午休前后划分半天。' : '两卡班次按起止中点划分半天。')
@@ -63,9 +82,9 @@ export function attendanceExportTables(args: {
     calendar,
     { name: '工时表', rows: hourRows, columnWidths: Array.from({ length: columns }, (_, i) => i < 3 ? [12, 14, 16][i] : 19),
       report: { kind: 'hours', columns, freezeColumns: 3, sections } },
-    { name: '天数统计', rows: [...title('天数统计'), ...dayRows],
-      columnWidths: dayRows[0].map((_, i) => i < 3 ? [12, 14, 16][i] : 17),
-      report: { kind: 'days', columns: dayRows[0].length, freezeColumns: 3,
-        sections: [{ headerRow: 3, endRow: 2 + dayRows.length, kinds: kinds(dayRows[0]) }] } },
+    { name: '天数统计', rows: [...title('天数统计'), ...explainedDays],
+      columnWidths: [...dayRows[0].map((_, i) => i < 3 ? [12, 14, 16][i] : 17), 90],
+      report: { kind: 'days', columns: explainedDays[0].length, freezeColumns: 3,
+        sections: [{ headerRow: 3, endRow: 2 + dayRows.length, kinds: kinds(explainedDays[0]) }] } },
   ]
 }

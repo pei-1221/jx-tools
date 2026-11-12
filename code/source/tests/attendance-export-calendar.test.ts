@@ -94,7 +94,8 @@ void test('exported summary and day values are exact numeric copies, preserving 
   const data = readWorksheet(book, '工时表')
   assert.deepEqual(data[3].slice(0, reports.summaryRows[1].length), reports.summaryRows[1])
   const dayData = readWorksheet(book, '天数统计')
-  assert.deepEqual(dayData[3], reports.dayRows[1])
+  assert.deepEqual(dayData[3].slice(0, reports.dayRows[1].length), reports.dayRows[1])
+  assert.equal(dayData[2].at(-1), '说明')
 })
 
 void test('XLSX stores styles, section bands, frozen identity columns, filters and repeat print headers', () => {
