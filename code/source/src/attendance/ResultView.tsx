@@ -289,7 +289,7 @@ export function ResultView({
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={3}>当前筛选合计</td>
+                  <td colSpan={3}>当前筛选合计 · {employees.length}人</td>
                   {dayColumns.filter((i) => i >= 3).map((i) => (
                     <td key={i}>
                       {String(filteredReports.dayRows.at(-1)![i] ?? '')}

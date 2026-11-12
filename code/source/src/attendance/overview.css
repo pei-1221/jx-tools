@@ -18,6 +18,7 @@
 .hours-explanation { background:#edf4ff; border:1px solid #dae6fa; border-radius:6px; padding:12px; font-size:12px; line-height:1.8; margin:12px 0; }
 .hours-explanation p { margin:5px 0; }
 .hours-summary-scroll tfoot td, .days-summary-scroll tfoot td { background:#eaf1ff; font-weight:600; border-top:2px solid #cfddf7; white-space:nowrap; }
+.hours-summary-scroll tfoot td[colspan="3"], .days-summary-scroll tfoot td[colspan="3"] { text-align:center; }
 .export-check-summary { margin:0 0 16px; }
 .export-check-summary .export-result-notice { display:block; margin-top:12px; }
 .export-check-summary .export-result-notice small { display:block; margin:8px 0; }
