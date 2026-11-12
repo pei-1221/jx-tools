@@ -199,10 +199,13 @@ export function BulkPanel({
                 '工号',
                 '姓名',
                 '日期',
+                '当天问题',
+                '原始打卡',
                 '类型',
                 '开始时间',
                 '结束时间',
                 '核实依据／原因',
+                '预计变化',
               ],
               ...preview.rows
                 .filter((r) => r.status !== '跳过')
@@ -211,7 +214,8 @@ export function BulkPanel({
                   applied && r.status === '通过' ? '已保存' : r.status,
                   r.errors.join('；') ||
                     (applied ? '已保存并更新考勤' : '校验通过，等待确认保存'),
-                  ...[0, 1, 2, 3, 4, 5, 6].map((i) => r.raw[i] ?? ''),
+                  ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => r.raw[i] ?? ''),
+                  r.effect ?? '',
                 ]),
             ]}
           />

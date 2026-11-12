@@ -2,7 +2,7 @@ import {
   attendanceHeading,
   hoursExplanation,
 } from '../attendance-report-labels.ts'
-import type { Cell } from '../spreadsheet.ts'
+import type { Cell, ExportTable } from '../spreadsheet.ts'
 import type {
   AttendanceSource,
   AttendanceWorkspace,
@@ -11,6 +11,7 @@ import type {
 } from './types.ts'
 import { attendanceLabel, leaveTypes, statusLabels } from './types.ts'
 import { sessionStatusText, sessionSymbol } from './sessions.ts'
+import { dayCountHeaders, dayCountRows } from './day-counts.ts'
 import { hours, monthDates, showTime } from './time.ts'
 export function statusText(day: DayResult, w: AttendanceWorkspace): string {
   return day.statuses.map((s) => w.symbols[s]).join('/')
@@ -101,7 +102,7 @@ export function makeAttendanceReports(
         d.rest ? 1 : 0,
         ...d.sessions.flatMap((session) => [
           sessionStatusText(session),
-          session.pending ? '待核对' : hours(session.workedSeconds),
+          session.issues.some((issue) => issue !== '半天天数待确认') ? '待核对' : hours(session.workedSeconds),
           hours(session.businessSeconds),
           hours(session.leaveSeconds),
           hours(session.recognizedSeconds),
@@ -141,6 +142,7 @@ export function makeAttendanceReports(
         hours(days.reduce((s, d) => s + d.leaveByTypeSeconds[type], 0))
       ),
       days.filter((d) => d.rest).length,
+      ...dayCountRows(days, w),
     ] as Cell[]
   })
   const totals: Cell[] = [
@@ -175,6 +177,7 @@ export function makeAttendanceReports(
       hours(results.reduce((s, d) => s + d.leaveByTypeSeconds[type], 0))
     ),
     results.filter((d) => d.rest).length,
+    ...dayCountRows(results, w),
   ]
   const summaryRows: Cell[][] = [
     [
@@ -196,6 +199,7 @@ export function makeAttendanceReports(
         type === '请假' ? '一般请假小时' : type + '小时'
       ),
       '休息日天数',
+      ...dayCountHeaders,
     ],
     ...summaries,
     totals,
@@ -218,7 +222,12 @@ export function makeAttendanceReports(
       ])
     ),
   ]
-  const draft = results.some((d) => d.pending)
+  const dayRows: Cell[][] = [
+    ['工号', '姓名', '部门', ...dayCountHeaders, '待核对天数'],
+    ...summaries.map((row) => [row[0], row[1], row[2], ...row.slice(-dayCountHeaders.length), row[10]]),
+    ['总计', '', '', ...dayCountRows(results, w), results.filter((d) => d.pending).length],
+  ]
+  const draft = results.some((d) => d.pending) || dayCountRows(results, w).at(-1)! > 0
   const metadata: Cell[][] = [
     [
       'JX 考勤报表',
@@ -248,10 +257,10 @@ export function makeAttendanceReports(
     ],
     [
       '说明',
-      '不计算薪资；休息日审核不会自动增加工时或加班；休息日不扣休假时长；历史“外出”按因公外出解释，须复核；有待核对事项的汇总未完整。',
+      '不计算薪资；确认休息不增加工时；已确认的休假或因公外出仅调整该员工对应半天，其余沿用日历；历史“外出”按因公外出解释，须复核；有待核对事项的汇总未完整。',
     ],
   ]
-  const reportSheets = [
+  const reportSheets: ExportTable[] = [
     {
       name: '考勤明细',
       rows: [...metadata, [], ...monthlyRows],
@@ -303,7 +312,12 @@ export function makeAttendanceReports(
       ] as Cell[][],
     },
   ]
-  return { detailRows, summaryRows, monthlyRows, reportSheets, draft }
+  reportSheets.push({
+    name: '天数统计',
+    columnWidths: dayRows[0].map(() => 16),
+    rows: [...metadata, ['天数口径', '每半天0.5天；混合半天保留小时，天数待确认；因公外出计入出勤，年假等计入休假合计。两卡班次按起止中点划分半天。'], [], ...dayRows],
+  })
+  return { detailRows, summaryRows, monthlyRows, reportSheets, dayRows, draft }
 }
 export function statusTone(statuses: DayStatus[]): string {
   return statuses.includes('待核对')

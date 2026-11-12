@@ -45,7 +45,7 @@ export type LeaveType = (typeof leaveTypes)[number]
 // Keep the historical value 外出 in saved projects; its public label is 因公外出.
 export const absenceTypes = [...leaveTypes, '外出', '旷工'] as const
 export function attendanceLabel(value: string): string {
-  return value === '外出' ? '因公外出' : value
+  return value === '外出' ? '因公外出' : value === '休息日确认' ? '确认休息' : value
 }
 export type SupplementType =
   (typeof absenceTypes)[number] | '补卡' | '加班' | '休息日确认'
@@ -94,6 +94,7 @@ export type Supplement = {
   start: string
   end: string
   reason: string
+  confirmSchedule?: true
 }
 export type JournalEntry = {
   at: string
@@ -126,6 +127,7 @@ export type SessionResult = {
 }
 export type DayResult = {
   sessions: SessionResult[]
+  workingIntervals: [number, number][]
   employee: string
   date: string
   rest: boolean

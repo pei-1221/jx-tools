@@ -22,34 +22,38 @@ export function makeSessions(
   selected: (SourcePunch | null)[],
   notes: Supplement[],
   rest: boolean,
-  dayIssues: string[]
+  dayIssues: string[],
+  working?: Interval[],
+  restIssues?: string[][]
 ): SessionResult[] {
   return segments.map((segment, index) => {
     const m = metrics[index]
+    const active = working?.map((interval) => intersect(segment, interval)) ?? (rest ? [] : [segment])
+    const sessionRest = !length(active)
     const overlap = (note: Supplement) =>
       length([intersect(segment, [seconds(note.start), seconds(note.end)])])
     const relevant = notes.filter((note) => overlap(note) > 0)
     const duration = (test: (note: Supplement) => boolean) =>
-      rest
+      sessionRest
         ? 0
         : length(
             relevant
               .filter(test)
-              .map((note) =>
-                intersect(segment, [seconds(note.start), seconds(note.end)])
-              )
+              .flatMap((note) => active.map((interval) =>
+                intersect(interval, [seconds(note.start), seconds(note.end)])))
+
           )
     const businessSeconds = duration((note) => note.type === '外出')
     const leaveSeconds = duration(
       (note) => note.type !== '外出' && note.type !== '旷工'
     )
-    const statuses: DayStatus[] = rest
+    const statuses: DayStatus[] = sessionRest
       ? ['休息']
       : relevant.map((note) => note.type as DayStatus)
-    const issues = rest
-      ? dayIssues.filter((issue) => issue.startsWith('休息日'))
-      : [...m.issues]
-    if (!rest) {
+    const issues = restIssues
+      ? [...m.issues, ...restIssues[index]]
+      : sessionRest ? dayIssues.filter((issue) => issue.startsWith('休息日')) : [...m.issues]
+    if (!sessionRest) {
       if (m.issues.some((issue) => issue.includes('缺卡')))
         statuses.push('缺卡')
       if (m.lateSeconds) statuses.push('迟到')
@@ -63,7 +67,7 @@ export function makeSessions(
       scheduled: segment,
       selected: [selected[pair[0]], selected[pair[1]]],
       statuses: [...new Set(statuses)],
-      partialStatuses: rest
+      partialStatuses: sessionRest
         ? []
         : [
             ...new Set(
@@ -74,7 +78,7 @@ export function makeSessions(
           ],
       issues,
       pending: issues.length > 0,
-      expectedSeconds: rest ? 0 : length([segment]),
+      expectedSeconds: length(active),
       workedSeconds: m.workedSeconds,
       businessSeconds,
       leaveSeconds,

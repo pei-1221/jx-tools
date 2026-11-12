@@ -78,6 +78,7 @@ export function validateSupplements(
       !validDate(note.date) ||
       !note.date.startsWith(month + '-') ||
       !note.reason?.trim() ||
+      (note.confirmSchedule !== undefined && note.confirmSchedule !== true) ||
       ![...absenceTypes, '补卡', '加班', '休息日确认'].includes(note.type)
     )
       throw Error('补充记录须有唯一编号、有效员工、本月日期、类型和原因。')
@@ -93,8 +94,8 @@ export function validateSupplements(
       if (
         note.type === '补卡' ||
         previous.type === '补卡' ||
-        note.type === '休息日确认' ||
-        previous.type === '休息日确认'
+        ((note.type === '休息日确认' || previous.type === '休息日确认') &&
+          !note.confirmSchedule && !previous.confirmSchedule)
       )
         continue
       if (Math.max(seconds(previous.start), a) < Math.min(seconds(previous.end), b))
@@ -143,7 +144,8 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
       !['id', 'employee', 'date', 'type', 'start', 'end', 'reason'].every(
         (k) => typeof s[k as keyof Supplement] === 'string'
       ) ||
-      ![...absenceTypes, '补卡', '加班', '休息日确认'].includes(s.type)
+      ![...absenceTypes, '补卡', '加班', '休息日确认'].includes(s.type) ||
+      (s.confirmSchedule !== undefined && s.confirmSchedule !== true)
     )
       throw Error('补充记录结构无效。')
   }
@@ -158,6 +160,7 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
           .every(
             (s) =>
               s &&
+              (s.confirmSchedule === undefined || s.confirmSchedule === true) &&
               ['id', 'employee', 'date', 'type', 'start', 'end', 'reason'].every(
                 (k) => typeof s[k as keyof Supplement] === 'string'
               )

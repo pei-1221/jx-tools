@@ -54,7 +54,7 @@ export function compactDailyHours(
           row[3],
           ...day.sessions.flatMap((session) => [
             session.statuses.map(attendanceLabel).join('/'),
-            session.pending ? '待核对' : hours(session.workedSeconds),
+            session.issues.some((issue) => issue !== '半天天数待确认') ? '待核对' : hours(session.workedSeconds),
           ]),
           hours(day.businessSeconds),
           hours(day.leaveSeconds),

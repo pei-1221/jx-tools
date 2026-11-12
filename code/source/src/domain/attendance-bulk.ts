@@ -11,12 +11,17 @@ import type {
 import { absenceTypes, attendanceLabel } from './attendance-workbench/types.ts'
 import { validateSupplements } from './attendance-workbench/rules.ts'
 import { saveSupplement } from './attendance-workbench/records.ts'
+import { calculateWorkbench } from './attendance-workbench/calculate.ts'
+import { scheduleChangeText, validateScheduleRecord } from './attendance-workbench/day-schedule.ts'
+import { isRestDate } from './attendance-workbench/calendar.ts'
 import { seconds, showTime } from './attendance-workbench/time.ts'
 
 export const bulkHeaders = [
   '工号',
   '姓名（参考）',
   '日期',
+  '当天问题',
+  '原始打卡',
   '类型',
   '开始时间',
   '结束时间',
@@ -32,6 +37,8 @@ export type BulkRow = {
   status: '通过' | '重复' | '错误' | '跳过'
   errors: string[]
   note?: Supplement
+  currentProblem?: string
+  effect?: string
 }
 export type BulkPreview = {
   rows: BulkRow[]
@@ -52,14 +59,14 @@ export async function bulkRulesKey(w: AttendanceWorkspace): Promise<string> {
 }
 const text = (v: Cell | undefined) => String(v ?? '').trim()
 const typeNames = [
-  ...absenceTypes,
-  '补卡',
-  '加班',
   '休息日确认',
+  '补卡',
+  ...absenceTypes,
+  '加班',
 ] as Supplement['type'][]
 function metadata(binding: BulkBinding, key: string): Cell[][] {
   return [
-    ['JX批量补充模板', '1'],
+    ['JX批量补充模板', '2'],
     ['项目ID', binding.projectId],
     ['输入版本', binding.inputId],
     ['考勤月份', binding.month],
@@ -131,6 +138,8 @@ export async function bulkTemplate(
         d.employee,
         source.employees.find((e) => e.id === d.employee)!.name,
         d.date,
+        d.issues.join('；') || d.statuses.map(attendanceLabel).join('／'),
+        d.punches.map((p) => showTime(p.seconds)).join(' '),
         '',
         '',
         '',
@@ -145,14 +154,31 @@ export async function bulkTemplate(
     },
     {
       name: '补充模板',
+      template: templateLayout(),
       rows: [
         ...info,
         bulkHeaders,
-        ...(targets.length ? targets : [['', '', '', '', '', '', '']]),
+        ...(targets.length ? targets : [['', '', '', '', '', '', '', '', '']]),
       ],
-      columnWidths: [18, 28, 20, 18, 20, 20, 65],
+      columnWidths: [16, 18, 16, 48, 50, 18, 16, 16, 55],
+    },
+    {
+      name: '填写示范',
+      rows: [
+        ['类型', '开始时间', '结束时间', '填写示例'],
+        ['确认休息', w.rules.points[0].scheduled, w.rules.points[3].scheduled, '按班次范围确认休息'],
+        ['补卡', w.rules.points[0].scheduled, w.rules.points[0].scheduled, '单个时间点，两列相同'],
+        ['年假', w.rules.points[0].scheduled, w.rules.mode === 'four' ? w.rules.points[1].scheduled : w.rules.points[3].scheduled, '按已批准的请假时间填写'],
+        ['因公外出', w.rules.points[0].scheduled, w.rules.points[3].scheduled, '按核实的外出时间填写'],
+        ['说明', '', '', '仅供参考，不参与导入；混合半天保留小时，天数待确认。'],
+      ],
+      columnWidths: [18, 16, 16, 65],
     },
   ]
+}
+function templateLayout() {
+  return { headerRow: 10, referenceColumns: 5, entryRows: 2010,
+    typeColumn: 'F', types: typeNames.map(attendanceLabel) }
 }
 function sameFact(a: Supplement, b: Supplement) {
   return (
@@ -183,33 +209,43 @@ export async function inspectBulk(
   const rows = readWorksheet(book, '补充模板'),
     key = await bulkRulesKey(w)
   const expected = metadata(binding, key)
+  const legacy = text(rows[0]?.[1]) === '1'
+  const headers = legacy ? bulkHeaders.filter((_, i) => i !== 3 && i !== 4) : bulkHeaders
+  const positions = legacy ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 5, 6, 7, 8]
+  const columnLetter = (column: number) => String.fromCharCode(65 + column)
+  const baseline = new Map(calculateWorkbench(source, binding.month, w).map((day) => [day.employee + '|' + day.date, day]))
   for (let row = 0; row < 10; row++)
-    for (let col = 0; col < 7; col++)
+    for (let col = 0; col < headers.length; col++)
       if (sheet[String.fromCharCode(65 + col) + (row + 1)]?.f)
         throw Error('模板身份信息或列名含公式，请重新导出模板。')
   for (let i = 0; i < 5; i++)
     if (
       text(rows[i]?.[0]) !== text(expected[i][0]) ||
-      text(rows[i]?.[1]) !== text(expected[i][1])
+      text(rows[i]?.[1]) !== (i === 0 && legacy ? '1' : text(expected[i][1]))
     )
       throw Error(
         '模板版本、项目、月份、输入数据或规则不匹配，请重新导出模板。'
       )
-  if (!bulkHeaders.every((h, i) => text(rows[9]?.[i]) === h))
+  if (!headers.every((h, i) => text(rows[9]?.[i]) === h))
     throw Error('模板列名或位置已变更，请保留第10行的原始列名。')
   if (
-    rows.slice(10).filter((row) => row.slice(3, 7).some((value) => text(value)))
+    rows.slice(10).filter((row) => positions.slice(3).some((col) => text(row[col])))
       .length > 2000
   )
     throw Error('单次最多2000条补充记录，请拆分模板。')
   const employees = new Map(source.employees.map((e) => [e.id, e]))
-  const result: BulkRow[] = rows.slice(10).map((raw, i) => {
+  const result: BulkRow[] = rows.slice(10).map((cells, i) => {
+    const raw = positions.map((col) => cells[col])
+    const day = baseline.get(text(raw[0]) + '|' + text(raw[2]))
+    const currentProblem = day?.issues.join('；') || day?.statuses.map(attendanceLabel).join('／') || ''
+    const display: Cell[] = [raw[0] ?? '', raw[1] ?? '', raw[2] ?? '', currentProblem,
+      day?.punches.map((p) => showTime(p.seconds)).join(' ') ?? '', ...raw.slice(3)]
     const row = i + 11,
-      item: BulkRow = { row, raw: raw.slice(0, 7), status: '通过', errors: [] }
+      item: BulkRow = { row, raw: display, status: '通过', errors: [], currentProblem }
     for (const col of [2, 4, 5]) {
       try {
         if (text(raw[col]))
-          item.raw[col] =
+          item.raw[col < 3 ? col : col + 2] =
             col === 2
               ? dateText(raw[col], !!book.Workbook?.WBProps?.date1904)
               : timeText(raw[col])
@@ -222,8 +258,8 @@ export async function inspectBulk(
       return item
     }
     try {
-      for (let c = 0; c < 7; c++) {
-        const address = String.fromCharCode(65 + c) + row
+      for (let c = 0; c < headers.length; c++) {
+        const address = columnLetter(c) + row
         if (sheet[address]?.f)
           throw Error(`单元格${address}含公式，请粘贴为值后导入。`)
       }
@@ -234,7 +270,7 @@ export async function inspectBulk(
           `姓名与工号不一致；系统姓名为${employee.name}，不会按姓名猜测工号。`
         )
       const type = (
-        text(raw[3]) === '因公外出' ? '外出' : text(raw[3])
+        text(raw[3]) === '因公外出' ? '外出' : text(raw[3]) === '确认休息' ? '休息日确认' : text(raw[3])
       ) as Supplement['type']
       if (!typeNames.includes(type))
         throw Error('补充类型无效，请按模板列出的类型填写。')
@@ -246,9 +282,12 @@ export async function inspectBulk(
         start: timeText(raw[4]),
         end: timeText(raw[5]),
         reason: text(raw[6]),
+        ...(!legacy ? { confirmSchedule: true as const } : {}),
       }
       validateSupplements([note], source.employees, binding.month)
+      validateScheduleRecord(w, note)
       item.note = note
+      item.effect = scheduleChangeText(w, isRestDate(note.date, w.rules), note)
     } catch (c) {
       item.status = '错误'
       item.errors.push(c instanceof Error ? c.message : '无法读取该行。')
@@ -316,6 +355,16 @@ export async function inspectBulk(
       }
     }
   for (const r of candidates) if (r.errors.length) r.status = '错误'
+  const additions = result.filter((r) => r.status === '通过').map((r) => r.note!)
+  if (additions.length) {
+    const nextDays = new Map(calculateWorkbench(source, binding.month, { ...w, supplements: [...w.supplements, ...additions] })
+      .map((day) => [day.employee + '|' + day.date, day]))
+    for (const row of result.filter((r) => r.status === '通过')) {
+      const day = nextDays.get(row.note!.employee + '|' + row.note!.date)!
+      row.effect += '；' + (day.issues.includes('半天天数待确认')
+        ? '混合半天，天数待确认' : day.pending ? day.issues.join('；') : '对应核对已完成')
+    }
+  }
   return {
     rows: result,
     binding,
@@ -355,7 +404,7 @@ export function bulkErrorTables(preview: BulkPreview): ExportTable[] {
           r.row,
           r.raw[0] ?? '',
           r.raw[2] ?? '',
-          r.raw[3] ?? '',
+          r.raw[5] ?? '',
           r.status,
           r.errors.join('；'),
         ]),
@@ -368,6 +417,7 @@ export function bulkErrorTables(preview: BulkPreview): ExportTable[] {
     },
     {
       name: '补充模板',
+      template: templateLayout(),
       rows: [
         ...preview.metadata,
         bulkHeaders,
@@ -375,13 +425,13 @@ export function bulkErrorTables(preview: BulkPreview): ExportTable[] {
           const raw = [...r.raw]
           if (r.note) {
             raw[2] = r.note.date
-            raw[4] = r.note.start
-            raw[5] = r.note.end
+            raw[6] = r.note.start
+            raw[7] = r.note.end
           }
           return raw
         }),
       ],
-      columnWidths: [18, 28, 20, 18, 20, 20, 65],
+      columnWidths: [16, 18, 16, 48, 50, 18, 16, 16, 55],
     },
   ]
 }

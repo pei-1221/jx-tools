@@ -76,7 +76,7 @@ export function Attendance({
   const workspace = state.workbench ?? defaultWorkspace(blocks)
   const [step, setStep] = useState(state.calculated && state.workbench ? 2 : 0),
     [selectedKey, setSelectedKey] = useState('')
-  const [reportTab, setReportTab] = useState<'monthly' | 'hours'>('monthly')
+  const [reportTab, setReportTab] = useState<'monthly' | 'days' | 'hours'>('monthly')
   const [selectedSession, setSelectedSession] = useState<number | undefined>()
   const [hoursOpen, setHoursOpen] = useState(false)
   const [bulkOpen, setBulkOpen] = useState(false)
@@ -227,7 +227,7 @@ export function Attendance({
           <p>
             {step === 1
               ? '先确认班次与工作日，其他规则可展开调整。'
-              : '最后检查两张报表，再下载到本设备。'}
+              : '核对明细、天数与工时后下载。'}
           </p>
         </div>
       )}

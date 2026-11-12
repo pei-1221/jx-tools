@@ -34,7 +34,7 @@ async function file(
   w = defaultWorkspace(true)
 ) {
   const tables = await bulkTemplate(binding, source, [], w)
-  tables[1].rows = [...tables[1].rows.slice(0, 10), ...rows]
+  tables[1].rows = [...tables[1].rows.slice(0, 10), ...rows.map((r) => [...r.slice(0, 3), '', '', ...r.slice(3)])]
   return exportTables(tables)
 }
 const inspect = async (
@@ -200,6 +200,8 @@ void test('Excel date/time numeric cells in 1904 system preserve dates and secon
     '001',
     '甲',
     serial,
+    '',
+    '',
     '错误类型',
     32401 / 86400,
     43200 / 86400,
@@ -217,10 +219,10 @@ void test('Excel date/time numeric cells in 1904 system preserve dates and secon
     w
   )
   assert.equal(p.rows[0].raw[2], '2026-10-12')
-  assert.equal(p.rows[0].raw[4], '09:00:01')
+  assert.equal(p.rows[0].raw[6], '09:00:01')
   assert.equal(p.rows[0].status, '错误')
   const fix = bulkErrorTables(p)
-  fix[1].rows[10][3] = '年假'
+  fix[1].rows[10][5] = '年假'
   const corrected = await inspectBulk(
     exportTables(fix),
     'c.xlsx',
@@ -234,7 +236,7 @@ void test('Excel date/time numeric cells in 1904 system preserve dates and secon
 void test('formula cells are rejected instead of trusting cached values', async () => {
   const w = defaultWorkspace(true),
     book = read(await file([row()], w), { type: 'array' })
-  book.Sheets['补充模板']['E11'] = { t: 's', v: '09:00', f: '"09:00"' }
+  book.Sheets['补充模板']['G11'] = { t: 's', v: '09:00', f: '"09:00"' }
   const p = await inspectBulk(
     new Uint8Array(write(book, { type: 'array', bookType: 'xlsx' })),
     't.xlsx',
@@ -243,7 +245,7 @@ void test('formula cells are rejected instead of trusting cached values', async 
     w
   )
   assert.equal(p.rows[0].status, '错误')
-  assert.match(p.rows[0].errors.join(), /E11含公式/)
+  assert.match(p.rows[0].errors.join(), /G11含公式/)
 })
 
 void test('punches already present in original data are duplicates with explicit provenance', async () => {

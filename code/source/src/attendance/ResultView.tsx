@@ -38,8 +38,8 @@ export function ResultView({
   onChange: (w: AttendanceWorkspace) => Promise<void>
   busy: boolean
   selectedKey?: string
-  tab: 'monthly' | 'hours'
-  onTab: (tab: 'monthly' | 'hours') => void
+  tab: 'monthly' | 'days' | 'hours'
+  onTab: (tab: 'monthly' | 'days' | 'hours') => void
   onToggleSidebar: () => void
   reportActions: ReactNode
 }) {
@@ -75,12 +75,15 @@ export function ResultView({
       results.some((d) => d.employee === e.id && match(d))
   )
   const included = new Set(employees.map((employee) => employee.id))
-  const filteredTotals = makeAttendanceReports(
+  const filteredReports = makeAttendanceReports(
     { ...source, employees },
     results.filter((day) => included.has(day.employee)),
     month,
     workspace
-  ).summaryRows.at(-1)!
+  )
+  const filteredTotals = filteredReports.summaryRows.at(-1)!
+  const dayColumns = reports.dayRows[0].map((_, i) => i).filter((i) =>
+    showBreakdown || [0, 1, 2, 3, 4, 5, 7, 12, 15, 16].includes(i))
   const dates = [...new Set(results.map((d) => d.date))]
   const currentPage = Math.min(
     page,
@@ -109,6 +112,10 @@ export function ResultView({
           onClick={() => onTab('monthly')}
         >
           月度考勤明细
+        </button>
+        <button role="tab" aria-selected={tab === 'days'}
+          className={tab === 'days' ? 'selected' : 'secondary'} onClick={() => onTab('days')}>
+          天数统计
         </button>
         <button
           role="tab"
@@ -239,6 +246,68 @@ export function ResultView({
                 disabled={(currentPage + 1) * pageSize >= employees.length}
                 onClick={() => setPage(currentPage + 1)}
               >
+                下一页 ›
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+      {tab === 'days' && (
+        <>
+          <div className="hours-view-options">
+            <button
+              className="secondary"
+              aria-pressed={showBreakdown}
+              onClick={() => setShowBreakdown(!showBreakdown)}
+            >
+              {showBreakdown ? '收起分类' : '展开分类'}
+            </button>
+          </div>
+          <ReportScroll className="days-summary-scroll">
+            <table>
+              <thead>
+                <tr>
+                  {dayColumns.map((i) => (
+                    <th key={i}>{String(reports.dayRows[0][i])}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {visibleEmployees.map((employee) => {
+                  const row = reports.dayRows.slice(1, -1)
+                    .find((item) => item[0] === employee.id)!
+                  return (
+                    <tr key={employee.id}>
+                      {dayColumns.map((i) => (
+                        <td key={i}>{String(row[i] ?? '')}</td>
+                      ))}
+                    </tr>
+                  )
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  {dayColumns.map((i) => (
+                    <td key={i}>
+                      {i === 0 ? '当前筛选合计'
+                        : String(filteredReports.dayRows.at(-1)![i] ?? '')}
+                    </td>
+                  ))}
+                </tr>
+              </tfoot>
+            </table>
+          </ReportScroll>
+          <div className="review-table-pagination">
+            <span>共 {employees.length} 人</span>
+            <div className="review-employee-pages">
+              <button className="secondary" disabled={!currentPage}
+                onClick={() => setPage(currentPage - 1)}>
+                ‹ 上一页
+              </button>
+              <span>{currentPage + 1}</span>
+              <button className="secondary"
+                disabled={(currentPage + 1) * pageSize >= employees.length}
+                onClick={() => setPage(currentPage + 1)}>
                 下一页 ›
               </button>
             </div>

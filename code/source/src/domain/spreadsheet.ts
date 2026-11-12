@@ -1,3 +1,5 @@
+import { formatTemplates } from './xlsx-template.ts'
+import type { TemplateLayout } from './xlsx-template.ts'
 import { read, SSF, utils, write } from 'xlsx'
 import type { WorkBook } from 'xlsx'
 import { checkFileSize, checkTableShape, limits } from './resource-limits.ts'
@@ -222,6 +224,7 @@ export type ExportTable = {
   name: string
   rows: Cell[][]
   columnWidths?: number[]
+  template?: TemplateLayout
   merges?: { s: { r: number; c: number }; e: { r: number; c: number } }[]
 }
 export function exportTables(tables: ExportTable[]): Uint8Array {
@@ -232,5 +235,5 @@ export function exportTables(tables: ExportTable[]): Uint8Array {
     if (table.merges) sheet['!merges'] = table.merges
     utils.book_append_sheet(workbook, sheet, table.name)
   }
-  return new Uint8Array(write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)
+  return formatTemplates(new Uint8Array(write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer), tables.map((table) => table.template))
 }

@@ -23,3 +23,7 @@ V41 源码版本 0.41.0；V40 基线提交标识及先前验证结果见 records
 ## 自动化边界
 
 GitHub 是版本交接点。当前未配置定时轮询、自动合并、聊天自动触发或部署。首次上传和每次提交必须如实说明已完成的动作；仓库写入权限本身不等于某个聊天具备全部 Git 工具。
+
+## 考勤增量分支
+
+`work/attendance-time-template-days` 的规则、实现、测试与待验收项目见 [records/ATTENDANCE-TIME-DAYS.md](records/ATTENDANCE-TIME-DAYS.md)。这是相对于 V41 的分支改动；浏览器与 Excel/WPS 交互仍待验收。接续时先核对远端该分支的具体提交。
