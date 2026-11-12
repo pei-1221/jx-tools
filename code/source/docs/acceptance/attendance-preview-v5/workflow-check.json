@@ -1,0 +1,211 @@
+{
+  "symbolGeometry": [
+    {
+      "width": 558,
+      "height": 1080,
+      "scrollWidth": 558,
+      "inputs": [
+        {
+          "x": 911,
+          "y": 395.109375,
+          "right": 1077,
+          "bottom": 433.109375
+        },
+        {
+          "x": 1089,
+          "y": 395.109375,
+          "right": 1255,
+          "bottom": 433.109375
+        },
+        {
+          "x": 1267,
+          "y": 395.109375,
+          "right": 1433,
+          "bottom": 433.109375
+        },
+        {
+          "x": 911,
+          "y": 468.109375,
+          "right": 1077,
+          "bottom": 506.109375
+        },
+        {
+          "x": 1089,
+          "y": 468.109375,
+          "right": 1255,
+          "bottom": 506.109375
+        },
+        {
+          "x": 1267,
+          "y": 468.109375,
+          "right": 1433,
+          "bottom": 506.109375
+        },
+        {
+          "x": 911,
+          "y": 541.109375,
+          "right": 1077,
+          "bottom": 579.109375
+        },
+        {
+          "x": 1089,
+          "y": 541.109375,
+          "right": 1255,
+          "bottom": 579.109375
+        },
+        {
+          "x": 1267,
+          "y": 541.109375,
+          "right": 1433,
+          "bottom": 579.109375
+        },
+        {
+          "x": 911,
+          "y": 614.109375,
+          "right": 1077,
+          "bottom": 652.109375
+        },
+        {
+          "x": 1089,
+          "y": 614.109375,
+          "right": 1255,
+          "bottom": 652.109375
+        },
+        {
+          "x": 1267,
+          "y": 614.109375,
+          "right": 1433,
+          "bottom": 652.109375
+        },
+        {
+          "x": 911,
+          "y": 687.109375,
+          "right": 1077,
+          "bottom": 725.109375
+        },
+        {
+          "x": 1089,
+          "y": 687.109375,
+          "right": 1255,
+          "bottom": 725.109375
+        },
+        {
+          "x": 1267,
+          "y": 687.109375,
+          "right": 1433,
+          "bottom": 725.109375
+        }
+      ]
+    },
+    {
+      "width": 558,
+      "height": 768,
+      "scrollWidth": 558,
+      "inputs": [
+        {
+          "x": 432,
+          "y": 461.734375,
+          "right": 598,
+          "bottom": 499.734375
+        },
+        {
+          "x": 610,
+          "y": 461.734375,
+          "right": 776,
+          "bottom": 499.734375
+        },
+        {
+          "x": 788,
+          "y": 461.734375,
+          "right": 954,
+          "bottom": 499.734375
+        },
+        {
+          "x": 432,
+          "y": 534.734375,
+          "right": 598,
+          "bottom": 572.734375
+        },
+        {
+          "x": 610,
+          "y": 534.734375,
+          "right": 776,
+          "bottom": 572.734375
+        },
+        {
+          "x": 788,
+          "y": 534.734375,
+          "right": 954,
+          "bottom": 572.734375
+        },
+        {
+          "x": 432,
+          "y": 607.734375,
+          "right": 598,
+          "bottom": 645.734375
+        },
+        {
+          "x": 610,
+          "y": 607.734375,
+          "right": 776,
+          "bottom": 645.734375
+        },
+        {
+          "x": 788,
+          "y": 607.734375,
+          "right": 954,
+          "bottom": 645.734375
+        },
+        {
+          "x": 432,
+          "y": 680.734375,
+          "right": 598,
+          "bottom": 718.734375
+        },
+        {
+          "x": 610,
+          "y": 680.734375,
+          "right": 776,
+          "bottom": 718.734375
+        },
+        {
+          "x": 788,
+          "y": 680.734375,
+          "right": 954,
+          "bottom": 718.734375
+        },
+        {
+          "x": 432,
+          "y": 753.734375,
+          "right": 598,
+          "bottom": 791.734375
+        },
+        {
+          "x": 610,
+          "y": 753.734375,
+          "right": 776,
+          "bottom": 791.734375
+        },
+        {
+          "x": 788,
+          "y": 753.734375,
+          "right": 954,
+          "bottom": 791.734375
+        }
+      ]
+    }
+  ],
+  "checks": [
+    "symbol fields do not overlap",
+    "symbol save retains numeric results and IDs",
+    "record add/edit/delete stays on employee and date",
+    "table scroll preserved",
+    "other employees and dates unchanged",
+    "leave hours update correct row",
+    "export matches persisted summary and symbols",
+    "reload restores saved record and results",
+    "IndexedDB failure rolls back and preserves draft"
+  ],
+  "pageErrors": [],
+  "externalRequests": 0
+}

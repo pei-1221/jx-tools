@@ -1,0 +1,85 @@
+import { useRef } from 'react'
+import type { ReactNode } from 'react'
+import type { ToolDefinition } from '../tool-directory'
+import { FirstVisitGuide, useFirstVisitGuide } from './FirstVisitGuide'
+
+export function ToolPage({
+  tool,
+  loaded,
+  controls,
+  children,
+}: {
+  tool: ToolDefinition
+  loaded: boolean
+  controls: ReactNode
+  children: ReactNode
+}) {
+  const guide = useFirstVisitGuide(tool.path, !loaded)
+  const guideButton = useRef<HTMLButtonElement>(null)
+  const attendance = tool.path === 'attendance'
+  const inlineGuide = guide.visible && !loaded
+  const layout = [
+    'project-layout',
+    attendance && 'attendance-workspace',
+    !loaded && 'project-first-entry',
+    inlineGuide && 'with-tool-guide',
+  ].filter(Boolean).join(' ')
+
+  function closeGuide() {
+    guide.setVisible(false)
+    guideButton.current?.focus()
+  }
+
+  const guideCard = guide.visible && (
+    <FirstVisitGuide
+      id="tool-guide"
+      title="使用指南"
+      className={'card tool-guide' + (loaded ? ' tool-guide-popup' : '')}
+      steps={tool.guide}
+      onClose={closeGuide}
+    />
+  )
+
+  return (
+    <>
+      <header className="tool-heading">
+        <h1>{tool.label}</h1>
+        <div className="tool-heading-actions">
+          <span className="local-indicator" title="表格与项目保存在本设备">本地处理</span>
+          <button
+            ref={guideButton}
+            type="button"
+            className="secondary"
+            aria-expanded={guide.visible}
+            aria-controls={guide.visible ? 'tool-guide' : undefined}
+            onClick={() => guide.visible ? closeGuide() : guide.setVisible(true)}
+          >
+            <span className="guide-symbol" aria-hidden="true">?</span>
+            使用指南
+          </button>
+        </div>
+        {loaded && guideCard}
+      </header>
+      <section
+        className={layout}
+        aria-label="本地项目"
+      >
+        {attendance && !loaded && (
+          <nav className="project-entry-steps" aria-label="考勤步骤">
+            <ol>
+              {tool.guide.map(([label], index) => (
+                <li key={label} aria-current={index === 0 ? 'step' : undefined}>
+                  <b>{index + 1}</b>{label}
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )}
+        {attendance && <p className="mobile-note card">请在电脑端完成考勤。</p>}
+        {controls}
+        {inlineGuide && guideCard}
+        {children}
+      </section>
+    </>
+  )
+}

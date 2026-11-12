@@ -1,0 +1,374 @@
+.app-frame {
+  --top-header-height: 53px;
+}
+
+.top-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 21px;
+  height: var(--top-header-height);
+  padding: 0 24px;
+  background: #fff;
+  border-bottom: 1px solid #e6e9ee;
+  color: #27303e;
+}
+
+.top-brand,
+.top-nav,
+.top-account,
+.top-context {
+  display: flex;
+  align-items: center;
+}
+
+.top-brand {
+  gap: 9px;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.top-mark,
+.top-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.top-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: #222834;
+  color: #fff;
+  font-size: 12px;
+}
+
+.top-avatar {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: #e7ebf2;
+  color: #536077;
+  font-size: 11px;
+}
+
+.top-nav {
+  gap: 5px;
+}
+.top-account {
+  margin-left: auto;
+  gap: 8px;
+}
+
+.top-header :is(.top-nav > a, .top-account > a, button.top-control) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #4d586a;
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+.top-header :is(a, button):focus-visible {
+  outline: 2px solid #3867d6;
+  outline-offset: 2px;
+}
+
+.top-header :is(.top-nav > a, .top-account > a, button.top-control):hover,
+.top-header :is(a[aria-current='page'], button[aria-expanded='true'], button[data-active]) {
+  background: #edf0f5;
+  color: #252e3d;
+}
+
+.top-context {
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 1px solid #e4e8ef;
+  color: #596679;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.top-context svg,
+.top-panel svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.top-disclosure {
+  position: relative;
+}
+
+.top-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 178px;
+  padding: 5px;
+  border: 1px solid #dfe4ec;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 7px 24px #1c294616;
+}
+
+.top-panel::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 0;
+  right: 0;
+  height: 5px;
+}
+
+.top-disclosure-end .top-panel {
+  right: 0;
+  left: auto;
+}
+.top-control[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
+.top-panel a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 37px;
+  padding: 8px 9px;
+  border-radius: 6px;
+  color: #3d485a;
+  white-space: nowrap;
+}
+
+.top-panel a:hover {
+  background: #f0f3f8;
+}
+
+.app-frame > .workspace {
+  max-width: none;
+}
+.app-frame > .site-workspace {
+  min-height: calc(100dvh - var(--top-header-height));
+  background: #fff;
+  padding-top: 62px;
+}
+.site-page {
+  max-width: 785px;
+  margin-inline: auto;
+  color: #20242d;
+}
+.site-home {
+  max-width: 1000px;
+}
+
+.site-heading,
+.site-actions,
+.home-project-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.site-page h1 {
+  margin: 0 0 24px;
+  font-size: 34px;
+  font-weight: 700;
+}
+.site-heading {
+  margin-bottom: 22px;
+}
+.site-heading h1 {
+  margin: 0;
+}
+.site-page h2 {
+  margin: 0 0 11px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.home-recent {
+  margin-bottom: 24px;
+}
+.site-page p {
+  line-height: 1.65;
+  color: #515b6a;
+}
+
+.home-project-row,
+.site-card {
+  padding: 16px 18px;
+  border: 1px solid #e1e6ee;
+  border-radius: 11px;
+}
+
+.home-project-row {
+  background: #fafbfd;
+}
+.home-project-row strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-project-row button {
+  flex: none;
+}
+.site-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+}
+.home-tool {
+  min-height: 132px;
+}
+.home-tool:hover {
+  background: #f8f9fc;
+}
+.home-tool h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.home-tool h3 span {
+  margin-left: auto;
+  color: #67748a;
+}
+.home-tool svg {
+  width: 20px;
+  height: 20px;
+  color: #52647c;
+}
+.home-tool p {
+  margin: 0 0 4px;
+}
+.site-card ul,
+.site-card ol {
+  padding-left: 23px;
+  color: #515b6a;
+  line-height: 1.8;
+}
+.site-card ul {
+  list-style: disc;
+}
+.site-card ol {
+  list-style: decimal;
+}
+.site-card small,
+.site-note {
+  font-size: 13px;
+  color: #626e80;
+}
+.site-note {
+  margin-top: 16px;
+}
+.site-note a {
+  margin-left: 8px;
+}
+.site-guides {
+  padding: 0;
+}
+.site-guides details {
+  padding: 14px 16px;
+}
+.site-guides details + details {
+  border-top: 1px solid #edf0f4;
+}
+.site-guides summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.site-support {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.site-support h2,
+.site-support p {
+  margin: 0;
+}
+.site-support > span {
+  flex: none;
+  border-radius: 6px;
+  padding: 5px 8px;
+  background: #f4f6f9;
+  color: #536077;
+  font-size: 12px;
+}
+.site-about {
+  padding: 0;
+  margin: 20px 0;
+}
+.site-about > div {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.site-about > div + div {
+  border-top: 1px solid #edf0f4;
+}
+.site-about dt {
+  font-weight: 650;
+}
+.site-about dd {
+  margin: 0;
+  color: #515b6a;
+}
+
+@media (max-width: 700px) {
+  .app-frame {
+    --top-header-height: 83px;
+  }
+  .top-header {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: 42px 36px;
+    gap: 0 6px;
+    padding: 0 10px 4px;
+  }
+  .top-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    gap: 2px;
+  }
+  .top-account {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 2px;
+  }
+  .top-context {
+    display: none;
+  }
+  .top-header :is(.top-nav > a, .top-account > a, button.top-control) {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  .app-frame > .site-workspace {
+    padding-top: 36px;
+  }
+  .site-page h1 {
+    font-size: 27px;
+  }
+  .site-grid {
+    grid-template-columns: 1fr;
+  }
+  .home-tool {
+    min-height: auto;
+  }
+  .site-about > div {
+    grid-template-columns: 75px 1fr;
+  }
+}

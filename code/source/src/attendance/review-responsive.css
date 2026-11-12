@@ -1,0 +1,111 @@
+@media (max-width: 1500px) {
+  .review-source-kind {
+    display: none;
+  }
+  .review-calculation-note span + span {
+    display: none;
+  }
+  .review-sheet-note {
+    display: none;
+  }
+  .review-table-toolbar {
+    gap: 7px;
+  }
+  .review-filter-buttons {
+    gap: 4px;
+    padding-left: 8px;
+  }
+  .review-filter-buttons button {
+    padding: 4px 7px;
+  }
+}
+@media (max-height: 820px) and (min-width: 850px) {
+  .app-frame:has(.attendance-review-surface) .workspace {
+    gap: 7px;
+    padding-top: 7px;
+    padding-bottom: 8px;
+  }
+  .attendance-review-surface {
+    gap: 8px;
+    padding-bottom: 68px;
+  }
+  .attendance-review-surface .attendance-steps {
+    height: 38px;
+    flex-basis: 38px;
+  }
+  .attendance-review-surface .attendance-steps button {
+    height: 31px;
+  }
+  .review-file-strip {
+    flex-basis: 42px;
+    height: 42px;
+    padding: 5px 12px;
+  }
+  .review-metrics {
+    flex-basis: 64px;
+    padding: 7px 10px;
+  }
+  .review-metrics strong {
+    font-size: 24px;
+  }
+  .review-main-column {
+    gap: 8px;
+  }
+  .attendance-review-surface .attendance-table-card {
+    gap: 6px;
+    padding: 9px;
+  }
+  .attendance-review-surface .monthly-scroll td {
+    height: 30px;
+  }
+  .attendance-review-surface .review-export-bar {
+    flex-basis: 55px;
+    height: 60px;
+    padding: 7px 12px;
+  }
+  .review-calculation-note {
+    flex-basis: 28px;
+    padding: 4px 9px;
+  }
+  .review-sidebar h3 {
+    margin: 9px 0 6px;
+  }
+  .review-issue-shortcuts {
+    gap: 7px;
+    margin-top: 10px;
+  }
+  .review-issue-shortcut {
+    height: 36px;
+  }
+}
+@media (max-width: 1100px) and (min-width: 640px) {
+  .review-columns {
+    grid-template-columns: minmax(0, 1fr) 290px;
+  }
+  .review-metrics > div {
+    gap: 5px;
+    padding: 1px 6px;
+  }
+  .review-metrics svg {
+    width: 18px;
+  }
+  .review-save-state {
+    display: none;
+  }
+  .review-file-strip {
+    gap: 9px;
+  }
+  .review-file-meta {
+    padding-left: 9px;
+  }
+  .review-department {
+    max-width: 120px;
+  }
+}
+@media (max-width: 639px) {
+  .app-frame:has(.attendance-review-surface) .workspace {
+    height: auto;
+    overflow: visible;
+    display: block;
+  }
+}

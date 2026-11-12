@@ -1,0 +1,258 @@
+import { useRef, useState } from 'react'
+import { DataPreview } from '../DataPreview'
+import { useDataTask } from '../workers/useDataTask'
+import {
+  applyBulk,
+  bulkErrorTables,
+  bulkTemplate,
+  workspaceKey,
+} from '../domain/attendance-bulk'
+import type { BulkBinding, BulkPreview } from '../domain/attendance-bulk'
+import type {
+  AttendanceSource,
+  AttendanceWorkspace,
+  DayResult,
+} from '../domain/attendance-workbench/types'
+
+function download(bytes: Uint8Array, name: string) {
+  const url = URL.createObjectURL(
+    new Blob([Uint8Array.from(bytes)], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    })
+  )
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+export function BulkPanel({
+  open,
+  binding,
+  source,
+  results,
+  workspace,
+  busy,
+  onChange,
+}: {
+  open: boolean
+  binding: BulkBinding
+  source: AttendanceSource
+  results: DayResult[]
+  workspace: AttendanceWorkspace
+  busy: boolean
+  onChange: (w: AttendanceWorkspace) => Promise<void>
+}) {
+  const { task, processing, cancel } = useDataTask()
+  const input = useRef<HTMLInputElement>(null),
+    lock = useRef(false)
+  const [preview, setPreview] = useState<BulkPreview>(),
+    [failure, setFailure] = useState(''),
+    [message, setMessage] = useState(''),
+    [working, setWorking] = useState(false),
+    [applied, setApplied] = useState(false)
+  const stale =
+    !!preview &&
+    (preview.stateKey !== workspaceKey(workspace) ||
+      JSON.stringify(preview.binding) !== JSON.stringify(binding))
+  const count = (status: string) =>
+    preview?.rows.filter((r) => r.status === status).length ?? 0
+  async function exportTemplate() {
+    if (lock.current || busy) return
+    lock.current = true
+    setWorking(true)
+    setFailure('')
+    try {
+      download(
+        await task('exportTables', { tables: await bulkTemplate(binding, source, results, workspace) }),
+        `JX异常与补充模板_${binding.month}.xlsx`
+      )
+    } catch (c) {
+      setFailure(c instanceof Error ? c.message : '导出模板失败。')
+    } finally {
+      lock.current = false
+      setWorking(false)
+    }
+  }
+  async function read(file?: File) {
+    if (!file || lock.current || busy) return
+    lock.current = true
+    setWorking(true)
+    setPreview(undefined)
+    setMessage('')
+    setFailure('')
+    setApplied(false)
+    try {
+      setPreview(await task('bulk', { file, args: [binding, source, workspace] }))
+    } catch (c) {
+      setFailure(c instanceof Error ? c.message : '无法读取模板。')
+    } finally {
+      lock.current = false
+      setWorking(false)
+      if (input.current) input.current.value = ''
+    }
+  }
+  async function save(partial: boolean) {
+    if (!preview || lock.current || busy || stale || applied) return
+    lock.current = true
+    setWorking(true)
+    setFailure('')
+    try {
+      const next = applyBulk(preview, workspace, source, partial)
+      await onChange(next)
+      setApplied(true)
+      setMessage(
+        `已保存 ${count('通过')} 条补充记录并更新考勤；${count('重复')} 条重复已跳过，${count('错误')} 条错误未保存。`
+      )
+    } catch (c) {
+      setFailure(
+        c instanceof Error
+          ? c.message
+          : '保存失败，整批未保存，校验明细已保留。'
+      )
+    } finally {
+      lock.current = false
+      setWorking(false)
+    }
+  }
+  async function exportErrors() {
+    if (!preview || lock.current || busy) return
+    lock.current = true
+    setWorking(true)
+    setFailure('')
+    try {
+      download(await task('exportTables', { tables: bulkErrorTables(preview) }), `JX补充错误明细_${binding.month}.xlsx`)
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : '导出失败。')
+    } finally { lock.current = false; setWorking(false) }
+  }
+  return (
+    <section
+      className="bulk-panel card"
+      id="attendance-bulk-panel"
+      aria-label="批量补充考勤"
+      hidden={!open}
+    >
+      {processing && <button type="button" onClick={cancel}>取消文件处理</button>}
+      <div className="bulk-toolbar">
+        <h2>批量处理异常</h2>
+        <div className="button-row">
+          <button
+            className="secondary"
+            disabled={busy || working}
+            onClick={() => void exportTemplate()}
+          >
+            导出异常与补充模板
+          </button>
+          <button
+            className="secondary"
+            disabled={busy || working}
+            onClick={() => input.current?.click()}
+          >
+            导入批量补充
+          </button>
+          <input
+            hidden
+            ref={input}
+            type="file"
+            accept=".xlsx,.xls"
+            aria-label="选择批量补充模板"
+            onChange={(e) => void read(e.target.files?.[0])}
+          />
+        </div>
+        <p>填写模板后导入，核对校验结果再保存。</p>
+      </div>
+      {working && <p role="status">正在校验或保存，请稍候…</p>}
+      {failure && (
+        <p role="alert" className="rule-error">
+          {failure}
+        </p>
+      )}
+      {message && (
+        <p role="status" className="record-save-success">
+          {message}
+        </p>
+      )}
+      {preview && (
+        <div className="bulk-review">
+          <div className="bulk-counts">
+            通过 <b>{count('通过')}</b> 条 · 重复 <b>{count('重复')}</b> 条 ·
+            错误 <b>{count('错误')}</b> 条 · 空白跳过 <b>{count('跳过')}</b> 行
+          </div>
+          {stale && !applied && !working && (
+            <p role="alert" className="rule-error">
+              考勤数据或规则已变化，请重新选择文件校验。本次尚未保存。
+            </p>
+          )}
+          {!!count('错误') && !applied && (
+            <p className="bulk-warning">
+              存在错误，默认整批不保存。请修正重导，或明确选择仅保存通过项；错误记录不会自动导入。
+            </p>
+          )}
+          <DataPreview
+            pageSize={20}
+            rows={[
+              [
+                'Excel行号',
+                '状态',
+                '错误或重复明细',
+                '工号',
+                '姓名',
+                '日期',
+                '类型',
+                '开始时间',
+                '结束时间',
+                '核实依据／原因',
+              ],
+              ...preview.rows
+                .filter((r) => r.status !== '跳过')
+                .map((r) => [
+                  r.row,
+                  applied && r.status === '通过' ? '已保存' : r.status,
+                  r.errors.join('；') ||
+                    (applied ? '已保存并更新考勤' : '校验通过，等待确认保存'),
+                  ...[0, 1, 2, 3, 4, 5, 6].map((i) => r.raw[i] ?? ''),
+                ]),
+            ]}
+          />
+          <div className="button-row">
+            <button
+              disabled={
+                busy ||
+                working ||
+                stale ||
+                applied ||
+                !!count('错误') ||
+                !count('通过')
+              }
+              onClick={() => void save(false)}
+            >
+              确认批量保存并更新考勤
+            </button>
+            {!!count('错误') && (
+              <button
+                className="secondary"
+                disabled={busy || working || stale || applied || !count('通过')}
+                onClick={() => void save(true)}
+              >
+                仅保存通过的 {count('通过')} 条
+              </button>
+            )}
+            {(!!count('错误') || !!count('重复')) && (
+              <button
+                className="secondary"
+                disabled={working}
+                onClick={() => void exportErrors()}
+              >
+                下载错误明细与修正模板
+              </button>
+            )}
+          </div>
+          <p className="muted">
+            保存前会再校验；一旦本地保存失败，本次选中的全部记录和结果一起回滚。单次最多2000条补充记录，文件不超过50 MiB。
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}

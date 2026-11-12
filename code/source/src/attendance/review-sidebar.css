@@ -1,0 +1,218 @@
+.review-sidebar {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: linear-gradient(#fff, #f5f9ff);
+  border: 1px solid #d5e0ef;
+  border-radius: 9px;
+  padding: 11px;
+}
+.review-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 3px 10px;
+}
+.review-panel-title h2 {
+  margin: 0;
+  font-size: 17px;
+  color: #1e2c44;
+}
+.review-count {
+  font-size: 14px;
+  color: #c82c26;
+  background: #ffdfdf;
+  padding: 4px 9px;
+  border-radius: 20px;
+}
+.review-selected-day {
+  border: 1px solid #d1ddef;
+  border-radius: 7px;
+  background: #f9fbff;
+  padding: 11px;
+}
+.review-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid #e0e7f2;
+  padding-bottom: 10px;
+}
+.review-person > strong {
+  font-size: 13px;
+}
+.review-tag {
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 4px;
+  padding: 3px 6px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-tag.warning {
+  color: #a3600e;
+  background: #ffedbd;
+}
+.review-tag.danger {
+  color: #c83731;
+  background: #ffe8e7;
+  border-radius: 15px;
+}
+.review-tag.success {
+  color: #247c45;
+  background: #e3f5e9;
+}
+.review-sidebar h3 {
+  margin: 12px 0 8px;
+  color: #233149;
+  font-size: 13px;
+  font-weight: 650;
+}
+.review-original-punches {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  max-height: 86px;
+  overflow: auto;
+}
+.review-original-punches > span {
+  border: 1px solid #cbd7e9;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: linear-gradient(#fff, #eff4fc);
+  color: #2b3952;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.review-original-punches > span.not-used {
+  color: #c43830;
+  border-color: #f5c6c1;
+  background: #fff0ef;
+}
+.review-unused {
+  margin-top: 5px;
+  font-size: 11px;
+  color: #ba3c30;
+}
+.review-unused summary {
+  font-size: 11px;
+  color: #b83c30;
+  padding: 3px 0;
+}
+.review-unused p {
+  font-size: 11px;
+  margin: 5px 0;
+}
+.review-punch-grid {
+  margin: 0;
+  border: 1px solid #cbd7e8;
+  border-radius: 4px;
+  overflow: hidden;
+  font-size: 13px;
+}
+.review-punch-grid > div {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  min-height: 27px;
+  border-bottom: 1px solid #cfd9e8;
+}
+.review-punch-grid > div:last-child {
+  border-bottom: 0;
+}
+.review-punch-grid dt,
+.review-punch-grid dd {
+  padding: 4px 9px;
+  margin: 0;
+  line-height: 1.4;
+}
+.review-punch-grid dt {
+  border-right: 1px solid #cfd9e8;
+}
+.review-punch-grid dd {
+  font-variant-numeric: tabular-nums;
+}
+.review-rule-caption {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  font-size: 11px;
+  color: #55647f;
+  margin: 10px 0;
+  line-height: 1.6;
+}
+.review-rule-caption svg {
+  color: #356bf0;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+}
+.review-day-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+.review-day-actions button {
+  flex: 1;
+  height: 34px;
+  padding: 5px 8px;
+  color: #fff;
+  background: #2b60e7;
+}
+.review-day-actions button.secondary {
+  color: #2d3e5c;
+  background: #fff;
+}
+.review-issue-shortcuts {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.review-issue-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 42px;
+  color: #26354e;
+  background: #fff;
+  border: 1px solid #d4dfee;
+  padding: 6px 9px;
+  text-align: left;
+  box-shadow: 0 1px 3px #31507806;
+}
+.review-issue-shortcut:hover:not(:disabled) {
+  background: #edf4ff;
+}
+.review-issue-shortcut svg {
+  color: #e59c0b;
+  width: 17px;
+}
+.review-issue-shortcut strong {
+  margin-right: auto;
+  font-size: 12px;
+}
+.review-issue-shortcut b {
+  color: #8492a8;
+  font-size: 20px;
+}
+.review-other-issues summary {
+  font-size: 11px;
+  color: #647b9f;
+}
+.review-other-issues button {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  text-align: left;
+  font-size: 11px;
+}
+.review-clear {
+  display: flex;
+  gap: 8px;
+  color: #2d8152;
+  font-size: 12px;
+}

@@ -1,0 +1,10 @@
+/* Approved attendance preview: shell → table → audit → footer → responsive rules. */
+@import './review-shell.css';
+@import './review-table.css';
+@import './review-sidebar.css';
+@import './review-footer.css';
+@import './review-responsive.css';
+
+@import './review-expanded.css';
+
+@import './rules-export.css';

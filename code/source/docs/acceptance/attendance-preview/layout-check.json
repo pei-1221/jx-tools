@@ -1,0 +1,230 @@
+[
+  {
+    "viewport": {
+      "width": 1920,
+      "height": 1080
+    },
+    "document": {
+      "width": 1920,
+      "height": 1080
+    },
+    "steps": {
+      "x": 200,
+      "y": 157.46875,
+      "width": 1704,
+      "height": 46,
+      "bottom": 203.46875,
+      "right": 1904
+    },
+    "file": {
+      "x": 200,
+      "y": 215.46875,
+      "width": 1704,
+      "height": 51,
+      "bottom": 266.46875,
+      "right": 1904
+    },
+    "table": {
+      "x": 200,
+      "y": 372.515625,
+      "width": 1270,
+      "height": 567.484375,
+      "bottom": 940,
+      "right": 1470
+    },
+    "grid": {
+      "x": 200,
+      "y": 278.46875,
+      "width": 1704,
+      "height": 704.53125,
+      "bottom": 983,
+      "right": 1904
+    },
+    "sidebar": {
+      "x": 1484,
+      "y": 278.46875,
+      "width": 420,
+      "height": 704.53125,
+      "bottom": 983,
+      "right": 1904
+    },
+    "footer": {
+      "x": 10,
+      "y": 998,
+      "width": 1900,
+      "height": 74,
+      "bottom": 1072,
+      "right": 1910
+    },
+    "lastRow": {
+      "x": 214,
+      "y": 795.546875,
+      "width": 1242,
+      "height": 45.953125,
+      "bottom": 841.5,
+      "right": 1456
+    },
+    "tableScroll": {
+      "x": 213,
+      "y": 475.015625,
+      "width": 1244,
+      "height": 367.484375,
+      "bottom": 842.5,
+      "right": 1457
+    },
+    "rows": 7,
+    "step": "4预览并导出"
+  },
+  {
+    "viewport": {
+      "width": 1586,
+      "height": 992
+    },
+    "document": {
+      "width": 1586,
+      "height": 992
+    },
+    "steps": {
+      "x": 200,
+      "y": 157.46875,
+      "width": 1370,
+      "height": 46,
+      "bottom": 203.46875,
+      "right": 1570
+    },
+    "file": {
+      "x": 200,
+      "y": 215.46875,
+      "width": 1370,
+      "height": 51,
+      "bottom": 266.46875,
+      "right": 1570
+    },
+    "table": {
+      "x": 200,
+      "y": 372.515625,
+      "width": 945,
+      "height": 479.484375,
+      "bottom": 852,
+      "right": 1145
+    },
+    "grid": {
+      "x": 200,
+      "y": 278.46875,
+      "width": 1370,
+      "height": 616.53125,
+      "bottom": 895,
+      "right": 1570
+    },
+    "sidebar": {
+      "x": 1159,
+      "y": 278.46875,
+      "width": 411,
+      "height": 616.53125,
+      "bottom": 895,
+      "right": 1570
+    },
+    "footer": {
+      "x": 10,
+      "y": 910,
+      "width": 1566,
+      "height": 74,
+      "bottom": 984,
+      "right": 1576
+    },
+    "lastRow": {
+      "x": 214,
+      "y": 720.078125,
+      "width": 917,
+      "height": 33.421875,
+      "bottom": 753.5,
+      "right": 1131
+    },
+    "tableScroll": {
+      "x": 213,
+      "y": 475.015625,
+      "width": 919,
+      "height": 279.484375,
+      "bottom": 754.5,
+      "right": 1132
+    },
+    "rows": 7,
+    "step": "4预览并导出"
+  },
+  {
+    "viewport": {
+      "width": 1366,
+      "height": 768
+    },
+    "document": {
+      "width": 1366,
+      "height": 768
+    },
+    "steps": {
+      "x": 200,
+      "y": 130.734375,
+      "width": 1150,
+      "height": 38,
+      "bottom": 168.734375,
+      "right": 1350
+    },
+    "file": {
+      "x": 200,
+      "y": 176.734375,
+      "width": 1150,
+      "height": 42,
+      "bottom": 218.734375,
+      "right": 1350
+    },
+    "table": {
+      "x": 200,
+      "y": 304.328125,
+      "width": 791,
+      "height": 351.671875,
+      "bottom": 656,
+      "right": 991
+    },
+    "grid": {
+      "x": 200,
+      "y": 226.734375,
+      "width": 1150,
+      "height": 465.265625,
+      "bottom": 692,
+      "right": 1350
+    },
+    "sidebar": {
+      "x": 1005,
+      "y": 226.734375,
+      "width": 345,
+      "height": 465.265625,
+      "bottom": 692,
+      "right": 1350
+    },
+    "footer": {
+      "x": 10,
+      "y": 700,
+      "width": 1346,
+      "height": 60,
+      "bottom": 760,
+      "right": 1356
+    },
+    "lastRow": {
+      "x": 211,
+      "y": 535.546875,
+      "width": 769,
+      "height": 30.953125,
+      "bottom": 566.5,
+      "right": 980
+    },
+    "tableScroll": {
+      "x": 210,
+      "y": 397.828125,
+      "width": 771,
+      "height": 169.671875,
+      "bottom": 567.5,
+      "right": 981
+    },
+    "rows": 4,
+    "step": "4预览并导出"
+  }
+]

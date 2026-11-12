@@ -1,0 +1,18 @@
+/** Public headings shared by on-screen reports and the exported workbook. */
+export function attendanceHeading(value: unknown): string {
+  const label = String(value ?? '')
+  const headings: Record<string, string> = {
+    应出勤小时: '应出勤(h)',
+    打卡确认工时小时: '打卡记录工时(h)',
+    因公外出小时: '因公外出(h)',
+    认可工作合计小时: '认可工时(h)',
+    休假合计小时: '请假(h)',
+  }
+  if (headings[label]) return headings[label]
+  return label
+    .replace('打卡确认小时', '打卡记录工时(h)')
+    .replace('认可工作小时', '认可工时(h)')
+    .replace('休假小时', '请假(h)')
+}
+export const hoursExplanation =
+  '打卡记录工时：有效打卡覆盖的班次内时段。因公外出：按登记与班次交集计入，不与打卡重复。认可工时＝打卡记录工时＋因公外出；请假分类单列，待核对部分不自动补满。应出勤保留原计划；各合计按原始秒数累加后换算小时，不计算薪资。'

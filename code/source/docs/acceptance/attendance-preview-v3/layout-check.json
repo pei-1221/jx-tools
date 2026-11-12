@@ -1,0 +1,137 @@
+{
+  "measurements": [
+    {
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "documentWidth": 1920,
+        "documentHeight": 1356,
+        "metrics": {
+          "x": 200,
+          "y": 278.46875,
+          "width": 1270,
+          "height": 83.046875,
+          "right": 1470,
+          "bottom": 361.515625
+        },
+        "table": {
+          "x": 217,
+          "y": 525.109375,
+          "width": 1236,
+          "height": 566,
+          "right": 1453,
+          "bottom": 1091.109375
+        },
+        "rows": 13,
+        "footer": {
+          "x": 196,
+          "y": 1008,
+          "width": 1714,
+          "height": 64,
+          "right": 1910,
+          "bottom": 1072
+        }
+      },
+      "hours": {
+        "height": 630.1875,
+        "width": 1670,
+        "rows": 13,
+        "sidebar": false
+      }
+    },
+    {
+      "viewport": {
+        "width": 1586,
+        "height": 992,
+        "documentWidth": 1586,
+        "documentHeight": 1356,
+        "metrics": {
+          "x": 200,
+          "y": 278.46875,
+          "width": 945,
+          "height": 83.046875,
+          "right": 1145,
+          "bottom": 361.515625
+        },
+        "table": {
+          "x": 217,
+          "y": 525.109375,
+          "width": 911,
+          "height": 566,
+          "right": 1128,
+          "bottom": 1091.109375
+        },
+        "rows": 13,
+        "footer": {
+          "x": 196,
+          "y": 920,
+          "width": 1380,
+          "height": 64,
+          "right": 1576,
+          "bottom": 984
+        }
+      },
+      "hours": {
+        "height": 630.1875,
+        "width": 1336,
+        "rows": 13,
+        "sidebar": false
+      }
+    },
+    {
+      "viewport": {
+        "width": 1366,
+        "height": 768,
+        "documentWidth": 1366,
+        "documentHeight": 1291,
+        "metrics": {
+          "x": 200,
+          "y": 226.734375,
+          "width": 791,
+          "height": 80,
+          "right": 991,
+          "bottom": 306.734375
+        },
+        "table": {
+          "x": 217,
+          "y": 467.328125,
+          "width": 757,
+          "height": 566,
+          "right": 974,
+          "bottom": 1033.328125
+        },
+        "rows": 13,
+        "footer": {
+          "x": 196,
+          "y": 696,
+          "width": 1160,
+          "height": 64,
+          "right": 1356,
+          "bottom": 760
+        }
+      },
+      "hours": {
+        "height": 649.375,
+        "width": 1116,
+        "rows": 13,
+        "sidebar": false
+      }
+    }
+  ],
+  "errors": [],
+  "externalRequests": 0,
+  "exportSheets": [
+    "考勤明细",
+    "工时表"
+  ],
+  "interactions": [
+    "sidebar collapse and reopen by date",
+    "hours full width",
+    "employee drawer and date selection",
+    "Escape closes drawer",
+    "empty filter",
+    "two-sheet export",
+    "project backup",
+    "supplement save and recalculate"
+  ]
+}

@@ -1,0 +1,101 @@
+.import-overview { margin-top:20px; min-width:0; }
+.import-overview-metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin:16px 0; }
+.import-overview-metrics>div { border:1px solid #dce5f4; border-radius:7px; padding:12px; background:#f8faff; }
+.import-overview-metrics span { display:block; font-size:12px; color:#6c819f; }
+.import-overview-metrics strong { display:block; font-size:20px; margin-top:6px; }
+.import-warning { padding:12px; background:#fff4df; color:#945f13; border-radius:6px; }
+.import-issues { max-height:260px; overflow:auto; }
+.import-issues th { position:sticky; top:0; }
+.import-issues td { white-space:normal; overflow-wrap:anywhere; }
+.import-located { padding:14px; border:1px solid #a8bef6; border-radius:7px; margin:14px 0; }
+.import-preview-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:18px; flex-wrap:wrap; }
+.import-preview-heading label { display:flex; gap:8px; align-items:center; }
+.import-overview>.table-scroll { max-height:380px; overflow:auto; }
+.record-change-receipt { background:#eef9f2; border:1px solid #c3e3cd; border-radius:7px; padding:14px; color:#28663c; font-size:12px; margin:12px 0; overflow-wrap:anywhere; }
+.record-change-receipt strong,.record-change-receipt b { display:block; margin-bottom:7px; }
+.record-change-receipt ul { margin:7px 0; padding-left:18px; }
+.record-change-receipt small { display:block; margin:8px 0; }
+.hours-explanation { background:#edf4ff; border:1px solid #dae6fa; border-radius:6px; padding:12px; font-size:12px; line-height:1.8; margin:12px 0; }
+.hours-explanation p { margin:5px 0; }
+.hours-summary-scroll tfoot td { background:#eaf1ff; font-weight:600; border-top:2px solid #cfddf7; white-space:nowrap; }
+.export-check-summary { margin:0 0 16px; }
+.export-check-summary .export-result-notice { display:block; margin-top:12px; }
+.export-check-summary .export-result-notice small { display:block; margin:8px 0; }
+@media(max-width:1050px) { .import-overview-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+.attendance-review-surface .attendance-table-card > .hours-total-note { order:3 !important; }
+.attendance-review-surface .attendance-table-card > .review-table-guide:last-child { order:5 !important; }
+.export-settings p { overflow-wrap:anywhere; }
+.record-change-list { max-height:280px; overflow:auto; margin-top:10px; }
+
+.attendance-review-surface .review-metrics {
+  grid-template-columns: minmax(125px, .8fr) minmax(340px, 1.55fr) minmax(125px, .8fr) minmax(160px, .9fr);
+}
+.review-metrics > .review-metric-danger { align-items: center; }
+.review-metric-danger > section { white-space: nowrap; }
+.review-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: 11px;
+}
+.review-summary-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 33px;
+  padding: 0 11px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.review-metrics .review-summary-actions svg {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  color: currentColor;
+}
+.review-summary-actions [aria-expanded="true"] svg { transform: rotate(180deg); }
+.attendance-review-surface .bulk-panel { padding: 9px 15px; background: #f8faff; }
+.bulk-panel .bulk-toolbar { justify-content: flex-start; gap: 11px; }
+.bulk-panel .bulk-toolbar h2 { margin: 0; font-size: 13px; }
+.bulk-panel .bulk-toolbar p { color: #516783; }
+.bulk-panel .bulk-toolbar button { min-height: 32px; padding-block: 4px; }
+
+.attendance-review-surface .session-badge.pending-review-badge,
+.attendance-review-surface .symbol-legend b.pending-review-badge {
+  position: relative;
+  background: #fff4f5;
+  color: #34435b;
+}
+.attendance-review-surface .pending-review-icon {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 11px;
+}
+.pending-review-badge > .pending-review-icon {
+  position: absolute;
+  inset-block-start: -3px;
+  inset-inline-end: -8px;
+  pointer-events: none;
+}
+.session-cell:has(> .pending-review-badge) {
+  max-width: calc(100% - 16px);
+}
+.symbol-legend .pending-review-badge {
+  margin-inline-end: 8px;
+}
+.pending-review-guide {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: 12px;
+  color: #40506a;
+  font-weight: 600;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+@media (max-width: 900px) {
+  .attendance-review-surface .review-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .review-metrics > .review-metric-danger { flex-wrap: wrap; }
+  .review-summary-actions { margin-inline-start: 0; }
+}

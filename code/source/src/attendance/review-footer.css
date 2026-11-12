@@ -1,0 +1,118 @@
+.attendance-review-surface .review-export-bar {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  height: 74px;
+  z-index: 20;
+  flex: 0 0 63px;
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 18px;
+  background: linear-gradient(#fff, #f8faff);
+  border: 1px solid #d4e0f0;
+  border-radius: 8px;
+  box-shadow: 0 2px 7px #27416d08;
+  flex-wrap: nowrap;
+}
+.review-export-notice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  color: #8f5a0e;
+  background: #fff4d7;
+  border: 1px solid #ffebba;
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.review-export-notice svg {
+  width: 20px;
+  color: #e29b13;
+}
+.review-export-notice.complete {
+  color: #277d4c;
+  background: #ecf8ef;
+  border-color: #c3e4cf;
+}
+.review-save-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #455872;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.review-save-state svg {
+  width: 18px;
+  color: #27814e;
+  border: 1px solid #27814e;
+  border-radius: 50%;
+}
+.review-export-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-left: auto;
+}
+.review-export-actions label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #283c5b;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.review-export-actions select {
+  height: 35px;
+  width: 120px;
+  padding: 5px 8px;
+}
+.review-export-actions button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  height: 38px;
+  color: #fff;
+  background: linear-gradient(#3976fa, #2254d9);
+  border-color: #3264db;
+  white-space: nowrap;
+}
+.review-export-actions button.secondary {
+  color: #263c5d;
+  background: #fff;
+  border-color: #bfcfe6;
+}
+.review-sheet-note {
+  color: #64728b;
+  font-size: 11px;
+  border-left: 1px solid #ccd7e7;
+  padding-left: 13px;
+  white-space: nowrap;
+}
+.review-project-backdrop {
+  position: fixed;
+  inset: 0;
+  background: #172d4c66;
+  z-index: 40;
+}
+.attendance-workspace:has(.attendance-review-surface) > .project-controls.review-project-open {
+  display: block !important;
+  position: fixed;
+  z-index: 41;
+  top: 7vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, 90vw);
+  max-height: 86vh;
+  overflow: auto;
+  box-shadow: 0 20px 80px #14264644;
+  padding: 22px;
+}
+.review-project-close {
+  float: right;
+  margin-bottom: 10px;
+}

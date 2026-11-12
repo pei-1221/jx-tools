@@ -1,0 +1,324 @@
+.attendance-review-surface .attendance-table-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid #d1ddec;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px #2f4c7c04;
+}
+.attendance-review-surface .attendance-table-card > * {
+  order: 2;
+}
+.attendance-review-surface .attendance-tabs {
+  flex: 0 0 34px;
+  order: 0;
+  gap: 20px;
+  padding: 0;
+  border-bottom: 1px solid #dbe4f2;
+}
+.attendance-review-surface .attendance-tabs button {
+  padding: 0 10px 9px;
+  color: #41516d;
+  font-size: 15px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.attendance-review-surface .attendance-tabs button.selected {
+  color: #1656ec;
+  border-bottom: 3px solid #316cf4;
+  font-weight: 700;
+}
+.review-table-toolbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex: 0 0 36px;
+  order: 1 !important;
+}
+.review-table-toolbar label {
+  min-width: 0;
+}
+.review-search {
+  flex: 1.5;
+  position: relative;
+}
+.review-search svg {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 10px;
+  top: 10px;
+  color: #738199;
+}
+.review-search input {
+  width: 100%;
+  height: 35px;
+  padding: 7px 8px 7px 32px !important;
+  font-size: 12px !important;
+  border-color: #cbd6e7 !important;
+}
+.review-department {
+  flex: 0.85;
+}
+.review-department select {
+  width: 100%;
+  height: 35px;
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.review-filter-buttons {
+  display: flex;
+  gap: 7px;
+  border-left: 1px solid #cbd4e4;
+  padding-left: 12px;
+}
+.review-filter-buttons button {
+  padding: 5px 11px;
+  white-space: nowrap;
+  height: 32px;
+  color: #40516d;
+  font-size: 12px;
+  border: 1px solid #d8e1ee;
+  background: #fff;
+}
+.review-filter-buttons button.active {
+  background: #d9e6ff;
+  color: #1b55e6;
+  border-color: #b5cbf6;
+}
+.attendance-review-surface .monthly-scroll {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  border: 1px solid #d2dceb;
+  border-radius: 3px;
+}
+.attendance-review-surface .monthly-scroll table {
+  table-layout: fixed;
+  font-size: 13px;
+  height: 100%;
+}
+.attendance-review-surface .monthly-scroll th,
+.attendance-review-surface .monthly-scroll td {
+  min-width: 0;
+  padding: 2px 4px;
+  text-align: center;
+  border-right: 1px solid #e4e9f1;
+  border-bottom: 1px solid #d9e2ef;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.attendance-review-surface .monthly-scroll th {
+  height: 44px;
+  color: #2d3b53;
+  background: #f0f4fb;
+  font-weight: 600;
+  font-size: 12px;
+}
+.attendance-review-surface .monthly-scroll th small {
+  margin-top: 1px;
+  font-size: 11px;
+  color: #43526c;
+}
+.attendance-review-surface .monthly-scroll td {
+  height: 32px;
+}
+.attendance-review-surface .monthly-scroll th:nth-child(1),
+.attendance-review-surface .monthly-scroll td:nth-child(1) {
+  width: 54px;
+  min-width: 54px;
+  left: 0;
+}
+.attendance-review-surface .monthly-scroll th:nth-child(2),
+.attendance-review-surface .monthly-scroll td:nth-child(2) {
+  width: 67px;
+  min-width: 67px;
+  left: 54px;
+}
+.attendance-review-surface .monthly-scroll th:nth-child(3),
+.attendance-review-surface .monthly-scroll td:nth-child(3) {
+  width: 75px;
+  min-width: 75px;
+  left: 121px;
+}
+.attendance-review-surface .monthly-scroll th:last-child,
+.attendance-review-surface .monthly-scroll td:last-child {
+  width: 47px;
+}
+.attendance-review-surface .monthly-scroll tr:nth-child(even) {
+  background: #fafcff;
+}
+.attendance-review-surface .attendance-cell {
+  padding: 2px 5px;
+  min-width: 24px;
+  height: 25px;
+  max-width: 100%;
+  background: transparent;
+  color: #27824c;
+  border-radius: 3px;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.attendance-review-surface .attendance-cell.pending {
+  color: #9a5d13;
+  background: #fff0cb;
+}
+.attendance-review-surface .attendance-cell.exception {
+  background: #fff0ef;
+  color: #ca3532;
+}
+.attendance-review-surface .attendance-cell.leave {
+  background: #f1eaff;
+  color: #8055c9;
+}
+.attendance-review-surface .attendance-cell.rest {
+  background: #f1f3f6;
+  color: #5b6980;
+}
+.attendance-review-surface .attendance-cell.focused {
+  border: 2px solid #2663ff;
+  background: #fff7e9;
+  box-shadow: 0 0 0 1px #c5d6ff;
+}
+.review-view-link {
+  padding: 0 !important;
+  border: 0 !important;
+  color: #285cce !important;
+  background: transparent !important;
+  text-decoration: underline;
+  font-size: 12px !important;
+}
+.review-table-pagination {
+  flex: 0 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  font-size: 12px;
+  color: #64748e;
+  order: 4 !important;
+}
+.review-table-pagination button {
+  height: 25px;
+  padding: 2px 7px;
+  font-size: 11px;
+  border-radius: 4px;
+}
+.review-date-pages,
+.review-employee-pages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.review-employee-pages > span {
+  padding: 4px 9px;
+  background: #2a62e9;
+  color: #fff;
+  border-radius: 4px;
+}
+.review-legend-line {
+  order: 3 !important;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 36px;
+  border: 1px solid #dde5f0;
+  background: #f8faff;
+  border-radius: 4px;
+  padding: 5px 8px;
+  position: relative;
+}
+.attendance-review-surface .symbol-legend {
+  margin: 0;
+  display: flex;
+  flex: 1;
+  gap: 7px 9px;
+  flex-wrap: wrap;
+  color: #44536d;
+  font-size: 11px;
+}
+.attendance-review-surface .symbol-legend b {
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 12px;
+  background: transparent;
+  color: #2c854a;
+}
+.attendance-review-surface .symbol-legend b.rest {
+  color: #627088;
+  background: #ebeff5;
+}
+.attendance-review-surface .symbol-legend b.leave {
+  color: #8055c9;
+  background: #f0e8ff;
+}
+.attendance-review-surface .symbol-legend b.exception {
+  color: #c93831;
+  background: #fff0ee;
+}
+.attendance-review-surface .symbol-legend b.pending {
+  color: #a76b14;
+  background: #fff0ca;
+}
+.review-symbol-settings > summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  font-size: 11px;
+  padding: 4px 7px;
+  border: 1px solid #cbd6e8;
+  border-radius: 4px;
+  background: #fff;
+  color: #42536f;
+}
+.review-symbol-settings svg {
+  width: 14px;
+  height: 14px;
+}
+.review-symbol-popup {
+  position: absolute;
+  right: 0;
+  bottom: 39px;
+  width: min(560px, 80vw);
+  background: #fff;
+  padding: 18px;
+  border: 1px solid #bdcee8;
+  border-radius: 8px;
+  box-shadow: 0 12px 40px #253a6533;
+  z-index: 15;
+  max-height: 55vh;
+  overflow: auto;
+}
+.review-calculation-note {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 32px;
+  padding: 6px 12px;
+  border: 1px solid #d7e1ef;
+  border-radius: 6px;
+  font-size: 11px;
+  color: #4c5b75;
+  background: linear-gradient(#fff, #f0f5ff);
+}
+.review-calculation-note span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.review-calculation-note svg {
+  width: 16px;
+  height: 16px;
+}
+.review-calculation-note span + span {
+  border-left: 1px solid #ccd7e7;
+  padding-left: 14px;
+}

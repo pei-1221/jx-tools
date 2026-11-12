@@ -1,0 +1,698 @@
+/* v3: page owns vertical scrolling; tables own horizontal scrolling only.
+   Summary and workflow remain visible in the normal document flow. */
+.app-frame:has(.attendance-review-surface) .workspace {
+  height: auto;
+  min-height: calc(100dvh - 42px);
+  overflow: visible;
+}
+.attendance-workspace:has(.attendance-review-surface),
+.attendance-workspace:has(.attendance-review-surface) > .tool-content {
+  flex: none;
+  min-height: auto;
+}
+.attendance-review-surface {
+  flex: none;
+  min-height: auto;
+  padding-bottom: 100px;
+}
+.review-columns {
+  flex: none;
+  align-items: start;
+}
+.review-columns.review-wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.review-main-column {
+  min-height: auto;
+}
+.review-metrics {
+  min-height: 80px;
+  flex: none;
+}
+.attendance-review-surface .attendance-table-card {
+  flex: none;
+  min-height: 440px;
+  gap: 12px;
+  padding: 16px;
+}
+.attendance-review-surface .attendance-table-card > * {
+  flex-shrink: 0;
+}
+.attendance-review-surface .attendance-tabs {
+  align-items: center;
+  height: 42px;
+  flex-basis: auto;
+}
+.attendance-review-surface .attendance-tabs .review-details-toggle {
+  margin-left: auto;
+  padding: 7px 10px;
+  border: 1px solid #cbd8ef;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #245de5;
+}
+.review-table-guide {
+  order: 1 !important;
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.review-page-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #64748b;
+  font-size: 12px;
+}
+.review-page-size select {
+  width: 88px;
+  height: 32px;
+  padding: 4px 8px;
+}
+.attendance-review-surface .attendance-table-card > .table-scroll {
+  flex: none;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+.attendance-review-surface .monthly-scroll table {
+  height: auto;
+  min-width: 1800px;
+}
+.attendance-review-surface .monthly-scroll td {
+  height: 40px;
+}
+.attendance-review-surface .hours-summary-scroll table {
+  min-width: 1250px;
+  font-size: 13px;
+}
+.attendance-review-surface .hours-summary-scroll th {
+  white-space: normal;
+  min-width: 90px;
+  padding: 12px 10px;
+  line-height: 1.6;
+}
+.attendance-review-surface .hours-summary-scroll td {
+  height: 44px;
+  padding: 10px;
+}
+.attendance-review-surface .table-caption {
+  margin: 0;
+}
+.review-audit-column {
+  position: sticky;
+  top: 14px;
+  max-height: calc(100dvh - 115px);
+  overflow: auto;
+  border-radius: 9px;
+}
+.review-calculation-note {
+  flex: none;
+  min-height: 34px;
+}
+.attendance-review-surface .review-export-bar {
+  left: 196px;
+  height: auto;
+  min-height: 64px;
+}
+.hours-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  padding: 0;
+  width: min(1200px, 96vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: 100vw;
+  border: 0;
+  border-left: 1px solid #d4deed;
+  color: #1d2a41;
+  background: #f5f8fd;
+  box-shadow: -12px 0 60px #1e315133;
+}
+.hours-drawer[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.hours-drawer::backdrop {
+  background: #172d4c66;
+}
+.hours-drawer-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px 18px;
+  background: white;
+  border-bottom: 1px solid #dce4f1;
+}
+.hours-drawer-header h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+.hours-drawer-header p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+}
+.hours-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 16px 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+.hours-daily-table {
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px;
+  background: white;
+  border: 1px solid #dce4f1;
+  border-radius: 8px;
+}
+.hours-daily-table .table-scroll {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+}
+.hours-drawer .review-sidebar {
+  overflow: visible;
+}
+.hours-drawer-audit {
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+}
+.hours-daily-guide {
+  flex: none;
+  margin: 0 0 12px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.hours-daily-table .table-caption {
+  flex: none;
+  margin: 0 0 10px;
+}
+.hours-daily-table table {
+  table-layout: fixed;
+  font-size: 12px;
+}
+.hours-daily-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.hours-daily-table th,
+.hours-daily-table td {
+  padding: 12px 7px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.hours-daily-table th:first-child {
+  width: 104px;
+}
+.hours-daily-table th:nth-child(2) {
+  width: 138px;
+}
+.hours-daily-table th:last-child {
+  width: 76px;
+}
+.hours-daily-table .selected-date {
+  font-weight: 750;
+  outline: 2px solid #8caef9;
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+.hours-rest-review {
+  color: #8b560e;
+  font-weight: 600;
+}
+.hours-source-details {
+  margin-top: 12px;
+  background: white;
+  border: 1px solid #d5e0ef;
+  border-radius: 8px;
+  padding: 12px;
+}
+.hours-source-details summary {
+  color: #285cce;
+  font-size: 13px;
+}
+.hours-source-details dl {
+  margin-bottom: 0;
+}
+.hours-source-details dl > div {
+  border-top: 1px solid #edf1f6;
+  padding: 8px 0;
+}
+.hours-source-details dt {
+  color: #64748b;
+  font-size: 11px;
+}
+.hours-source-details dd {
+  margin: 4px 0 0;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.attendance-review-surface .rest-review-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  line-height: 13px;
+  padding: 1px 3px;
+}
+.rest-review-marker {
+  display: block;
+  font-size: 9px;
+  line-height: 11px;
+  font-weight: 700;
+}
+
+@media (max-width: 1100px) {
+  .review-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .review-audit-column {
+    position: static;
+    max-height: none;
+  }
+  .review-table-toolbar {
+    flex-wrap: wrap;
+    flex-basis: auto;
+  }
+  .hours-drawer-body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .review-export-bar {
+    flex-wrap: wrap !important;
+  }
+  .review-export-actions {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 639px) {
+  .attendance-review-surface .review-export-bar {
+    left: 8px;
+    position: static;
+    margin-top: 12px;
+  }
+  .attendance-review-surface {
+    padding-bottom: 20px;
+  }
+  .review-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .review-file-strip {
+    height: auto;
+    flex-wrap: wrap;
+    flex-basis: auto;
+  }
+  .attendance-review-surface .attendance-tabs {
+    gap: 6px;
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .review-file-actions {
+    flex-wrap: wrap;
+  }
+  .review-table-toolbar .review-search {
+    flex-basis: 100%;
+  }
+}
+.review-table-toolbar .review-page-size {
+  flex: none;
+  white-space: nowrap;
+}
+.review-table-toolbar .review-page-size select {
+  width: 70px;
+}
+.review-table-toolbar .review-search {
+  flex: 1.3;
+}
+.report-floating-header {
+  position: fixed;
+  top: 0;
+  z-index: 19;
+  overflow: hidden;
+  pointer-events: none;
+  background: #f0f4fb;
+  box-shadow: 0 3px 8px #21375614;
+}
+.report-floating-header table {
+  table-layout: fixed;
+}
+.report-floating-header th {
+  position: static;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #2d3b53;
+  white-space: normal;
+}
+.report-floating-header small {
+  display: block;
+}
+.report-floating-header[hidden] {
+  display: none;
+}
+
+.hours-status {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 3px 7px;
+  font-size: 12px;
+}
+.hours-status.incomplete {
+  background: #fff0cb;
+  color: #9a5d13;
+}
+.hours-status.complete {
+  background: #e8f6ed;
+  color: #27824c;
+}
+.hours-status.exception {
+  background: #fff0ef;
+  color: #ca3532;
+}
+
+@media (max-width: 850px) {
+  .hours-drawer-body {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .hours-daily-table {
+    width: 100%;
+    height: min(65dvh, 620px);
+    min-height: 380px;
+    flex: none;
+  }
+  .hours-drawer-audit {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    flex: none;
+  }
+  .hours-daily-table table {
+    min-width: 570px;
+  }
+  .hours-drawer-header {
+    padding: 14px;
+  }
+}
+/* Symbol editor has its own sizing: native input width must not overflow grid tracks. */
+.review-symbol-popup {
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
+  overflow-x: hidden;
+}
+.review-symbol-popup .symbol-editor {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.review-symbol-popup .symbol-editor label {
+  min-width: 0;
+}
+.review-symbol-popup .symbol-editor input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.record-save-success {
+  color: #237446;
+  background: #eaf7ef;
+  border-radius: 5px;
+  padding: 9px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+@media (max-width: 639px) {
+  .review-symbol-popup .symbol-editor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.review-symbol-popup {
+  display: flex;
+  flex-direction: column;
+}
+.review-symbol-popup > h3,
+.review-symbol-popup > p,
+.review-symbol-popup > .button-row {
+  flex: none;
+}
+.review-symbol-popup .symbol-editor {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 10px;
+}
+.review-symbol-popup .button-row {
+  padding-top: 8px;
+}
+.attendance-review-surface .hours-summary-scroll table {
+  min-width: 1080px;
+}
+.attendance-review-surface .hours-summary-scroll.hours-expanded table {
+  min-width: 2200px;
+}
+/* Explicit cell classes are required: rowspans change nth-child positions on the second row. */
+.attendance-review-surface .monthly-scroll.monthly-sessions table {
+  min-width: 1780px;
+  height: auto;
+}
+.attendance-review-surface .monthly-scroll.monthly-sessions th:not(.identity),
+.attendance-review-surface .monthly-scroll.monthly-sessions td:not(.identity) {
+  position: static;
+  left: auto;
+  width: auto;
+  min-width: 0;
+}
+.attendance-review-surface .monthly-scroll.monthly-sessions .identity {
+  position: sticky;
+  background: #f8faff;
+  z-index: 2;
+}
+.attendance-review-surface .monthly-scroll.monthly-sessions th.identity {
+  background: #edf3fc;
+  z-index: 4;
+}
+.attendance-review-surface .monthly-scroll.monthly-sessions .employee-id {
+  left: 0;
+  width: 60px;
+  min-width: 60px;
+}
+.attendance-review-surface .monthly-scroll.monthly-sessions .employee-name {
+  left: 60px;
+  width: 74px;
+  min-width: 74px;
+}
+.attendance-review-surface
+  .monthly-scroll.monthly-sessions
+  .employee-department {
+  left: 134px;
+  width: 80px;
+  min-width: 80px;
+}
+.attendance-review-surface .monthly-scroll.monthly-sessions .session-label {
+  left: 214px;
+  width: 66px;
+  min-width: 66px;
+  box-shadow: 3px 0 5px #5577aa0c;
+}
+.attendance-review-surface .monthly-scroll.monthly-sessions td {
+  height: 37px;
+  padding: 4px 2px;
+}
+.attendance-review-surface
+  .monthly-scroll.monthly-sessions
+  .session-second-row
+  td {
+  background: #fbfcff;
+}
+.attendance-review-surface
+  .monthly-scroll.monthly-sessions
+  .session-first-row
+  td {
+  border-top: 1px solid #ccd8ee;
+}
+.session-cell {
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  max-width: 100%;
+}
+.session-cell.focused {
+  outline: 2px solid #3264ed;
+  border-radius: 4px;
+}
+.session-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.session-badge.normal {
+  color: #28856d;
+  background: #eef9f3;
+}
+.session-badge.rest {
+  color: #7e8b9b;
+  background: #f0f2f5;
+}
+.session-badge.leave {
+  color: #8952cc;
+  background: #f1eaff;
+}
+.session-badge.warning {
+  color: #a56a0f;
+  background: #fff1d1;
+}
+.session-badge.danger {
+  color: #c74332;
+  background: #fff0ed;
+}
+.session-card {
+  border: 1px solid #d5e1f2;
+  border-radius: 6px;
+  padding: 11px;
+  margin-top: 10px;
+  background: #fbfcff;
+}
+.session-card.selected-session {
+  border-color: #91aff5;
+  box-shadow: 0 0 0 1px #d9e5ff;
+}
+.session-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.session-node-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 9px;
+}
+.session-node-pair > div {
+  background: white;
+  border: 1px solid #e0e8f3;
+  border-radius: 4px;
+  padding: 8px;
+}
+.session-node-pair span {
+  font-size: 11px;
+  color: #7a8aa0;
+  display: block;
+}
+.session-node-pair b {
+  display: block;
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 500;
+  color: #284564;
+}
+.session-card p {
+  font-size: 11px;
+  line-height: 1.7;
+  color: #637c9b;
+  margin: 8px 0 0;
+}
+.session-recognized-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 14px 0 8px;
+  font-size: 12px;
+}
+.session-recognized-total strong {
+  font-size: 16px;
+}
+.session-pending-caption {
+  font-size: 11px;
+}
+.hours-drawer {
+  width: min(1370px, 94vw);
+}
+.hours-daily-table table {
+  min-width: 855px;
+}
+.hours-daily-table th:nth-child(2),
+.hours-daily-table th:last-child {
+  width: auto;
+}
+.hours-daily-table th,
+.hours-daily-table td {
+  padding: 10px 6px;
+}
+.session-badge.pending {color:#a56a0f;background:#fff1d1;}
+.session-badge.exception {color:#c74332;background:#fff0ed;}
+.session-badge.business {color:#2865b8;background:#e7f2ff;}
+.session-cell .session-badge {margin:0;}
+
+.attendance-review-surface .attendance-table-card > .attendance-report-actions {
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e7edf5;
+}
+.attendance-report-actions .review-export-notice {
+  padding: 4px 7px;
+  gap: 5px;
+}
+.attendance-report-actions .review-export-notice svg {
+  width: 15px;
+  height: 15px;
+}
+.attendance-report-actions .review-export-actions {
+  flex-wrap: wrap;
+}
+.attendance-review-surface .attendance-table-card > :is(.hours-view-options, .hours-explanation) {
+  order: 1;
+}
+.hours-view-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hours-view-options button {
+  padding: 5px 9px;
+}
+.hours-view-options button[aria-pressed='true'] {
+  color: #2359c4;
+  background: #edf3ff;
+}
+.attendance-table-card > .hours-explanation {
+  margin: 0;
+}
