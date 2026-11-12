@@ -5,6 +5,7 @@ import { PendingReviewIcon, ReviewIcon } from './ReviewIcon'
 import { ReportScroll } from './ReportScroll'
 import { summaryColumnIndices, summaryHeading } from './presentation'
 import { MonthlySessions } from './MonthlySessions'
+import { DayCalculationHelp } from './DayCalculationHelp'
 import type {
   AttendanceSource,
   AttendanceWorkspace,
@@ -262,6 +263,7 @@ export function ResultView({
             >
               {showBreakdown ? '收起分类' : '展开分类'}
             </button>
+            <DayCalculationHelp />
           </div>
           <ReportScroll className="days-summary-scroll">
             <table>
