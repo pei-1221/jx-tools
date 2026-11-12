@@ -417,17 +417,14 @@ export function ResultView({
               </tbody>
               <tfoot>
                 <tr>
-                  {summaryColumns.map((i) => (
+                  <td colSpan={3}>当前筛选合计 · {employees.length}人</td>
+                  {summaryColumns.filter((i) => i >= 3).map((i) => (
                     <td key={i}>
-                      {i === 0
-                        ? '当前筛选合计'
-                        : i === 1
-                          ? employees.length + ' 人'
-                          : i === 11
-                            ? filteredTotals[i] === '汇总未完整'
-                              ? '含待核对'
-                              : '已计算'
-                            : String(filteredTotals[i] ?? '')}
+                      {i === 11
+                        ? filteredTotals[i] === '汇总未完整'
+                          ? '含待核对'
+                          : '已计算'
+                        : String(filteredTotals[i] ?? '')}
                     </td>
                   ))}
                   <td />
