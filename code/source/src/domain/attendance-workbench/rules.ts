@@ -22,6 +22,16 @@ export function validateRules(r: Rules): void {
     scheduled[0] >= scheduled[3]
   )
     throw Error('班次时间须按同日顺序排列，不支持跨夜。')
+  if (r.lunch !== undefined) {
+    if (!r.lunch || typeof r.lunch.enabled !== 'boolean' ||
+        typeof r.lunch.start !== 'string' || typeof r.lunch.end !== 'string')
+      throw Error('午休设置结构无效。')
+    if (r.mode === 'two' && r.lunch.enabled) {
+      const start = seconds(r.lunch.start), end = seconds(r.lunch.end)
+      if (start >= end || start <= scheduled[0] || end >= scheduled[3])
+        throw Error('午休须位于上下班时间之间，结束须晚于开始。')
+    }
+  }
   if (
     !Number.isInteger(r.gapMinutes) ||
     r.gapMinutes < 1 ||
@@ -116,6 +126,9 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
     throw Error('考勤工作区结构无效。')
   // Draft times can be temporarily blank while typing; calculation validates semantics.
   if (
+    (w.rules.lunch !== undefined && (!w.rules.lunch ||
+      typeof w.rules.lunch.enabled !== 'boolean' || typeof w.rules.lunch.start !== 'string' ||
+      typeof w.rules.lunch.end !== 'string')) ||
     !Array.isArray(w.rules.points) ||
     w.rules.points.length !== 4 ||
     !w.rules.points.every(

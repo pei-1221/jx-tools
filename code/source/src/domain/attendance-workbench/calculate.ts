@@ -8,8 +8,9 @@ import type {
 import { absenceTypes, leaveTypes } from './types.ts'
 import { isRestDate } from './calendar.ts'
 import { dayCountResult } from './day-counts.ts'
-import { shiftSegments, workingIntervals, validateScheduleRecord } from './day-schedule.ts'
+import { shiftSegments, workSegments, workingIntervals, validateScheduleRecord } from './day-schedule.ts'
 import { makeSessions } from './sessions.ts'
+import { unusedPunchReason } from './unused-punch.ts'
 import { validateRules, validateSupplements } from './rules.ts'
 import { intersect, length, monthDates, seconds, subtract } from './time.ts'
 import type { Interval } from './time.ts'
@@ -161,6 +162,10 @@ export function calculateWorkbench(
           // Leave covering a scheduled edge excuses that edge, without inventing a punch.
           const waiveIn = first > segment[0],
             waiveOut = last < segment[1]
+          // A changed duty edge still needs a real or explicitly supplemented
+          // punch. Absence boundaries are never fabricated punch evidence.
+          if (waiveIn) selected[i] = records.find((p) => p.seconds === first) ?? null
+          if (waiveOut) selected[j] = records.find((p) => p.seconds === last) ?? null
           const arrival = selected[i],
             departure = selected[j]
           const reused = [arrival, departure].some(
@@ -184,7 +189,7 @@ export function calculateWorkbench(
             sessionMetrics[segmentIndex].issues.push(issue)
             return
           }
-          if ((!arrival && !waiveIn) || (!departure && !waiveOut)) {
+          if (!arrival || !departure) {
             const issue =
               (r.mode === 'two'
                 ? '班次'
@@ -195,8 +200,8 @@ export function calculateWorkbench(
             sessionMetrics[segmentIndex].issues.push(issue)
             return
           }
-          const a = arrival ? Math.max(first, arrival.seconds) : first,
-            b = departure ? Math.min(last, departure.seconds) : last
+          const a = Math.max(first, arrival.seconds),
+            b = Math.min(last, departure.seconds)
           const worked = length(
             required.map((interval) => intersect(interval, [a, b]))
           )
@@ -228,7 +233,10 @@ export function calculateWorkbench(
         if (earlySeconds) statuses.push('早退')
       }
       const restIssues = baseSegments.map((segment) => {
-        const remainingRest = subtract(segment, active)
+        const remainingRest = workSegments(r)
+          .map((duty) => intersect(segment, duty))
+          .filter(([a, b]) => b > a)
+          .flatMap((duty) => subtract(duty, active))
           .flatMap((interval) => subtract(interval, notes
             .filter((note) => note.type === '休息日确认')
             .map((note): Interval => [seconds(note.start), seconds(note.end)])))
@@ -305,14 +313,7 @@ export function calculateWorkbench(
           .filter((p) => !used.has(p.id))
           .map((p) => ({
             punch: p,
-            reason: selected.some((q) => q?.seconds === p.seconds)
-              ? '相同时间重复打卡，保留原记录'
-              : r.mode === 'four' &&
-                  selected[1] &&
-                  p.seconds > selected[1].seconds &&
-                  p.seconds < selected[1].seconds + r.gapMinutes * 60
-                ? '不足中午最小间隔'
-                : '未被当前取卡规则采用，保留原记录',
+            reason: unusedPunchReason(p, r, selected, rest, notes),
           })),
         statuses: [...new Set(statuses)],
         issues,

@@ -27,3 +27,7 @@ GitHub 是版本交接点。当前未配置定时轮询、自动合并、聊天�
 ## 考勤增量分支
 
 `work/attendance-time-template-days` 的规则、实现、测试与待验收项目见 [records/ATTENDANCE-TIME-DAYS.md](records/ATTENDANCE-TIME-DAYS.md)。这是相对于 V41 的分支改动；浏览器与 Excel/WPS 交互仍待验收。接续时先核对远端该分支的具体提交。
+
+## 午休与打卡证据修复
+
+同一任务分支的后续修复见 [records/ATTENDANCE-LUNCH-VALIDATION.md](records/ATTENDANCE-LUNCH-VALIDATION.md)。新增“工时不计午休”与实际打卡证据约束；本轮182项测试通过，浏览器交互与Office/WPS仍待实机验收。请结合明确提交阅读，旧验收报告不代表本轮实测。

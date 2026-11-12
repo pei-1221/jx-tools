@@ -129,11 +129,11 @@ void test('adjacent same-type intervals combine to one half; mixed leave types d
 void test('two-punch shifts use midpoint halves, retaining original total hours', () => {
   const w = defaultWorkspace(false)
   w.supplements = [note({ date: monday, type: '年假', end: '13:30' })]
-  const result = day(w, source(monday, ['18:00']), monday)
+  const result = day(w, source(monday, ['13:30', '18:00']), monday)
   assert.equal(result.leaveSeconds, 4.5 * 3600)
   assert.equal(result.workedSeconds, 4.5 * 3600)
-  assert.equal(units(w, source(monday, ['18:00']), monday)['年假天数'], 0.5)
-  assert.equal(units(w, source(monday, ['18:00']), monday)['出勤天数'], 0.5)
+  assert.equal(units(w, source(monday, ['13:30', '18:00']), monday)['年假天数'], 0.5)
+  assert.equal(units(w, source(monday, ['13:30', '18:00']), monday)['出勤天数'], 0.5)
 })
 
 void test('rest confirmations cannot overlap newly confirmed leave and invalid confirmation markers are rejected', () => {

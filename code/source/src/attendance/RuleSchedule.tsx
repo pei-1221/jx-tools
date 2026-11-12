@@ -1,5 +1,6 @@
 import type { Rules } from '../domain/attendance-workbench/types'
-import { seconds, hours, showTime } from '../domain/attendance-workbench/time'
+import { seconds, hours, showTime, length } from '../domain/attendance-workbench/time'
+import { workSegments } from '../domain/attendance-workbench/day-schedule'
 export function RuleTime({
   label,
   value,
@@ -56,7 +57,7 @@ export function RuleSchedule({
   const duration = (a: number, b: number) => {
     try {
       return (
-        hours(seconds(r.points[b].scheduled) - seconds(r.points[a].scheduled)) +
+        hours(r.mode === 'two' ? length(workSegments(r)) : seconds(r.points[b].scheduled) - seconds(r.points[a].scheduled)) +
         ' 小时'
       )
     } catch {
@@ -98,7 +99,7 @@ export function RuleSchedule({
               {r.mode === 'two' ? '全天' : i === 0 ? '上午' : '下午'}
               <small>{duration(a, b)}</small>
             </h3>
-            <div className="rule-field-grid">
+            <div className={'rule-field-grid' + (r.mode === 'two' ? ' rule-two-times' : '')}>
               <RuleTime
                 label={
                   r.mode === 'two'
@@ -121,16 +122,31 @@ export function RuleSchedule({
                 value={r.points[b].scheduled}
                 onChange={(v) => point(b, 'scheduled', v)}
               />
+              {r.mode === 'two' && <div className="rule-lunch">
+                <label className="rule-lunch-switch">
+                  <input type="checkbox" role="switch" checked={!!r.lunch?.enabled}
+                    onChange={(e) => onChange({ ...r, lunch: {
+                      start: r.lunch?.start ?? '12:00', end: r.lunch?.end ?? '14:00', enabled: e.target.checked,
+                    } })} />
+                  工时不计午休
+                </label>
+                {r.lunch?.enabled && <div className="rule-field-grid">
+                  <RuleTime label="午休开始" value={r.lunch.start}
+                    onChange={(start) => onChange({ ...r, lunch: { ...r.lunch!, start } })} />
+                  <RuleTime label="午休结束" value={r.lunch.end}
+                    onChange={(end) => onChange({ ...r, lunch: { ...r.lunch!, end } })} />
+                </div>}
+              </div>}
             </div>
+            {r.mode === 'two' && r.lunch?.enabled && <div className="rule-duty-summary">
+              <span>上午 {r.points[0].scheduled}—{r.lunch.start}</span>
+              <span>午休 {r.lunch.start}—{r.lunch.end}</span>
+              <span>下午 {r.lunch.end}—{r.points[3].scheduled}</span>
+            </div>}
           </div>
         ))}
       </div>
-      <p className="rule-help">
-        时间使用24小时制。只计算班次范围内工时；
-        {r.mode === 'four'
-          ? `${r.points[1].scheduled}—${r.points[2].scheduled}为午休，不自动计工时。`
-          : '一个完整班次，不拆分虚构的上下午工时。'}
-      </p>
+
     </section>
   )
 }

@@ -346,15 +346,18 @@ void test('unsupported windows, malformed workspace and invalid symbol settings 
     /日期/
   )
 })
-void test('leave covering morning end frees the afternoon card; partially absent day retains verified work', () => {
+void test('leave covering morning end frees afternoon card but cannot invent the missing morning departure', () => {
   const w = defaultWorkspace()
   w.supplements = [note({ start: '11:00', end: '12:00' })]
   const d = day(['09:00', '13:55', '18:00'], w)
   assert.equal(d.selected[1], null)
   assert.equal(showTime(d.selected[2]!.seconds), '13:55:00')
-  assert.equal(d.workedSeconds, 6 * 3600)
+  assert.equal(d.workedSeconds, 4 * 3600)
   assert.equal(d.leaveSeconds, 3600)
-  assert.equal(d.pending, false)
+  assert.equal(d.pending, true)
+  const verified = day(['09:00', '11:00', '13:55', '18:00'], w)
+  assert.equal(verified.workedSeconds, 6 * 3600)
+  assert.equal(verified.pending, false)
 })
 void test('changing the shared midday window does not depend on hidden legacy per-node windows', () => {
   const w = defaultWorkspace()
