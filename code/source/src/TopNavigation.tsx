@@ -130,7 +130,12 @@ export function TopNavigation({ currentTool }: { currentTool?: Tool }) {
           }
           id="top-guest"
         >
-          <Link to="/help">使用帮助</Link>
+          <Link to="/help" onClick={event => {
+            if (currentTool === 'attendance') {
+              event.preventDefault()
+              window.dispatchEvent(new Event('jx-attendance-tour'))
+            }
+          }}>使用帮助</Link>
           <Link to="/about/local-data">本地数据说明</Link>
         </Disclosure>
       </div>

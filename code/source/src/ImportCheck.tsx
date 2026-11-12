@@ -601,7 +601,7 @@ export function ImportCheck({
   )
 
   return (
-    <ToolPage key={tool} tool={definition} loaded={!!input} controls={controls}>
+    <ToolPage key={tool} tool={definition} loaded={!!input} controls={controls} ready={store.ready} existing={!!input || !!store.recent}>
       {project && input && tool && (
         <div className="tool-content">
           {tool === 'cleaning' && reviewSource && (
