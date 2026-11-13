@@ -46,3 +46,11 @@
 @media (max-width: 600px) {
   .attendance-hours-help th:first-child { width: 36%; white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* Days help matches the hours help layout without changing report tables. */
+.attendance-days-help.attendance-day-scenarios { width: min(900px, calc(100vw - 32px)); }
+.attendance-day-scenarios th:first-child { width: 250px; white-space: nowrap; overflow-wrap: normal; }
+.attendance-day-scenarios .days-help-example { display: block; margin-top: 3px; color: #64748b; }
+@media (max-width: 600px) {
+  .attendance-day-scenarios th:first-child { width: 36%; white-space: normal; overflow-wrap: anywhere; }
+}
