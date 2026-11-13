@@ -1,3 +1,4 @@
+import { BulkAttendanceDialog } from './BulkAttendanceDialog'
 import { useRef, useState } from 'react'
 import { DataPreview } from '../DataPreview'
 import { useDataTask } from '../workers/useDataTask'
@@ -51,7 +52,8 @@ export function BulkPanel({
     [failure, setFailure] = useState(''),
     [message, setMessage] = useState(''),
     [working, setWorking] = useState(false),
-    [applied, setApplied] = useState(false)
+    [applied, setApplied] = useState(false),
+    [confirmOpen, setConfirmOpen] = useState(false)
   const stale =
     !!preview &&
     (preview.stateKey !== workspaceKey(workspace) ||
@@ -84,7 +86,9 @@ export function BulkPanel({
     setFailure('')
     setApplied(false)
     try {
-      setPreview(await task('bulk', { file, args: [binding, source, workspace] }))
+      const result = await task('bulk', { file, args: [binding, source, workspace] })
+      setPreview(result)
+      setConfirmOpen(result.rows.some(r => r.status !== '跳过') && result.rows.filter(r => r.status !== '跳过').every(r => r.raw[5] === '确认出勤'))
     } catch (c) {
       setFailure(c instanceof Error ? c.message : '无法读取模板。')
     } finally {
@@ -93,17 +97,20 @@ export function BulkPanel({
       if (input.current) input.current.value = ''
     }
   }
-  async function save(partial: boolean) {
+  async function save(partial: boolean, selectedRows?: number[]) {
     if (!preview || lock.current || busy || stale || applied) return
     lock.current = true
     setWorking(true)
     setFailure('')
     try {
-      const next = applyBulk(preview, workspace, source, partial)
+      const chosen = selectedRows ? { ...preview, rows: preview.rows.filter(r => selectedRows.includes(r.row)) } : preview
+      const next = applyBulk(chosen, workspace, source, partial)
       await onChange(next)
+      if (selectedRows) setPreview(chosen)
       setApplied(true)
+      setConfirmOpen(false)
       setMessage(
-        `已保存 ${count('通过')} 条补充记录并更新考勤；${count('重复')} 条重复已跳过，${count('错误')} 条错误未保存。`
+        `已保存 ${chosen.rows.filter(r => r.status === '通过').length} 条补充记录并更新考勤；${count('重复')} 条重复已跳过，${count('错误')} 条错误未保存。`
       )
     } catch (c) {
       setFailure(
@@ -173,8 +180,11 @@ export function BulkPanel({
           {message}
         </p>
       )}
+      {preview && confirmOpen && <BulkAttendanceDialog preview={preview} busy={busy || working} stale={stale} error={failure}
+        onSave={rows => save(true, rows)} onClose={() => setConfirmOpen(false)} />}
       {preview && (
         <div className="bulk-review">
+          {!applied && preview.rows.filter(r => r.status !== '跳过').every(r => r.raw[5] === '确认出勤') && <button className="secondary" disabled={busy || working || stale} onClick={() => setConfirmOpen(true)}>查看出勤确认预览</button>}
           <div className="bulk-counts">
             通过 <b>{count('通过')}</b> 条 · 重复 <b>{count('重复')}</b> 条 ·
             错误 <b>{count('错误')}</b> 条 · 空白跳过 <b>{count('跳过')}</b> 行

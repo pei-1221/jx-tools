@@ -37,3 +37,17 @@
 .punch-day-result > div:last-child { border-right: 0; }
 .punch-day-result span { display: block; font-size: 13px; }
 .punch-day-result strong { display: block; color: #2864ef; font-size: 20px; margin-top: 8px; }
+
+.attendance-punch-dialog .attendance-confirm-check { display:flex; flex-direction:row; align-items:center; gap:10px; margin:0 0 20px; font-weight:600; }
+.attendance-confirm-check input, .attendance-confirm-cards input, .attendance-bulk-confirm input[type=checkbox] { width:18px; height:18px; min-height:0; margin:0; padding:0; accent-color:#2864ef; }
+.attendance-confirm-cards { overflow:auto; border:1px solid #d8e2f0; border-radius:8px; margin-bottom:16px; max-height:260px; }
+.attendance-confirm-cards table { width:100%; border-collapse:collapse; font-size:13px; }
+.attendance-confirm-cards :is(th, td) { padding:10px 8px; text-align:center; border-bottom:1px solid #e5ebf5; }
+.attendance-confirm-cards th { background:#f0f4fa; }
+.attendance-confirm-cards tr.chosen { background:#e5efff; }
+.attendance-confirm-cards small { color:#718096; }
+.attendance-punch-dialog .attendance-confirm-footer { justify-content:flex-end; }
+.attendance-bulk-confirm { width:min(900px, calc(100vw - 32px)); }
+.attendance-bulk-confirm .attendance-confirm-cards { max-height:50vh; }
+.attendance-bulk-confirm .attendance-confirm-cards table { min-width:720px; }
+.attendance-bulk-confirm .attendance-confirm-cards td { white-space:normal; }

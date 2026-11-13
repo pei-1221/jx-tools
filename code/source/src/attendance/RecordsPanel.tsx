@@ -132,14 +132,20 @@ export function RecordsPanel({
                 })
               }}
             >
-              {['补卡', ...absenceTypes, '加班', '休息日确认'].map((type) => (
+              <optgroup label="实际出勤确认">
+                {draft.type === '确认出勤' && <option value="确认出勤">确认出勤</option>}
+                <option value="休息日确认">确认休息</option>
+              </optgroup>
+              <optgroup label="考勤补充记录">
+              {['补卡', ...absenceTypes, '加班'].map((type) => (
                 <option key={type} value={type}>
                   {attendanceLabel(type)}
                 </option>
               ))}
+              </optgroup>
             </select>
           </label>
-          <div className="configuration-row">
+          {draft.type !== '确认出勤' && <div className="configuration-row">
             <label>
               {draft.type === '补卡' ? '补卡时间' : '开始时间'}
               <input
@@ -167,7 +173,7 @@ export function RecordsPanel({
                 />
               </label>
             )}
-          </div>
+          </div>}
           <label>
             核实依据／原因
             <textarea
@@ -179,7 +185,7 @@ export function RecordsPanel({
             />
           </label>
           {preview && <div className="record-adjustment-preview">
-            <strong>{attendanceLabel(draft.type)} · {draft.start}—{draft.end}</strong>
+            <strong>{attendanceLabel(draft.type)}{draft.type !== '确认出勤' && ` · ${draft.start}—${draft.end}`}</strong>
             <p>{scheduleChangeText(workspace, isRestDate(date, workspace.rules), { ...draft, confirmSchedule: true })}</p>
           </div>}
           <div className="button-row">
@@ -233,8 +239,7 @@ export function RecordsPanel({
           {applicable.map((n) => (
             <div className="record-item" key={n.id}>
               <strong>
-                {attendanceLabel(n.type)} · {n.start}
-                {n.type !== '补卡' ? '—' + n.end : ''}
+                {attendanceLabel(n.type)}{n.type !== '确认出勤' && ` · ${n.start}${n.type !== '补卡' ? '—' + n.end : ''}`}
               </strong>
               <p>{n.reason}</p>
               <div className="button-row">

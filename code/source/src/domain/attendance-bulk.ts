@@ -1,4 +1,5 @@
 import type { AttendanceSaveContext } from './attendance-project.ts'
+import { attendanceConfirmation } from './attendance-workbench/attendance-confirmation.ts'
 import { dateText, timeText } from './attendance-data.ts'
 import { importWorkbook, readWorksheet } from './spreadsheet.ts'
 import type { Cell, ExportTable } from './spreadsheet.ts'
@@ -14,7 +15,7 @@ import { saveSupplement } from './attendance-workbench/records.ts'
 import { calculateWorkbench } from './attendance-workbench/calculate.ts'
 import { scheduleChangeText, validateScheduleRecord } from './attendance-workbench/day-schedule.ts'
 import { isRestDate } from './attendance-workbench/calendar.ts'
-import { seconds, showTime } from './attendance-workbench/time.ts'
+import { hours, seconds, showTime } from './attendance-workbench/time.ts'
 
 export const bulkHeaders = [
   '工号',
@@ -39,6 +40,9 @@ export type BulkRow = {
   note?: Supplement
   currentProblem?: string
   effect?: string
+  selectedPunches?: string
+  resultText?: string
+  pending?: boolean
 }
 export type BulkPreview = {
   rows: BulkRow[]
@@ -59,6 +63,7 @@ export async function bulkRulesKey(w: AttendanceWorkspace): Promise<string> {
 }
 const text = (v: Cell | undefined) => String(v ?? '').trim()
 const typeNames = [
+  '确认出勤',
   '休息日确认',
   '补卡',
   ...absenceTypes,
@@ -78,7 +83,7 @@ function metadata(binding: BulkBinding, key: string): Cell[][] {
     ['类型', typeNames.map(attendanceLabel).join('、')],
     [
       '填写',
-      '补卡开始=结束；其他类型结束须晚于开始。日期YYYY-MM-DD；时间HH:mm或HH:mm:ss，原因必填。',
+      '确认出勤不填时间，采用已有打卡；补卡开始=结束；其他类型结束须晚于开始。日期YYYY-MM-DD；时间HH:mm或HH:mm:ss，原因必填。',
     ],
     [],
   ]
@@ -166,6 +171,7 @@ export async function bulkTemplate(
       name: '填写示范',
       rows: [
         ['类型', '开始时间', '结束时间', '填写示例'],
+        ['确认出勤', '', '', '休息日确实上班：无需填写时间，按已有打卡计算；缺卡仍待核对'],
         ['确认休息', w.rules.points[0].scheduled, w.rules.points[3].scheduled, '按班次范围确认休息'],
         ['补卡', w.rules.points[0].scheduled, w.rules.points[0].scheduled, '单个时间点，两列相同'],
         ['年假', w.rules.points[0].scheduled, w.rules.mode === 'four' ? w.rules.points[1].scheduled : w.rules.points[3].scheduled, '按已批准的请假时间填写'],
@@ -274,7 +280,11 @@ export async function inspectBulk(
       ) as Supplement['type']
       if (!typeNames.includes(type))
         throw Error('补充类型无效，请按模板列出的类型填写。')
-      const note: Supplement = {
+      if (type === '确认出勤' && (text(raw[4]) || text(raw[5])))
+        throw Error('确认出勤无需填写开始、结束时间；系统采用已有打卡。')
+      const note: Supplement = type === '确认出勤'
+        ? attendanceConfirmation(source, binding.month, w, employee.id, dateText(raw[2], !!book.Workbook?.WBProps?.date1904), text(raw[6]))
+        : {
         id: crypto.randomUUID(),
         employee: employee.id,
         date: dateText(raw[2], !!book.Workbook?.WBProps?.date1904),
@@ -361,6 +371,12 @@ export async function inspectBulk(
       .map((day) => [day.employee + '|' + day.date, day]))
     for (const row of result.filter((r) => r.status === '通过')) {
       const day = nextDays.get(row.note!.employee + '|' + row.note!.date)!
+      row.selectedPunches = day.sessions.map(s => s.selected.map(p => p ? showTime(p.seconds).replace(/:00$/, '') : '缺卡').join('—')).join(' / ')
+      row.pending = day.pending
+      row.resultText = day.pending ? day.issues.join('；') : `认可${hours(day.recognizedSeconds)}h`
+      if (row.note!.type === '确认出勤' && !day.workingIntervals.length) {
+        row.status = '错误'; row.errors.push('当天已确认休息，请先核对休息记录。')
+      }
       row.effect += '；' + (day.issues.includes('半天天数待确认')
         ? '混合半天，天数待确认' : day.pending ? day.issues.join('；') : '对应核对已完成')
     }
@@ -384,13 +400,15 @@ export function applyBulk(
   if (!partial && preview.rows.some((r) => r.status === '错误'))
     throw Error('存在错误，本次尚未保存。请先修正，或明确选择仅保存通过项。')
   let next = w
-  for (const row of preview.rows.filter((r) => r.status === '通过'))
+  for (const row of preview.rows.filter((r) => r.status === '通过')) {
+    if (row.note!.type === '确认出勤') attendanceConfirmation(source, preview.binding.month, next, row.note!.employee, row.note!.date, row.note!.reason)
     next = saveSupplement(
       next,
       row.note!,
       source.employees,
       preview.binding.month
     )
+  }
   if (next === w) throw Error('没有可新增的通过记录。')
   return next
 }
@@ -425,8 +443,8 @@ export function bulkErrorTables(preview: BulkPreview): ExportTable[] {
           const raw = [...r.raw]
           if (r.note) {
             raw[2] = r.note.date
-            raw[6] = r.note.start
-            raw[7] = r.note.end
+            raw[6] = r.note.type === '确认出勤' ? '' : r.note.start
+            raw[7] = r.note.type === '确认出勤' ? '' : r.note.end
           }
           return raw
         }),

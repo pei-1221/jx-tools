@@ -37,7 +37,7 @@ export function workingIntervals(
     .map((note): Interval => [seconds(note.start), seconds(note.end)])
   return halfDaySegments(w).flatMap((half) => {
     const confirmed = notes.some((note) => note.confirmSchedule &&
-      (absenceTypes as readonly string[]).includes(note.type) &&
+      ((absenceTypes as readonly string[]).includes(note.type) || note.type === '确认出勤') &&
       length([intersect(half, [seconds(note.start), seconds(note.end)])]) > 0)
     return !calendarRest || confirmed ? subtract(half, rest) : []
   })
@@ -57,6 +57,7 @@ export function scheduleChangeText(
   w: AttendanceWorkspace, calendarRest: boolean, note: Supplement
 ): string {
   if (note.type === '休息日确认') return '按填写范围确认休息'
+  if (note.type === '确认出勤') return '确认已有打卡属于出勤，按现有规则取卡'
   if (!calendarRest || !note.confirmSchedule ||
       !(absenceTypes as readonly string[]).includes(note.type)) return '沿用原工作日历'
   const labels = halfDaySegments(w).flatMap((half, i) =>
