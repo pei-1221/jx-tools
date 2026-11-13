@@ -3,13 +3,14 @@ import { calculateWorkbench } from './calculate.ts'
 import { isRestDate } from './calendar.ts'
 import { saveSupplement } from './records.ts'
 import { validateWorkspace } from './rules.ts'
-import { intersect, length, validDate } from './time.ts'
+import { intersect, length, seconds, validDate } from './time.ts'
 import { shiftSegments } from './day-schedule.ts'
 
 /** Confirmation opens the employee's existing shift; it never creates a punch. */
 export function attendanceConfirmation(
   source: AttendanceSource, month: string, w: AttendanceWorkspace,
-  employee: string, date: string, reason: string, id: string = crypto.randomUUID()
+  employee: string, date: string, reason: string, id: string = crypto.randomUUID(),
+  range?: { start: string; end: string }
 ): Supplement {
   validateWorkspace(w)
   if (!reason.trim()) throw Error('请填写核实依据。')
@@ -19,8 +20,12 @@ export function attendanceConfirmation(
   if (!source.punches.some(p => p.employee === employee && p.date === date) &&
       !w.supplements.some(n => n.employee === employee && n.date === date && n.type === '补卡'))
     throw Error('当天没有打卡记录，请先核实并补卡。')
-  return { id, employee, date, type: '确认出勤', start: w.rules.points[0].scheduled,
-    end: w.rules.points[3].scheduled, reason: reason.trim(), confirmSchedule: true }
+  const start = range ? range.start : w.rules.points[0].scheduled
+  const end = range ? range.end : w.rules.points[3].scheduled
+  if (!start.trim() || !end.trim()) throw Error('确认出勤请填写开始、结束时间。')
+  if (seconds(end) <= seconds(start)) throw Error('结束时间须晚于开始时间。')
+  return { id, employee, date, type: '确认出勤', start,
+    end, reason: reason.trim(), confirmSchedule: true }
 }
 
 /** Commit schedule confirmation and the complete choice of real cards atomically. */

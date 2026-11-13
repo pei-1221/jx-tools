@@ -83,7 +83,7 @@ function metadata(binding: BulkBinding, key: string): Cell[][] {
     ['类型', typeNames.map(attendanceLabel).join('、')],
     [
       '填写',
-      '确认出勤不填时间，采用已有打卡；补卡开始=结束；其他类型结束须晚于开始。日期YYYY-MM-DD；时间HH:mm或HH:mm:ss，原因必填。',
+      '开始、结束时间必填；确认出勤采用已有打卡，不生成补卡；补卡开始=结束；其他类型结束须晚于开始。日期YYYY-MM-DD；时间HH:mm或HH:mm:ss，原因必填。',
     ],
     [],
   ]
@@ -171,7 +171,7 @@ export async function bulkTemplate(
       name: '填写示范',
       rows: [
         ['类型', '开始时间', '结束时间', '填写示例'],
-        ['确认出勤', '', '', '休息日确实上班：无需填写时间，按已有打卡计算；缺卡仍待核对'],
+        ['确认出勤', w.rules.points[0].scheduled, w.rules.points[3].scheduled, '休息日确实上班：填写确认范围，按已有打卡计算；缺卡仍待核对'],
         ['确认休息', w.rules.points[0].scheduled, w.rules.points[3].scheduled, '按班次范围确认休息'],
         ['补卡', w.rules.points[0].scheduled, w.rules.points[0].scheduled, '单个时间点，两列相同'],
         ['年假', w.rules.points[0].scheduled, w.rules.mode === 'four' ? w.rules.points[1].scheduled : w.rules.points[3].scheduled, '按已批准的请假时间填写'],
@@ -280,10 +280,10 @@ export async function inspectBulk(
       ) as Supplement['type']
       if (!typeNames.includes(type))
         throw Error('补充类型无效，请按模板列出的类型填写。')
-      if (type === '确认出勤' && (text(raw[4]) || text(raw[5])))
-        throw Error('确认出勤无需填写开始、结束时间；系统采用已有打卡。')
+      if (type === '确认出勤' && (!text(raw[4]) || !text(raw[5])))
+        throw Error('确认出勤请填写开始、结束时间。')
       const note: Supplement = type === '确认出勤'
-        ? attendanceConfirmation(source, binding.month, w, employee.id, dateText(raw[2], !!book.Workbook?.WBProps?.date1904), text(raw[6]))
+        ? attendanceConfirmation(source, binding.month, w, employee.id, dateText(raw[2], !!book.Workbook?.WBProps?.date1904), text(raw[6]), undefined, { start: timeText(raw[4]), end: timeText(raw[5]) })
         : {
         id: crypto.randomUUID(),
         employee: employee.id,
@@ -401,7 +401,7 @@ export function applyBulk(
     throw Error('存在错误，本次尚未保存。请先修正，或明确选择仅保存通过项。')
   let next = w
   for (const row of preview.rows.filter((r) => r.status === '通过')) {
-    if (row.note!.type === '确认出勤') attendanceConfirmation(source, preview.binding.month, next, row.note!.employee, row.note!.date, row.note!.reason)
+    if (row.note!.type === '确认出勤') attendanceConfirmation(source, preview.binding.month, next, row.note!.employee, row.note!.date, row.note!.reason, row.note!.id, row.note!)
     next = saveSupplement(
       next,
       row.note!,
@@ -443,8 +443,8 @@ export function bulkErrorTables(preview: BulkPreview): ExportTable[] {
           const raw = [...r.raw]
           if (r.note) {
             raw[2] = r.note.date
-            raw[6] = r.note.type === '确认出勤' ? '' : r.note.start
-            raw[7] = r.note.type === '确认出勤' ? '' : r.note.end
+            raw[6] = r.note.start
+            raw[7] = r.note.end
           }
           return raw
         }),

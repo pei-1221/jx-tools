@@ -385,7 +385,7 @@ export function Attendance({
             <RecordsPanel
               key={selection.employee + '|' + selection.date}
               workspace={workspace}
-              employees={source.employees}
+              source={source}
               month={state.config.month}
               employee={selection.employee}
               date={selection.date}

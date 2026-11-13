@@ -1,3 +1,4 @@
+import { attendanceConfirmation } from '../domain/attendance-workbench/attendance-confirmation'
 import { SaveReceipt } from './SaveReceipt'
 import type { DayChange } from './save-receipt'
 import { useRef, useState } from 'react'
@@ -7,7 +8,7 @@ import {
 } from '../domain/attendance-workbench/types'
 import type {
   AttendanceWorkspace,
-  Employee,
+  AttendanceSource,
   Supplement,
   SupplementType,
 } from '../domain/attendance-workbench/types'
@@ -19,7 +20,7 @@ import {
 } from '../domain/attendance-workbench/records'
 export function RecordsPanel({
   workspace,
-  employees,
+  source,
   month,
   employee,
   date,
@@ -29,7 +30,7 @@ export function RecordsPanel({
   onNext,
 }: {
   workspace: AttendanceWorkspace
-  employees: Employee[]
+  source: AttendanceSource
   month: string
   employee: string
   date: string
@@ -54,6 +55,10 @@ export function RecordsPanel({
     [message, setMessage] = useState(''),
     [lastNoteId, setLastNoteId] = useState(''),
     [preview, setPreview] = useState(false)
+  const employees = source.employees
+  const saveDraft = () => saveSupplement(workspace, draft.type === '确认出勤'
+    ? attendanceConfirmation(source, month, workspace, employee, date, draft.reason, draft.id, draft)
+    : { ...draft, confirmSchedule: true }, employees, month)
   const saving = useRef(false)
   async function apply(change: () => AttendanceWorkspace) {
     if (saving.current || busy) return
@@ -101,13 +106,13 @@ export function RecordsPanel({
           e.preventDefault()
           if (!preview) {
             try {
-              saveSupplement(workspace, { ...draft, confirmSchedule: true }, employees, month)
+              saveDraft()
               setError('')
               setPreview(true)
             } catch (cause) { setError(cause instanceof Error ? cause.message : '请核对填写内容。') }
             return
           }
-          void apply(() => saveSupplement(workspace, { ...draft, confirmSchedule: true }, employees, month))
+          void apply(() => saveDraft())
         }}
       >
         <fieldset disabled={busy || pending}>
@@ -133,7 +138,7 @@ export function RecordsPanel({
               }}
             >
               <optgroup label="实际出勤确认">
-                {draft.type === '确认出勤' && <option value="确认出勤">确认出勤</option>}
+                <option value="确认出勤">确认出勤</option>
                 <option value="休息日确认">确认休息</option>
               </optgroup>
               <optgroup label="考勤补充记录">
@@ -145,7 +150,7 @@ export function RecordsPanel({
               </optgroup>
             </select>
           </label>
-          {draft.type !== '确认出勤' && <div className="configuration-row">
+          <div className="configuration-row">
             <label>
               {draft.type === '补卡' ? '补卡时间' : '开始时间'}
               <input
@@ -173,7 +178,7 @@ export function RecordsPanel({
                 />
               </label>
             )}
-          </div>}
+          </div>
           <label>
             核实依据／原因
             <textarea
@@ -185,7 +190,7 @@ export function RecordsPanel({
             />
           </label>
           {preview && <div className="record-adjustment-preview">
-            <strong>{attendanceLabel(draft.type)}{draft.type !== '确认出勤' && ` · ${draft.start}—${draft.end}`}</strong>
+            <strong>{attendanceLabel(draft.type)}{` · ${draft.start}—${draft.end}`}</strong>
             <p>{scheduleChangeText(workspace, isRestDate(date, workspace.rules), { ...draft, confirmSchedule: true })}</p>
           </div>}
           <div className="button-row">
@@ -239,7 +244,7 @@ export function RecordsPanel({
           {applicable.map((n) => (
             <div className="record-item" key={n.id}>
               <strong>
-                {attendanceLabel(n.type)}{n.type !== '确认出勤' && ` · ${n.start}${n.type !== '补卡' ? '—' + n.end : ''}`}
+                {attendanceLabel(n.type)}{` · ${n.start}${n.type !== '补卡' ? '—' + n.end : ''}`}
               </strong>
               <p>{n.reason}</p>
               <div className="button-row">

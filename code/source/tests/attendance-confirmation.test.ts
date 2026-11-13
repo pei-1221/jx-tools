@@ -73,13 +73,13 @@ void test('reject wrong employee, workday, empty evidence, absent punches, confl
   const rest = saveSupplement(w, { id: 'r', employee: '001', date, type: '休息日确认', start: '09:00', end: '18:00', reason: '批准休息', confirmSchedule: true }, source.employees, month)
   assert.throws(() => confirmAttendancePunches(source, month, rest, '001', date, {}, '核实'), /已确认休息/)
 })
-void test('batch blank-time confirmation equals single automatic result, duplicate is skipped, errors stay isolated', async () => {
+void test('batch required-time confirmation equals single automatic result, duplicate is skipped, errors stay isolated', async () => {
   const { w, source } = setup()
   const tables = await bulkTemplate(binding, source, [], w)
   tables[1].rows = [...tables[1].rows.slice(0, 10),
-    ['001', '甲', date, '', '', '确认出勤', '', '', '核实'],
-    ['002', '乙', date, '', '', '确认出勤', '', '', '核实'],
-    ['001', '甲', date, '', '', '确认出勤', '09:00', '18:00', '不应填写时间']]
+    ['001', '甲', date, '', '', '确认出勤', '08:30', '18:00', '核实'],
+    ['002', '乙', date, '', '', '确认出勤', '08:30', '18:00', '核实'],
+    ['001', '甲', date, '', '', '确认出勤', '', '', '缺少必填时间']]
   const bytes = exportTables(tables)
   const preview = await inspectBulk(bytes, 'test.xlsx', binding, source, w)
   assert.deepEqual(preview.rows.map(r => r.status), ['通过', '错误', '错误'])
@@ -91,4 +91,27 @@ void test('batch blank-time confirmation equals single automatic result, duplica
   assert.deepEqual(value(saved), value(single))
   assert.equal((await inspectBulk(bytes, 'test.xlsx', binding, source, saved)).rows[0].status, '重复')
   assert.throws(() => applyBulk(preview, saved, source, true), /已变化/)
+})
+
+void test('single and batch confirmation preserve entered ranges and enforce required start/end', async () => {
+  const { w, source } = setup()
+  const make = (start: string, end: string) => attendanceConfirmation(source, month, w, '001', date, '已核实', 'note', { start, end })
+  assert.throws(() => make('', '18:00'), /开始、结束/)
+  assert.throws(() => make('09:00', ''), /开始、结束/)
+  assert.throws(() => make('18:00', '09:00'), /晚于/)
+  const note = make('08:30', '12:00')
+  assert.equal(note.start, '08:30'); assert.equal(note.end, '12:00')
+  const single = saveSupplement(w, note, source.employees, month)
+  const tables = await bulkTemplate(binding, source, [], w)
+  tables[1].rows = [...tables[1].rows.slice(0, 10),
+    ['001', '甲', date, '', '', '确认出勤', '08:30', '12:00', '已核实']]
+  const preview = await inspectBulk(exportTables(tables), 'test.xlsx', binding, source, w)
+  assert.equal(preview.rows[0].status, '通过')
+  const batch = applyBulk(preview, w, source, false)
+  const result = (workspace: typeof w) => calculateWorkbench(source, month, workspace)
+    .find(d => d.employee === '001' && d.date === date)!
+  assert.deepEqual(result(single).workingIntervals, [[seconds('09:00'), seconds('12:00')]])
+  assert.equal(result(single).workedSeconds, result(batch).workedSeconds)
+  assert.deepEqual(countDay(result(single), single), countDay(result(batch), batch))
+  assert.equal(batch.supplements.some(n => n.type === '补卡'), false)
 })
