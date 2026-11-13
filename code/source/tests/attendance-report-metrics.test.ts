@@ -110,3 +110,21 @@ void test('export uses identical metrics and header-only hierarchy styles; expec
   const rows = calculateWorkbench(source, month, w)
   assert.equal(report.hourMetrics.total.worked, hours(rows.reduce((n, d) => n + d.workedSeconds, 0)))
 })
+
+void test('web shows only exceptional notes; export ends in nonzero full summary for both reports', () => {
+  const { w, source } = fixture()
+  let reports = makeMetricReports(source, calculateWorkbench(source, month, w), month, w)
+  assert.equal(reports.dayMetrics.rows[0].explanation, '—')
+  assert.equal(reports.hourMetrics.rows[0].explanation, '—')
+  for (const report of [reports.dayMetrics, reports.hourMetrics]) {
+    const matrix = metricMatrix(report)
+    assert.equal(matrix[0].at(-1), '汇总说明')
+    assert.match(String(matrix[1].at(-1)), /应出勤/)
+    assert.doesNotMatch(String(matrix[1].at(-1)), /因公外出0|休假0|旷工0|未确认0|待确认0|待核对0/)
+  }
+  source.punches = source.punches.filter(p => p.id !== '2026-10-05' + '18:00')
+  reports = makeMetricReports(source, calculateWorkbench(source, month, w), month, w)
+  assert.match(String(reports.dayMetrics.rows[0].explanation), /待确认1天/)
+  assert.doesNotMatch(String(reports.dayMetrics.rows[0].explanation), /应出勤|实际出勤/)
+  assert.match(String(reports.hourMetrics.rows[0].explanation), /未确认8h/)
+})

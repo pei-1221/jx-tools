@@ -7,7 +7,7 @@ import { calculateWorkbench } from './attendance-workbench/calculate.ts'
 import { makeAttendanceReports } from './attendance-workbench/reports.ts'
 import { validateWorkspace } from './attendance-workbench/rules.ts'
 
-export const attendancePolicy = 'attendance-v10-report-hierarchy'
+export const attendancePolicy = 'attendance-v11-compact-report-notes'
 
 export function upgradeAttendancePolicy(project: Project): Project {
   const state = project.modules.attendance

@@ -13,7 +13,7 @@ export function MetricTable({ report, filtered, employeeIds, onSelect, kind }: {
   const columns = visibleMetricColumns(report.columns, expanded, opened)
   const cell = (row: MetricValues, c: MetricColumn) => {
     const value = row[c.key] ?? '—'
-    if (c.key === 'explanation') return <span className="metric-description" title={String(value)}>{String(value)}</span>
+    if (c.key === 'explanation') return <span className={value === '—' ? 'metric-description' : 'metric-description metric-exception-text'} title={String(value)}>{String(value)}</span>
     return <span className={c.anomaly ? Number(value) > 0 ? 'hours-status exception' : 'metric-zero' : undefined}>{String(value)}</span>
   }
   return <>

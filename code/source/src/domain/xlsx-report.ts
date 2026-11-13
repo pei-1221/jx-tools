@@ -60,9 +60,9 @@ export function formatReports(bytes: Uint8Array, tables: Table[]): Uint8Array {
       if (n > 3 && !headerRows.has(n) && layout.kind !== 'calendar') {
         const lines = Math.max(1, ...values.map((v, c) => typeof v === 'string' ? Math.ceil(v.length / Math.max(8, table.columnWidths?.[c] ?? 19)) : 1))
         ht = Math.min(409, Math.max(ht, lines * 16 + 6))
-        // Only the appended day explanation needs Chinese-aware wrapping height.
-        const last = table.rows[2]?.indexOf('说明') ?? -1
-        if (last >= 0 && layout.kind !== 'instructions') {
+        // Both short exception notes and the final full summary wrap Chinese text.
+        for (const last of [table.rows[2]?.indexOf('说明') ?? -1, table.rows[2]?.indexOf('汇总说明') ?? -1]) {
+          if (last < 0 || layout.kind === 'instructions') continue
           const width = Array.from(String(values[last] ?? '')).reduce((n, ch) => n + (ch.charCodeAt(0) > 255 ? 2 : 1), 0)
           const noteLines = Math.ceil(width / Math.max(8, (table.columnWidths?.[last] ?? 90) - 4))
           ht = Math.min(409, Math.max(ht, noteLines * 16 + 6))

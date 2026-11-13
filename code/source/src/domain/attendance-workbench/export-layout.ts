@@ -74,7 +74,7 @@ export function attendanceExportTables(args: {
   }
   const hourColumns = hourReportColumnIndices(summaryRows[0])
   add(undefined, args.metrics ? metricMatrix(args.metrics.hourMetrics) : summaryRows.map((row, i) => hourColumns.map((c) => i ? row[c] : attendanceHeading(row[c]))))
-  if (args.metrics) sections[0].headerRoles = hourMetricColumns.map(c => c.anomaly ? 'anomaly' : c.tier ? 'tier' + c.tier : 'reference')
+  if (args.metrics) sections[0].headerRoles = [...hourMetricColumns.map(c => c.anomaly ? 'anomaly' : c.tier ? 'tier' + c.tier : 'reference'), 'reference']
   add('逐日明细', detailRows.map((row, i) => i ? [...row] : row.map(attendanceHeading)))
   add('补充记录', [['工号', '日期', '类型', '开始', '结束', '原因'], ...w.supplements.map((n): Cell[] =>
     [n.employee, n.date, n.type === '外出' ? '因公外出' : n.type === '休息日确认' ? '确认休息' : n.type, n.start, n.end, n.reason])])
@@ -86,11 +86,11 @@ export function attendanceExportTables(args: {
       report: { kind: 'instructions', columns: 2, freezeColumns: 0,
         sections: [{ headerRow: 3, endRow: instructions.length, kinds: ['text', 'text'] }] } },
     calendar,
-    { name: '工时表', rows: hourRows, columnWidths: Array.from({ length: columns }, (_, i) => i < 3 ? [12, 14, 16][i] : i === 4 && args.metrics ? 70 : 19),
+    { name: '工时表', rows: hourRows, columnWidths: Array.from({ length: columns }, (_, i) => i < 3 ? [12, 14, 16][i] : args.metrics && i === hourMetricColumns.length ? 90 : i === 4 && args.metrics ? 40 : 19),
       report: { kind: 'hours', columns, freezeColumns: 3, sections } },
     { name: '天数统计', rows: [...title('天数统计'), ...explainedDays],
-      columnWidths: explainedDays[0].map((_, i) => i < 3 ? [12, 14, 16][i] : i === 4 ? 90 : 17),
+      columnWidths: explainedDays[0].map((_, i) => i < 3 ? [12, 14, 16][i] : i === explainedDays[0].length - 1 && args.metrics ? 90 : i === 4 ? 40 : 17),
       report: { kind: 'days', columns: explainedDays[0].length, freezeColumns: 3,
-        sections: [{ headerRow: 3, endRow: 2 + dayRows.length, kinds: kinds(explainedDays[0]), headerRoles: args.metrics ? dayMetricColumns.map(c => c.anomaly ? 'anomaly' : c.tier ? 'tier' + c.tier : 'reference') : undefined }] } },
+        sections: [{ headerRow: 3, endRow: 2 + dayRows.length, kinds: kinds(explainedDays[0]), headerRoles: args.metrics ? [...dayMetricColumns.map(c => c.anomaly ? 'anomaly' : c.tier ? 'tier' + c.tier : 'reference'), 'reference'] : undefined }] } },
   ]
 }

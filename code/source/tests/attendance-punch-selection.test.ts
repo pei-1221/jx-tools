@@ -32,7 +32,7 @@ function day(w: AttendanceWorkspace, s = source) {
   return calculateWorkbench(s, month, w).find((d) => d.employee === '1' && d.date === date)!
 }
 
-for (const priorPolicy of ['attendance-v8-confirmed-half-days', 'attendance-v9-daily-punch']) void test(`opening ${priorPolicy} recalculates reports once and preserves history`, async () => {
+for (const priorPolicy of ['attendance-v8-confirmed-half-days', 'attendance-v9-daily-punch', 'attendance-v10-report-hierarchy']) void test(`opening ${priorPolicy} recalculates reports once and preserves history`, async () => {
   const bytes = new TextEncoder().encode('姓名,日期,时间\n合成甲,2026-11-30,08:12\n合成甲,2026-11-30,11:00')
   const project = await upgradeReviewState(createProject(bytes, '合成.csv', 'attendance'), false)
   const state = project.modules.attendance

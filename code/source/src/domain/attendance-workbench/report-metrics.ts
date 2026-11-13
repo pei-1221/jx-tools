@@ -33,7 +33,7 @@ export const hourMetricColumns: MetricColumn[] = [
 export const dayMetricColumns: MetricColumn[] = [
   ...identity,
   col('expected', '应出勤天数', '按考勤规则日历的工作日计1天，休息日计0天，具体日期设置优先；个人安排不改变本列。'),
-  col('explanation', '说明', '沿用现有说明，列出应出勤、实际出勤、因公外出、休息、休假分类及旷工、待确认、待核对情况。'),
+  col('explanation', '说明', '仅列出待确认、待核对、登记旷工与分类不闭合等异常；正常显示—。完整汇总在导出末列。'),
   col('attendance', '出勤天数', '打卡出勤天数＋因公外出天数。按已确认半天计0.5天，不按小时折算。', { tier: 1 }),
   col('punchDays', '打卡出勤天数', '出勤天数中除因公外出外的已确认出勤半天，包含已批准部分休息后的有效出勤。', { tier: 2, parent: 'attendance' }),
   col('business', '因公外出天数', '因公外出完整覆盖半天计0.5天，已包含在出勤天数中。', { tier: 2, parent: 'attendance' }),
@@ -103,6 +103,8 @@ export function makeMetricReports(source: AttendanceSource, results: DayResult[]
     }
     const difference = ['recognized', 'leave', 'rest', 'absence', 'unknown'].reduce((sum, k) => sum + Number(raw[k]), 0) - expectedHours
     const lead = difference ? (difference > 0 ? '多' : '少') + hours(Math.abs(difference)) + 'h' : ''
+    if (Number(raw.rest)) reasons.push('安排休息' + hours(Number(raw.rest)) + 'h')
+    if (Number(raw.absence)) reasons.push('登记旷工' + hours(Number(raw.absence)) + 'h')
     if (Number(raw.unknown)) reasons.push('未确认' + hours(Number(raw.unknown)) + 'h')
     if (days.some(d => d.pending)) reasons.push('仍有待核对事项')
     if (days.length !== monthDates(month).length) reasons.push('日期结果不完整')
@@ -112,25 +114,41 @@ export function makeMetricReports(source: AttendanceSource, results: DayResult[]
     const dr: MetricValues = { id: employee.id, name: employee.name, department: employee.department, expected: expectedDays,
       attendance: counts[1], punchDays: counts[1] - counts[9], business: counts[9], leave: counts[2], rest: counts[11], absence: counts[10], unknown: counts[12] / 2, pending: days.filter(d => d.pending).length }
     leaveTypes.forEach((_, i) => { dr['leave' + i] = counts[3 + i] })
-    dr.explanation = dayMetricExplanation(dr)
+    dr.explanation = dayAnomalies(dr, monthDates(month).length)
     dayRows.push(dr)
   }
   const sumRows = (columns: MetricColumn[], rows: MetricValues[]): MetricValues => Object.fromEntries(columns.map(c => [c.key, c.key === 'id' ? '总计' : rows.some(r => typeof r[c.key] === 'number') ? rows.reduce((s, r) => s + Number(r[c.key] ?? 0), 0) : '']))
   const hourTotal = sumRows(hourMetricColumns, hourRaw)
   const totalDifference = ['recognized', 'leave', 'rest', 'absence', 'unknown'].reduce((sum, key) => sum + Number(hourTotal[key]), 0) - Number(hourTotal.expected)
-  hourTotal.explanation = '合计' + (totalDifference ? (totalDifference > 0 ? '多' : '少') + hours(Math.abs(totalDifference)) + 'h' : '无净差额') + '；' + hourRaw.filter(r => r.explanation !== '—').length + '人有说明，详见员工行'
+  hourTotal.explanation = hourRaw.every(r => r.explanation === '—') ? '—' : '合计' + (totalDifference ? (totalDifference > 0 ? '多' : '少') + hours(Math.abs(totalDifference)) + 'h' : '无净差额') + '；' + hourRaw.filter(r => r.explanation !== '—').length + '人有说明，详见员工行'
   const convert = (row: MetricValues): MetricValues => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'number' ? hours(v) : v]))
   const dayTotal = sumRows(dayMetricColumns, dayRows)
-  dayTotal.explanation = dayMetricExplanation(dayTotal)
+  dayTotal.explanation = dayAnomalies(dayTotal, monthDates(month).length * dayRows.length)
   return { hourMetrics: { columns: hourMetricColumns, rows: hourRaw.map(convert), total: convert(hourTotal) }, dayMetrics: { columns: dayMetricColumns, rows: dayRows, total: dayTotal } }
 }
+export function dayAnomalies(row: MetricValues, calendarDays: number): string {
+  const parts = [['absence', '登记旷工'], ['unknown', '待确认'], ['pending', '待核对']].flatMap(([key, label]) => Number(row[key]) ? [label + row[key] + '天'] : [])
+  const difference = ['attendance', 'leave', 'rest', 'absence', 'unknown'].reduce((sum, key) => sum + Number(row[key]), 0) - calendarDays
+  if (difference) parts.unshift('分类合计' + (difference > 0 ? '多' : '少') + Math.abs(difference) + '天')
+  return parts.join('；') || '—'
+}
 export function dayMetricExplanation(row: MetricValues): string {
-  const leaves = leaveTypes.flatMap((t, i) => Number(row['leave' + i]) ? [(t === '请假' ? '一般请假' : t) + row['leave' + i] + '天'] : [])
-  return ['应出勤' + row.expected + '天', '实际出勤' + row.attendance + '天（含因公外出' + row.business + '天）', '休息' + row.rest + '天',
-    '休假' + row.leave + '天' + (leaves.length ? '（' + leaves.join('，') + '）' : ''),
-    ...(Number(row.absence) ? ['登记旷工' + row.absence + '天'] : []), ...(Number(row.unknown) ? ['待确认' + row.unknown + '天'] : []),
-    ...(Number(row.pending) ? ['待核对' + row.pending + '天'] : [])].join('；') + '。'
+  return fullMetricExplanation(row, false)
+}
+export function fullMetricExplanation(row: MetricValues, hour: boolean): string {
+  const unit = hour ? 'h' : '天', attendance = hour ? 'recognized' : 'attendance'
+  const leaves = leaveTypes.flatMap((t, i) => Number(row['leave' + i]) ? [(t === '请假' ? '一般请假' : t) + row['leave' + i] + unit] : [])
+  const parts: string[] = []
+  if (Number(row.expected)) parts.push('应出勤' + row.expected + unit)
+  if (Number(row[attendance])) parts.push((hour ? '认可工时' : '实际出勤') + row[attendance] + unit + (Number(row.business) ? '（含因公外出' + row.business + unit + '）' : ''))
+  if (Number(row.rest)) parts.push((hour ? '安排休息' : '休息') + row.rest + unit)
+  if (Number(row.leave)) parts.push('休假' + row.leave + unit + (leaves.length ? '（' + leaves.join('，') + '）' : ''))
+  for (const [key, label] of [['absence', '登记旷工'], ['unknown', hour ? '未确认' : '待确认'], ['pending', '待核对'], ...(hour ? [['late', '迟到'], ['early', '早退'], ['overtime', '有据加班']] : [])]) {
+    if (Number(row[key])) parts.push(label + row[key] + (key === 'pending' ? '天' : unit))
+  }
+  return parts.join('；') + (parts.length ? '。' : '—')
 }
 export function metricMatrix(report: MetricReport): Cell[][] {
-  return [report.columns.map(c => c.label), ...[...report.rows, report.total].map(row => report.columns.map(c => row[c.key] ?? ''))]
+  const hour = report.columns.some(c => c.key === 'recognized')
+  return [[...report.columns.map(c => c.label), '汇总说明'], ...[...report.rows, report.total].map(row => [...report.columns.map(c => row[c.key] ?? ''), fullMetricExplanation(row, hour)])]
 }
