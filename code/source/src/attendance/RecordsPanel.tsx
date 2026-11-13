@@ -1,7 +1,8 @@
+import { RecordTypeHelp } from './RecordTypeHelp'
 import { attendanceConfirmation } from '../domain/attendance-workbench/attendance-confirmation'
 import { SaveReceipt } from './SaveReceipt'
 import type { DayChange } from './save-receipt'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import {
   absenceTypes,
   attendanceLabel,
@@ -39,6 +40,7 @@ export function RecordsPanel({
   onNext?: () => void
   onChange: (w: AttendanceWorkspace) => Promise<void>
 }) {
+  const typeId = useId()
   const blank = (): Supplement => ({
     id: crypto.randomUUID(),
     employee,
@@ -116,9 +118,13 @@ export function RecordsPanel({
         }}
       >
         <fieldset disabled={busy || pending}>
+          <div className="record-type-label-row">
+            <label htmlFor={typeId}>类型</label>
+            <RecordTypeHelp />
+          </div>
           <label>
-            类型
             <select
+              id={typeId}
               aria-label="类型"
               value={draft.type}
               onChange={(e) => {
