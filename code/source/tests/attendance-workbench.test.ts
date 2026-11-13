@@ -257,7 +257,7 @@ void test('overtime requires manual registration and actual bracketing evidence,
   assert.equal(d.overtimeSeconds, 0)
   assert.equal(d.pending, true)
 })
-void test('two literal XLSX worksheets include symbols, provenance, rules, unresolved status and record history', () => {
+void test('XLSX worksheets include existing symbols, provenance, rules, unresolved status and record history', () => {
   const s = source(['09:00', '12:00', '12:03', '18:00']),
     w = defaultWorkspace(),
     results = calculateWorkbench(s, '2026-10', w)
@@ -265,15 +265,15 @@ void test('two literal XLSX worksheets include symbols, provenance, rules, unres
   const reports = makeAttendanceReports(s, results, '2026-10', w)
   assert.equal(reports.draft, true)
   const wb = read(exportTables(reports.reportSheets), { type: 'array' })
-  assert.deepEqual(wb.SheetNames, ['考勤明细', '工时表'])
+  assert.deepEqual(wb.SheetNames, ['使用说明', '考勤明细', '工时表', '天数统计'])
   const rows = utils.sheet_to_json(wb.Sheets['工时表'], { header: 1 })
   const text = JSON.stringify(rows)
   assert.ok(text.includes('汇总未完整'))
-  assert.ok(text.includes('规则快照'))
+  assert.ok(JSON.stringify(utils.sheet_to_json(wb.Sheets['使用说明'], { header: 1 })).includes('规则快照'))
   assert.ok(text.includes('A0'))
   assert.ok(text.includes('补充记录修改历史'))
   assert.ok(
-    JSON.stringify(utils.sheet_to_json(wb.Sheets['考勤明细'], { header: 1 })).includes('√ = 正常')
+    JSON.stringify(utils.sheet_to_json(wb.Sheets['使用说明'], { header: 1 })).includes('√ = 正常')
   )
   assert.equal(reports.summaryRows[1][4], 3)
   assert.equal(reports.summaryRows.at(-1)![4], 3)

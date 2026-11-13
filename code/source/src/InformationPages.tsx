@@ -111,6 +111,7 @@ export function InformationPage({ path }: { path: string }) {
               <details key={tool.path} open={tool.path === 'cleaning' ? true : undefined}>
                 <summary>{tool.label}</summary>
                 <GuideSteps steps={tool.guide} />
+                {tool.path === 'attendance' && <Link className="text-link" to="/attendance?guide=attendance">重新打开考勤操作指引 →</Link>}
                 <Link className="text-link" to={'/' + tool.path}>
                   打开工具 →
                 </Link>

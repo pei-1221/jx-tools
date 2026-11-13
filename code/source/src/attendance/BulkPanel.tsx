@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { DataPreview } from '../DataPreview'
 import { useDataTask } from '../workers/useDataTask'
+import { FileTaskStatus } from '../project-ui/FileTaskStatus'
 import {
   applyBulk,
   bulkErrorTables,
@@ -133,7 +134,6 @@ export function BulkPanel({
       aria-label="批量补充考勤"
       hidden={!open}
     >
-      {processing && <button type="button" onClick={cancel}>取消文件处理</button>}
       <div className="bulk-toolbar">
         <h2>批量处理异常</h2>
         <div className="button-row">
@@ -162,7 +162,7 @@ export function BulkPanel({
         </div>
         <p>填写模板后导入，核对校验结果再保存。</p>
       </div>
-      {working && <p role="status">正在校验或保存，请稍候…</p>}
+      {working && <FileTaskStatus message="正在校验或保存，请稍候…" onCancel={processing ? cancel : undefined} />}
       {failure && (
         <p role="alert" className="rule-error">
           {failure}
@@ -199,10 +199,13 @@ export function BulkPanel({
                 '工号',
                 '姓名',
                 '日期',
+                '当天问题',
+                '原始打卡',
                 '类型',
                 '开始时间',
                 '结束时间',
                 '核实依据／原因',
+                '预计变化',
               ],
               ...preview.rows
                 .filter((r) => r.status !== '跳过')
@@ -211,7 +214,8 @@ export function BulkPanel({
                   applied && r.status === '通过' ? '已保存' : r.status,
                   r.errors.join('；') ||
                     (applied ? '已保存并更新考勤' : '校验通过，等待确认保存'),
-                  ...[0, 1, 2, 3, 4, 5, 6].map((i) => r.raw[i] ?? ''),
+                  ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => r.raw[i] ?? ''),
+                  r.effect ?? '',
                 ]),
             ]}
           />

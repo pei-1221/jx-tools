@@ -545,7 +545,7 @@ canvas {
   border-color: #dfe7f4;
   color: #667b9c;
 }
-.attendance-steps .selected {
+.attendance-steps button.selected {
   background: #e7efff;
   color: #2257d5;
   border-color: #b4c9f5;

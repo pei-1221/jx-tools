@@ -1,4 +1,5 @@
 import type { AttendanceWorkspace, Employee, Supplement } from './types.ts'
+import { validateScheduleRecord } from './day-schedule.ts'
 import { validateSupplements } from './rules.ts'
 export function saveSupplement(
   w: AttendanceWorkspace,
@@ -6,6 +7,7 @@ export function saveSupplement(
   employees: Employee[],
   month: string
 ): AttendanceWorkspace {
+  validateScheduleRecord(w, note)
   const before = w.supplements.find((n) => n.id === note.id)
   const supplements = before
     ? w.supplements.map((n) => (n.id === note.id ? note : n))

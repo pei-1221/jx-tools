@@ -32,7 +32,7 @@ export function SaveReceipt({
           <div className="record-change-list">{detail}</div>
         </details>
       )}
-      <small>已更新明细、工时表与本设备项目。</small>
+      <small>已更新明细、天数、工时与本设备项目。</small>
       {onEdit && (
         <button className="secondary" onClick={onEdit}>
           修改此记录

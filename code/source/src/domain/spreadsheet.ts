@@ -1,3 +1,7 @@
+import { formatReports } from './xlsx-report.ts'
+import type { ReportLayout } from './xlsx-report.ts'
+import { formatTemplates } from './xlsx-template.ts'
+import type { TemplateLayout } from './xlsx-template.ts'
 import { read, SSF, utils, write } from 'xlsx'
 import type { WorkBook } from 'xlsx'
 import { checkFileSize, checkTableShape, limits } from './resource-limits.ts'
@@ -222,6 +226,8 @@ export type ExportTable = {
   name: string
   rows: Cell[][]
   columnWidths?: number[]
+  template?: TemplateLayout
+  report?: ReportLayout
   merges?: { s: { r: number; c: number }; e: { r: number; c: number } }[]
 }
 export function exportTables(tables: ExportTable[]): Uint8Array {
@@ -230,7 +236,9 @@ export function exportTables(tables: ExportTable[]): Uint8Array {
     const sheet = utils.aoa_to_sheet(table.rows)
     sheet['!cols'] = table.columnWidths ? table.columnWidths.map(wch => ({ wch })) : (table.rows[0] ?? []).map((_, i) => ({ wch: i < 3 ? 16 : 12 }))
     if (table.merges) sheet['!merges'] = table.merges
+    if (table.report && table.report.kind !== 'instructions') sheet['!autofilter'] = { ref: utils.encode_range({ s: { r: 2, c: 0 }, e: { r: table.report.sections[0].endRow - (table.rows[table.report.sections[0].endRow - 1]?.[0] === '总计' ? 2 : 1), c: table.report.columns - 1 } }) }
     utils.book_append_sheet(workbook, sheet, table.name)
   }
-  return new Uint8Array(write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)
+  const bytes = new Uint8Array(write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)
+  return formatTemplates(formatReports(bytes, tables), tables.map((table) => table.template))
 }

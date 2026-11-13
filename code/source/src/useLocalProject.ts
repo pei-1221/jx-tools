@@ -110,7 +110,7 @@ export function useLocalProject() {
     setReady(true)
     setStatus(
       policyChanged
-        ? '考勤口径已更新，历史结果保留；原外出按因公外出解释，请复核。'
+        ? '考勤计算口径已更新，历史结果保留，请复核。'
         : snapshot.version === 1
           ? '旧项目已迁移，原始数据和清洗步骤已保留。'
           : '项目、配置与结果已恢复。'

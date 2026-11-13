@@ -11,6 +11,8 @@ import type {
   Supplement,
   SupplementType,
 } from '../domain/attendance-workbench/types'
+import { scheduleChangeText } from '../domain/attendance-workbench/day-schedule'
+import { isRestDate } from '../domain/attendance-workbench/calendar'
 import {
   saveSupplement,
   removeSupplement,
@@ -41,8 +43,8 @@ export function RecordsPanel({
     employee,
     date,
     type: '补卡',
-    start: '09:00',
-    end: '09:00',
+    start: workspace.rules.points[0].scheduled,
+    end: workspace.rules.points[0].scheduled,
     reason: '',
   })
   const [draft, setDraft] = useState<Supplement>(blank),
@@ -50,7 +52,8 @@ export function RecordsPanel({
     [deleteReason, setDeleteReason] = useState(''),
     [pending, setPending] = useState(false),
     [message, setMessage] = useState(''),
-    [lastNoteId, setLastNoteId] = useState('')
+    [lastNoteId, setLastNoteId] = useState(''),
+    [preview, setPreview] = useState(false)
   const saving = useRef(false)
   async function apply(change: () => AttendanceWorkspace) {
     if (saving.current || busy) return
@@ -65,6 +68,7 @@ export function RecordsPanel({
         next.supplements.some((note) => note.id === draft.id) ? draft.id : ''
       )
       setDraft(blank())
+      setPreview(false)
       setDeleteReason('')
       setMessage('已保存，当前员工当日考勤及月度汇总已更新。')
     } catch (cause) {
@@ -78,6 +82,7 @@ export function RecordsPanel({
   }
   const set = (patch: Partial<Supplement>) => {
     setDraft({ ...draft, ...patch })
+    setPreview(false)
     setMessage('')
     setError('')
   }
@@ -89,12 +94,20 @@ export function RecordsPanel({
       <summary>补充记录与休息日审核</summary>
       <p className="muted">
         {employee} · {date}
-        。只补充经核实的事实，填写原因。因公外出按审核时段计入认可工作，私人外出请选择事假。休息日确认不自动增加工时。
+        。只补充经核实的事实，填写原因。因公外出按审核时段计入认可工作，私人外出请选择事假。确认休息按填写的班次范围生效。
       </p>
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          void apply(() => saveSupplement(workspace, draft, employees, month))
+          if (!preview) {
+            try {
+              saveSupplement(workspace, { ...draft, confirmSchedule: true }, employees, month)
+              setError('')
+              setPreview(true)
+            } catch (cause) { setError(cause instanceof Error ? cause.message : '请核对填写内容。') }
+            return
+          }
+          void apply(() => saveSupplement(workspace, { ...draft, confirmSchedule: true }, employees, month))
         }}
       >
         <fieldset disabled={busy || pending}>
@@ -107,14 +120,14 @@ export function RecordsPanel({
                 const type = e.target.value as SupplementType
                 set({
                   type,
-                  start: type === '休息日确认' ? '00:00' : draft.start,
+                  start: type === '休息日确认' ? workspace.rules.points[0].scheduled : draft.start,
                   end:
                     type === '补卡'
                       ? draft.start
                       : type === '休息日确认'
-                        ? '23:59:59'
+                        ? workspace.rules.points[3].scheduled
                         : draft.end === draft.start
-                          ? '18:00'
+                          ? workspace.rules.points[3].scheduled
                           : draft.end,
                 })
               }}
@@ -165,19 +178,20 @@ export function RecordsPanel({
               placeholder="填写核实依据，记录会随项目保存"
             />
           </label>
+          {preview && <div className="record-adjustment-preview">
+            <strong>{attendanceLabel(draft.type)} · {draft.start}—{draft.end}</strong>
+            <p>{scheduleChangeText(workspace, isRestDate(date, workspace.rules), { ...draft, confirmSchedule: true })}</p>
+          </div>}
           <div className="button-row">
             <button type="submit">
-              {pending
-                ? '正在保存并更新…'
-                : workspace.supplements.some((n) => n.id === draft.id)
-                  ? '保存修改并更新考勤'
-                  : '保存并更新考勤'}
+              {pending ? '正在保存并更新…' : preview ? '确认保存并更新考勤' : '预览调整'}
             </button>
             <button
               type="button"
               className="secondary"
               onClick={() => {
                 setDraft(blank())
+                setPreview(false)
                 setError('')
                 setMessage('')
               }}
@@ -230,6 +244,7 @@ export function RecordsPanel({
                   disabled={busy || pending}
                   onClick={() => {
                     setDraft(n)
+                    setPreview(false)
                     setMessage('')
                     setError('')
                   }}

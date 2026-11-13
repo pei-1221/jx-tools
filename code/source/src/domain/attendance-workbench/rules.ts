@@ -1,3 +1,4 @@
+import { validatePunchOverrides } from './punch-validation.ts'
 import { absenceTypes, statusLabels } from './types.ts'
 import type { AttendanceWorkspace, Rules, Supplement, Employee } from './types.ts'
 import { seconds, validDate } from './time.ts'
@@ -22,6 +23,16 @@ export function validateRules(r: Rules): void {
     scheduled[0] >= scheduled[3]
   )
     throw Error('班次时间须按同日顺序排列，不支持跨夜。')
+  if (r.lunch !== undefined) {
+    if (!r.lunch || typeof r.lunch.enabled !== 'boolean' ||
+        typeof r.lunch.start !== 'string' || typeof r.lunch.end !== 'string')
+      throw Error('午休设置结构无效。')
+    if (r.mode === 'two' && r.lunch.enabled) {
+      const start = seconds(r.lunch.start), end = seconds(r.lunch.end)
+      if (start >= end || start <= scheduled[0] || end >= scheduled[3])
+        throw Error('午休须位于上下班时间之间，结束须晚于开始。')
+    }
+  }
   if (
     !Number.isInteger(r.gapMinutes) ||
     r.gapMinutes < 1 ||
@@ -78,6 +89,7 @@ export function validateSupplements(
       !validDate(note.date) ||
       !note.date.startsWith(month + '-') ||
       !note.reason?.trim() ||
+      (note.confirmSchedule !== undefined && note.confirmSchedule !== true) ||
       ![...absenceTypes, '补卡', '加班', '休息日确认'].includes(note.type)
     )
       throw Error('补充记录须有唯一编号、有效员工、本月日期、类型和原因。')
@@ -93,8 +105,8 @@ export function validateSupplements(
       if (
         note.type === '补卡' ||
         previous.type === '补卡' ||
-        note.type === '休息日确认' ||
-        previous.type === '休息日确认'
+        ((note.type === '休息日确认' || previous.type === '休息日确认') &&
+          !note.confirmSchedule && !previous.confirmSchedule)
       )
         continue
       if (Math.max(seconds(previous.start), a) < Math.min(seconds(previous.end), b))
@@ -115,6 +127,9 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
     throw Error('考勤工作区结构无效。')
   // Draft times can be temporarily blank while typing; calculation validates semantics.
   if (
+    (w.rules.lunch !== undefined && (!w.rules.lunch ||
+      typeof w.rules.lunch.enabled !== 'boolean' || typeof w.rules.lunch.start !== 'string' ||
+      typeof w.rules.lunch.end !== 'string')) ||
     !Array.isArray(w.rules.points) ||
     w.rules.points.length !== 4 ||
     !w.rules.points.every(
@@ -137,13 +152,15 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
     ![...w.rules.workDates, ...w.rules.restDates].every((d) => typeof d === 'string')
   )
     throw Error('工作日历草稿无效。')
+  validatePunchOverrides(w)
   for (const s of w.supplements) {
     if (
       !s ||
       !['id', 'employee', 'date', 'type', 'start', 'end', 'reason'].every(
         (k) => typeof s[k as keyof Supplement] === 'string'
       ) ||
-      ![...absenceTypes, '补卡', '加班', '休息日确认'].includes(s.type)
+      ![...absenceTypes, '补卡', '加班', '休息日确认'].includes(s.type) ||
+      (s.confirmSchedule !== undefined && s.confirmSchedule !== true)
     )
       throw Error('补充记录结构无效。')
   }
@@ -158,6 +175,7 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
           .every(
             (s) =>
               s &&
+              (s.confirmSchedule === undefined || s.confirmSchedule === true) &&
               ['id', 'employee', 'date', 'type', 'start', 'end', 'reason'].every(
                 (k) => typeof s[k as keyof Supplement] === 'string'
               )

@@ -51,6 +51,7 @@ import { ToolIcon } from './ToolIcon'
 import { tools } from './tool-directory'
 import { ToolPage } from './project-ui/ToolPage'
 import { ProjectBackup } from './project-ui/ProjectBackup'
+import { FileTaskStatus } from './project-ui/FileTaskStatus'
 import './project-ui/project.css'
 export type { Tool } from './domain/project'
 
@@ -320,9 +321,8 @@ export function ImportCheck({
           onBackup={() => setPackageMode('backup')}
           onRestore={() => setPackageMode('restore')}
         />
-        {busy && <p className="site-page" role="status">正在处理…</p>}
+        {busy && <FileTaskStatus className="site-page" message="正在处理…" onCancel={processing ? cancel : undefined} />}
         {store.error && <p className="site-page" role="alert">{store.error}</p>}
-        {processing && <button type="button" onClick={cancel}>取消文件处理</button>}
         {projectDialog}
       </>
     )
@@ -405,10 +405,16 @@ export function ImportCheck({
   const fromAttendance = tool === 'cleaning' && project?.modules.cleaning.context === 'attendance'
   const projectActions = (
     <div className="project-actions">
-      <span className="project-actions-label">
-        <ToolIcon name="folder" />
-        项目
-      </span>
+      <div className="project-actions-main">
+        <span className="project-actions-label">
+          <ToolIcon name="folder" />
+          项目
+        </span>
+        {!input && <FileTaskStatus
+          message={busy ? '正在处理…' : saving ? '正在自动保存…' : store.status}
+          onCancel={processing ? cancel : undefined}
+        />}
+      </div>
       <div className="button-row">
         {store.recent && !project && (
           <button className="secondary" disabled={busy || !store.ready} onClick={restoreRecent}>
@@ -588,20 +594,20 @@ export function ImportCheck({
             {projectActions}
           </>
         )}
-        {(busy || saving || store.status) && (
-          <p className="project-save-status" role="status">
-            {busy ? '正在处理…' : saving ? '正在自动保存…' : store.status}
-          </p>
-        )}
+        {project && input && <FileTaskStatus
+          className="project-save-status"
+          message={busy ? '正在处理…' : saving ? '正在自动保存…' : store.status}
+          onCancel={processing ? cancel : undefined}
+        />}
       </section>
       {store.error && <p className="project-layout-error" role="alert">{store.error}</p>}
-      {processing && <button type="button" onClick={cancel}>取消文件处理</button>}
+      {processing && <FileTaskStatus className="project-task-review" message="正在处理…" onCancel={cancel} />}
       {projectDialog}
     </>
   )
 
   return (
-    <ToolPage key={tool} tool={definition} loaded={!!input} controls={controls}>
+    <ToolPage key={tool} tool={definition} loaded={!!input} controls={controls} ready={store.ready} existing={!!input || !!store.recent}>
       {project && input && tool && (
         <div className="tool-content">
           {tool === 'cleaning' && reviewSource && (

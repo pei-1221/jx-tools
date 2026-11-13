@@ -1,3 +1,4 @@
+import { samePunch, validatePunchOverrides } from './punch-validation.ts'
 import type {
   AttendanceSource,
   AttendanceWorkspace,
@@ -7,6 +8,8 @@ import type {
 } from './types.ts'
 import { absenceTypes, leaveTypes } from './types.ts'
 import { isRestDate } from './calendar.ts'
+import { dayCountResult } from './day-counts.ts'
+import { shiftSegments, workSegments, workingIntervals, validateScheduleRecord } from './day-schedule.ts'
 import { makeSessions } from './sessions.ts'
 import { validateRules, validateSupplements } from './rules.ts'
 import { intersect, length, monthDates, seconds, subtract } from './time.ts'
@@ -21,20 +24,14 @@ export function calculateWorkbench(
     throw Error('导入存在未解决问题，请先修正或确认年月后重新读取。')
   if (!source.employees.length) throw Error('未识别到本月员工，请检查数据源。')
   validateRules(workspace.rules)
+  validatePunchOverrides(workspace)
   const activeNotes = workspace.supplements.filter((note) =>
     note.date.startsWith(month + '-')
   )
   validateSupplements(activeNotes, source.employees, month)
-  const r = workspace.rules,
-    dates = monthDates(month),
-    scheduled = r.points.map((p) => seconds(p.scheduled))
-  const baseSegments: Interval[] =
-    r.mode === 'four'
-      ? [
-          [scheduled[0], scheduled[1]],
-          [scheduled[2], scheduled[3]],
-        ]
-      : [[scheduled[0], scheduled[3]]]
+  activeNotes.forEach((note) => validateScheduleRecord(workspace, note))
+  const r = workspace.rules, dates = monthDates(month)
+  const baseSegments = shiftSegments(workspace)
   const punches = [
     ...source.punches,
     ...activeNotes
@@ -64,24 +61,26 @@ export function calculateWorkbench(
       const notes = activeNotes.filter(
         (n) => n.employee === employee.id && n.date === date
       )
-      const rest = isRestDate(date, r)
+      const calendarRest = isRestDate(date, r)
+      const active = workingIntervals(workspace, calendarRest, notes)
+      const rest = !length(active)
+      const inactive = baseSegments.flatMap((segment) => subtract(segment, active))
       const issues: string[] = [],
         statuses: DayStatus[] = [],
         selected: (SourcePunch | null)[] = [null, null, null, null]
       const absence = notes.filter((n) =>
         (absenceTypes as readonly string[]).includes(n.type)
       )
-      const cuts: Interval[] = absence.map((n) => [
-        seconds(n.start),
-        seconds(n.end),
-      ])
+      const cuts: Interval[] = [...inactive, ...absence.map((n): Interval => [
+        seconds(n.start), seconds(n.end),
+      ])]
       const leave = absence
         .filter((n) => n.type !== '外出' && n.type !== '旷工')
         .map((n) => [seconds(n.start), seconds(n.end)] as Interval)
       const businessSeconds = rest
         ? 0
         : length(
-            baseSegments.flatMap((segment) =>
+            active.flatMap((segment) =>
               absence
                 .filter((n) => n.type === '外出')
                 .map((n) =>
@@ -95,7 +94,7 @@ export function calculateWorkbench(
           rest
             ? 0
             : length(
-                baseSegments.flatMap((segment) =>
+                active.flatMap((segment) =>
                   absence
                     .filter((n) => n.type === type)
                     .map((n) =>
@@ -145,6 +144,17 @@ export function calculateWorkbench(
               : (noon[0] ?? null)
           }
         }
+        for (const override of workspace.punchOverrides ?? []) {
+          if (override.employee !== employee.id || override.date !== date) continue
+          const punch = records.find((p) => samePunch(p, override.punch))
+          if (override.mode !== r.mode || !punch) {
+            const message = '手工取卡依据已变更，请重新选择或恢复自动取卡'
+            issues.push(message)
+            sessionMetrics.forEach((metric) => metric.issues.push(message))
+            continue
+          }
+          selected[override.node] = punch
+        }
         const nodePairs =
           r.mode === 'four'
             ? [
@@ -155,6 +165,7 @@ export function calculateWorkbench(
         nodePairs.forEach(([i, j], segmentIndex) => {
           const segment = baseSegments[segmentIndex],
             required = subtract(segment, cuts)
+          if (sessionMetrics[segmentIndex].issues.length) return
           if (!required.length) {
             selected[i] = selected[j] = null
             return
@@ -229,19 +240,34 @@ export function calculateWorkbench(
           statuses.push('缺卡')
         if (lateSeconds) statuses.push('迟到')
         if (earlySeconds) statuses.push('早退')
-      } else {
-        statuses.push('休息')
-        if (absence.some((n) => n.type === '外出'))
-          issues.push('休息日登记因公外出，请核对工作日历；不自动计工时或加班')
-        if (absence.some((n) => n.type !== '外出' && n.type !== '旷工'))
-          issues.push('休息日登记休假，不计休假时长，请核对工作日历')
-        if (records.length && !notes.some((n) => n.type === '休息日确认'))
-          issues.push('休息日有打卡，待人工审核')
       }
+      const restIssues = baseSegments.map((segment) => {
+        const duty = r.mode === 'two' && r.lunch?.enabled
+          ? workSegments(r).map((part) => intersect(segment, part)).filter(([a, b]) => b > a)
+          : [segment]
+        const remainingRest = duty.flatMap((part) => subtract(part, active))
+          .flatMap((interval) => subtract(interval, notes
+            .filter((note) => note.type === '休息日确认')
+            .map((note): Interval => [seconds(note.start), seconds(note.end)])))
+        const hasRest = length(remainingRest) > 0
+        const messages: string[] = []
+        if (!hasRest) return messages
+        if (absence.some((n) => !n.confirmSchedule && n.type === '外出'))
+          messages.push('休息日登记因公外出，请核对工作日历；不自动计工时或加班')
+        if (absence.some((n) => !n.confirmSchedule && n.type !== '外出' && n.type !== '旷工'))
+          messages.push('休息日登记休假，不计休假时长，请核对工作日历')
+        const cards = active.length
+          ? records.some((p) => remainingRest.some(([a, b]) => p.seconds >= a && p.seconds <= b))
+          : records.length > 0
+        if (cards) messages.push('休息日有打卡，待人工审核')
+        return messages
+      })
+      if (rest) statuses.push('休息')
+      issues.push(...new Set(restIssues.flat()))
       for (const note of absence) {
         if (
           !rest &&
-          baseSegments.some(
+          active.some(
             (segment) =>
               length([
                 intersect(segment, [seconds(note.start), seconds(note.end)]),
@@ -275,17 +301,20 @@ export function calculateWorkbench(
       const used = new Set(
         selected.filter((p): p is SourcePunch => !!p).map((p) => p.id)
       )
-      return {
+      const result: DayResult = {
         employee: employee.id,
         date,
         rest,
+        workingIntervals: active,
         sessions: makeSessions(
           baseSegments,
           sessionMetrics,
           selected,
           absence,
           rest,
-          issues
+          issues,
+          active,
+          restIssues
         ),
         punches: records,
         selected,
@@ -305,7 +334,7 @@ export function calculateWorkbench(
         statuses: [...new Set(statuses)],
         issues,
         notes,
-        expectedSeconds: rest ? 0 : length(baseSegments),
+        expectedSeconds: length(active),
         workedSeconds,
         businessSeconds,
         recognizedSeconds: workedSeconds + businessSeconds,
@@ -313,7 +342,7 @@ export function calculateWorkbench(
         absenceSeconds: rest
           ? 0
           : length(
-              baseSegments.flatMap((s) =>
+              active.flatMap((s) =>
                 absence
                   .filter((n) => n.type !== '外出')
                   .map((n) => intersect(s, [seconds(n.start), seconds(n.end)]))
@@ -322,7 +351,7 @@ export function calculateWorkbench(
         leaveSeconds: rest
           ? 0
           : length(
-              baseSegments.flatMap((s) => leave.map((c) => intersect(s, c)))
+              active.flatMap((s) => leave.map((c) => intersect(s, c)))
             ),
         overtimeSeconds,
         lateSeconds,
@@ -330,6 +359,17 @@ export function calculateWorkbench(
         confirmedSegments,
         pending: issues.length > 0,
       }
+      for (const index of notes.some((note) => note.confirmSchedule) ? dayCountResult(result, workspace).pending : []) {
+        const session = result.sessions[r.mode === 'four' ? index : 0]
+        if (session.pending) continue
+        session.pending = true
+        session.issues.push('半天天数待确认')
+        session.statuses.push('待核对')
+        result.pending = true
+        if (!result.issues.includes('半天天数待确认')) result.issues.push('半天天数待确认')
+        if (!result.statuses.includes('待核对')) result.statuses.push('待核对')
+      }
+      return result
     })
   )
 }

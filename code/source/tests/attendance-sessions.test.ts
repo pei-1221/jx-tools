@@ -169,11 +169,11 @@ void test('XLSX monthly sheet has paired rows, frozen-identity merges and litera
   assert.equal(rows.length - header - 1, 2)
   assert.equal(rows[header + 1][3], '上午')
   assert.equal(rows[header + 2][3], '下午')
-  const col = rows[header].indexOf(date)
+  const col = rows[header].findIndex((v) => String(v).startsWith(date.slice(-2) + '\n'))
   assert.equal(rows[header + 1][col], '年')
   assert.equal(rows[header + 2][col], '✓')
   assert.deepEqual(
-    book.Sheets['考勤明细']['!merges'],
+    book.Sheets['考勤明细']['!merges']!.filter((m) => m.s.r > 0),
     [0, 1, 2].map((c) => ({ s: { r: header + 1, c }, e: { r: header + 2, c } }))
   )
   const detailHeader = reports.detailRows[0]

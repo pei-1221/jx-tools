@@ -7,7 +7,7 @@ import { calculateWorkbench } from './attendance-workbench/calculate.ts'
 import { makeAttendanceReports } from './attendance-workbench/reports.ts'
 import { validateWorkspace } from './attendance-workbench/rules.ts'
 
-export const attendancePolicy = 'attendance-v7-sessions'
+export const attendancePolicy = 'attendance-v9-daily-punch'
 
 export function upgradeAttendancePolicy(project: Project): Project {
   const state = project.modules.attendance
@@ -141,6 +141,8 @@ export function updateAttendanceWorkspace(
       ...state.workbench,
       supplements: workbench.supplements,
       journal: workbench.journal,
+      ...(workbench.punchOverrides ? { punchOverrides: workbench.punchOverrides } : {}),
+      ...(workbench.punchAudit ? { punchAudit: workbench.punchAudit } : {}),
     },
   })
 }

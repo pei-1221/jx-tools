@@ -88,6 +88,9 @@ export function RuleEditor({
                 </dd>
               </div>
             )}
+            {r.mode === 'two' && r.lunch?.enabled && <div>
+              <dt>午休</dt><dd>{r.lunch.start}—{r.lunch.end}</dd>
+            </div>}
             <div>
               <dt>本月工作 / 休息</dt>
               <dd>

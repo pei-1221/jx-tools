@@ -45,7 +45,7 @@ export type LeaveType = (typeof leaveTypes)[number]
 // Keep the historical value 外出 in saved projects; its public label is 因公外出.
 export const absenceTypes = [...leaveTypes, '外出', '旷工'] as const
 export function attendanceLabel(value: string): string {
-  return value === '外出' ? '因公外出' : value
+  return value === '外出' ? '因公外出' : value === '休息日确认' ? '确认休息' : value
 }
 export type SupplementType =
   (typeof absenceTypes)[number] | '补卡' | '加班' | '休息日确认'
@@ -75,6 +75,7 @@ export type AttendanceSource = {
 export type ShiftPoint = { scheduled: string; from: string; to: string }
 export type Rules = {
   mode: 'four' | 'two'
+  lunch?: { enabled: boolean; start: string; end: string }
   points: [ShiftPoint, ShiftPoint, ShiftPoint, ShiftPoint]
   noonFrom: string
   noonTo: string
@@ -94,6 +95,7 @@ export type Supplement = {
   start: string
   end: string
   reason: string
+  confirmSchedule?: true
 }
 export type JournalEntry = {
   at: string
@@ -101,11 +103,32 @@ export type JournalEntry = {
   before?: Supplement
   after?: Supplement
 }
+export type PunchOverride = {
+  employee: string
+  date: string
+  node: number
+  mode: Rules['mode']
+  punch: SourcePunch
+  reason: string
+}
+export type PunchAudit = {
+  at: string
+  employee: string
+  date: string
+  node: number
+  mode: Rules['mode']
+  reason: string
+  before: SourcePunch | null
+  after: SourcePunch | null
+  action: '选卡' | '恢复自动'
+}
 export type AttendanceWorkspace = {
   version: 1
   rules: Rules
   supplements: Supplement[]
   journal: JournalEntry[]
+  punchOverrides?: PunchOverride[]
+  punchAudit?: PunchAudit[]
   symbols: Record<DayStatus, string>
 }
 export type SessionResult = {
@@ -126,6 +149,7 @@ export type SessionResult = {
 }
 export type DayResult = {
   sessions: SessionResult[]
+  workingIntervals: [number, number][]
   employee: string
   date: string
   rest: boolean

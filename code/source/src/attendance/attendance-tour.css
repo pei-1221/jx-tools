@@ -1,0 +1,15 @@
+.attendance-tour-layer { position:fixed; inset:0; z-index:10000; pointer-events:none; }
+.attendance-tour-shade { position:fixed; background:rgb(30 45 66 / 44%); pointer-events:auto; }
+.attendance-tour-focus { position:fixed; border:2px solid #83a4ff; border-radius:10px; box-shadow:0 0 0 3px rgb(75 117 255 / 18%); pointer-events:none; }
+.attendance-tour-layer .attendance-tour-card { position:fixed; box-sizing:border-box; width:min(460px, calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:20px; border:1px solid #dce4f1; border-radius:10px; background:#fff; color:#1d2a41; box-shadow:0 10px 32px rgb(18 34 60 / 24%); pointer-events:auto; font-size:14px; line-height:1.65; outline:none; }
+.attendance-tour-top { display:flex; justify-content:space-between; align-items:center; color:#647b9f; font-size:13px; }
+.attendance-tour-layer .attendance-tour-top button { border:0; background:transparent; color:#647b9f; font-size:22px; padding:0 5px; min-height:28px; }
+.attendance-tour-layer .attendance-tour-card h2 { margin:10px 0 8px; font-size:18px; line-height:1.4; color:#1d2a41; }
+.attendance-tour-layer .attendance-tour-card p { margin:0 0 20px; font-size:14px; line-height:1.8; color:#40516a; }
+.attendance-tour-actions,.attendance-tour-actions>div { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.attendance-tour-layer .attendance-tour-actions button { font-size:13px; white-space:nowrap; padding:7px 12px; min-height:36px; border-radius:6px; }
+.attendance-tour-layer .attendance-tour-actions .attendance-tour-skip { background:transparent; border-color:transparent; color:#647b9f; padding-left:0; }
+@media(max-width:480px) { .attendance-tour-layer .attendance-tour-card { padding:16px; } }
+@media print { .attendance-tour-layer { display:none !important; } }
+
+.attendance-tour-arrow { position:fixed; width:12px; height:12px; transform:rotate(45deg); background:#fff; border-top:1px solid #dce4f1; border-left:1px solid #dce4f1; z-index:1; }

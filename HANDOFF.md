@@ -4,6 +4,14 @@
 
 V41 源码版本 0.41.0；V40 基线提交标识及先前验证结果见 records/V41-VALIDATION.md。该报告记录的是本地 V41 验证，不能把它当成后续提交已经通过的证据。本仓库以 V41 源码快照开始，不导入旧 Git 历史。
 
+## 当天选卡整合验收
+
+`work/attendance-daily-punch-reviewed-2026-11-13` 整合 `3448766` 当天选卡与 `e32289d` 界面修复，并修复旧项目计算版本迁移遗漏。199 项测试及桌面、弹窗窄屏、保存失败保护和静态/离线浏览器回归通过。具体证据、边界和复测方式见 [整合验收记录](records/DAILY-PUNCH-REVIEW-2026-11-13.md)。用户已授权验收通过后合并 main；未授权公开部署。下方独立分支记录是整合前的交接历史。
+
+## 导入界面修复的独立分支
+
+`work/import-status-fix-2026-11-13` 基于 `8c78213`，包含步骤悬停修复、统一文件处理状态和首次导入底部高度修复，详见 [修复与验证记录](records/IMPORT-UI-FIX-2026-11-13.md)。用户的另一项考勤开发尚在进行，本分支不覆盖该任务；接续时核对考勤任务最终提交，再比较/合并本修复。不能把本分支视为已经包含正在开发的考勤改动。
+
 ## 每次接续
 
 1. 获取远端最新版本，检查工作区及当前提交。遇到未提交修改先保留，不使用强制重置或强制推送覆盖。
@@ -23,3 +31,19 @@ V41 源码版本 0.41.0；V40 基线提交标识及先前验证结果见 records
 ## 自动化边界
 
 GitHub 是版本交接点。当前未配置定时轮询、自动合并、聊天自动触发或部署。首次上传和每次提交必须如实说明已完成的动作；仓库写入权限本身不等于某个聊天具备全部 Git 工具。
+
+## 考勤增量分支
+
+`work/attendance-time-template-days` 的规则、实现、测试与待验收项目见 [records/ATTENDANCE-TIME-DAYS.md](records/ATTENDANCE-TIME-DAYS.md)。这是相对于 V41 的分支改动；浏览器与 Excel/WPS 交互仍待验收。接续时先核对远端该分支的具体提交。
+
+## 用户指定基线的午休独立增量
+
+`work/attendance-lunch-only` 从 5de7c26 直接分出，仅增加“工时不计午休”及相关联动，不包含 e783cab 的其他改动。修改范围与179项检查结果见 [records/ATTENDANCE-LUNCH-ONLY.md](records/ATTENDANCE-LUNCH-ONLY.md)。后续以该分支的明确提交接续。
+
+## 工作日历应出勤与导出美化
+
+`work/attendance-export-calendar` 从已确认的 bfba267 午休独立版继续，只修正应出勤天数并美化导出。186项测试、类型检查和构建通过；浏览器及Excel/WPS实机仍待验收。范围和验证见 [records/ATTENDANCE-EXPORT-CALENDAR.md](records/ATTENDANCE-EXPORT-CALENDAR.md)。接续时核对具体提交，main与网站未改。
+
+## 天数统计计算说明
+
+`work/attendance-days-help` 从 714bf03 继续，只增加“展开分类”右侧的“计算说明”按钮和只读弹窗。186项测试、类型检查和构建通过，浏览器交互待验收。范围与验收见 [records/ATTENDANCE-DAYS-HELP.md](records/ATTENDANCE-DAYS-HELP.md)。

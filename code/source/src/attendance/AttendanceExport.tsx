@@ -36,7 +36,7 @@ export function AttendanceExport({
     name?: string
   ) => Promise<void>
 }) {
-  const [tab, setTab] = useState<'monthly' | 'hours'>('monthly'),
+  const [tab, setTab] = useState<'monthly' | 'days' | 'hours'>('monthly'),
     [name, setName] = useState(
       attendanceExportName(undefined, month, reports.draft)
     ),
@@ -54,7 +54,7 @@ export function AttendanceExport({
   const preview =
     tab === 'monthly'
       ? reports.monthlyRows
-      : reports.summaryRows.map((row, index) =>
+      : tab === 'days' ? reports.dayRows : reports.summaryRows.map((row, index) =>
           columns.map((col) =>
             index === 0 ? summaryHeading(row[col]) : row[col]
           )
@@ -92,7 +92,7 @@ export function AttendanceExport({
       <div className="export-layout">
         <section className="card export-preview">
           <div className="attendance-tabs">
-            {(['monthly', 'hours'] as const).map((t) => (
+            {(['monthly', 'days', 'hours'] as const).map((t) => (
               <button
                 role="tab"
                 aria-selected={tab === t}
@@ -100,14 +100,14 @@ export function AttendanceExport({
                 key={t}
                 onClick={() => setTab(t)}
               >
-                {t === 'monthly' ? '考勤明细' : '工时表'}
+                {t === 'monthly' ? '考勤明细' : t === 'days' ? '天数统计' : '工时表'}
               </button>
             ))}
-            <small>两张工作表 · 本月全部员工</small>
+            <small>四张工作表 · 本月全部员工</small>
           </div>
           <div className="export-report-title">
             <div>
-              <h2>JX 月度{tab === 'monthly' ? '考勤明细' : '工时汇总'}</h2>
+              <h2>JX 月度{tab === 'monthly' ? '考勤明细' : tab === 'days' ? '天数统计' : '工时汇总'}</h2>
               <p>
                 {month.replace('-', '年')}月 · 共 {source.employees.length} 人 ·{' '}
                 {tab === 'monthly'
@@ -223,7 +223,7 @@ export function AttendanceExport({
               </div>
             </dl>
             <p className="rule-help">
-              固定包含以下两张工作表；预览与实际导出使用同一份结果。
+              包含使用说明、考勤明细、工时与天数统计。
             </p>
             <div className="export-included">
               <b>✓</b>
@@ -240,6 +240,10 @@ export function AttendanceExport({
               <div>
                 工时表<small>月度汇总、逐日分时段工时与依据</small>
               </div>
+            </div>
+            <div className="export-included">
+              <b>✓</b>
+              <div>天数统计<small>半天制分类与待确认半天</small></div>
             </div>
             {button}
             <p className="rule-help">文件下载到本设备，不上传服务器。</p>

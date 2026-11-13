@@ -83,17 +83,23 @@
 .attendance-review-surface .monthly-scroll td {
   height: 40px;
 }
-.attendance-review-surface .hours-summary-scroll table {
-  min-width: 1250px;
+/* Fill the report viewport; reserve compact, content-safe identity columns. */
+.attendance-review-surface :is(.hours-summary-scroll, .days-summary-scroll) table {
+  width: 100%;
+  min-width: 0;
   font-size: 13px;
 }
-.attendance-review-surface .hours-summary-scroll th {
-  white-space: normal;
-  min-width: 90px;
+.attendance-review-surface :is(.hours-summary-scroll, .days-summary-scroll) th {
+  white-space: nowrap;
+  min-width: 108px;
   padding: 12px 10px;
   line-height: 1.6;
 }
-.attendance-review-surface .hours-summary-scroll td {
+/* Only header identity cells set width, so the merged footer cannot resize one column. */
+.attendance-review-surface :is(.hours-summary-scroll, .days-summary-scroll) thead th:nth-child(-n + 3) {
+  width: 1%;
+}
+.attendance-review-surface :is(.hours-summary-scroll, .days-summary-scroll) td {
   height: 44px;
   padding: 10px;
 }
@@ -466,12 +472,6 @@
 }
 .review-symbol-popup .button-row {
   padding-top: 8px;
-}
-.attendance-review-surface .hours-summary-scroll table {
-  min-width: 1080px;
-}
-.attendance-review-surface .hours-summary-scroll.hours-expanded table {
-  min-width: 2200px;
 }
 /* Explicit cell classes are required: rowspans change nth-child positions on the second row. */
 .attendance-review-surface .monthly-scroll.monthly-sessions table {

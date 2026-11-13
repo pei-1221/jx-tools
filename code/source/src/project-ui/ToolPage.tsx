@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { ToolDefinition } from '../tool-directory'
+import { AttendanceTour, reopenAttendanceTour } from '../attendance/AttendanceTour'
 import { FirstVisitGuide, useFirstVisitGuide } from './FirstVisitGuide'
 
 export function ToolPage({
@@ -8,15 +9,19 @@ export function ToolPage({
   loaded,
   controls,
   children,
+  ready = true,
+  existing = false,
 }: {
   tool: ToolDefinition
   loaded: boolean
   controls: ReactNode
   children: ReactNode
+  ready?: boolean
+  existing?: boolean
 }) {
-  const guide = useFirstVisitGuide(tool.path, !loaded)
-  const guideButton = useRef<HTMLButtonElement>(null)
   const attendance = tool.path === 'attendance'
+  const guide = useFirstVisitGuide(tool.path, !loaded && !attendance)
+  const guideButton = useRef<HTMLButtonElement>(null)
   const inlineGuide = guide.visible && !loaded
   const layout = [
     'project-layout',
@@ -30,7 +35,7 @@ export function ToolPage({
     guideButton.current?.focus()
   }
 
-  const guideCard = guide.visible && (
+  const guideCard = !attendance && guide.visible && (
     <FirstVisitGuide
       id="tool-guide"
       title="使用指南"
@@ -50,12 +55,12 @@ export function ToolPage({
             ref={guideButton}
             type="button"
             className="secondary"
-            aria-expanded={guide.visible}
+            aria-expanded={attendance ? undefined : guide.visible}
             aria-controls={guide.visible ? 'tool-guide' : undefined}
-            onClick={() => guide.visible ? closeGuide() : guide.setVisible(true)}
+            onClick={() => attendance ? reopenAttendanceTour() : guide.visible ? closeGuide() : guide.setVisible(true)}
           >
             <span className="guide-symbol" aria-hidden="true">?</span>
-            使用指南
+            {attendance ? '使用帮助' : '使用指南'}
           </button>
         </div>
         {loaded && guideCard}
@@ -80,6 +85,7 @@ export function ToolPage({
         {inlineGuide && guideCard}
         {children}
       </section>
+      {attendance && <AttendanceTour ready={ready} existing={existing} />}
     </>
   )
 }
