@@ -82,7 +82,7 @@ void test('missing punches are unknown, not absence; classified holidays use act
 })
 void test('non-hour and nested columns stay out of default view; direct children follow each parent', () => {
   const defaults = visibleMetricColumns(hourMetricColumns, false, [])
-  assert.deepEqual(defaults.map(c => c.key), ['id','name','department','expected','explanation','recognized','leave','rest','absence','unknown'])
+  assert.deepEqual(defaults.map(c => c.key), ['id','name','department','expected','explanation','recognized','leave','rest','absence','unknown','late','early','overtime'])
   const second = visibleMetricColumns(hourMetricColumns, true, [])
   assert.ok(second.some(c => c.key === 'worked')); assert.ok(!second.some(c => c.key === 'weekdayWorked'))
   const third = visibleMetricColumns(hourMetricColumns, true, ['worked'])

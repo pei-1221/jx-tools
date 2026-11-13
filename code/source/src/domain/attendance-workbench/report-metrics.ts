@@ -7,7 +7,7 @@ import { hours, intersect, length, monthDates, seconds, subtract } from './time.
 import type { Interval } from './time.ts'
 import type { Cell } from '../spreadsheet.ts'
 
-export type MetricColumn = { key: string; label: string; tier?: 1 | 2 | 3; parent?: string; anomaly?: boolean; help: string }
+export type MetricColumn = { key: string; label: string; tier?: 1 | 2 | 3; parent?: string; anomaly?: boolean; defaultVisible?: boolean; help: string }
 const col = (key: string, label: string, help: string, extra: Partial<MetricColumn> = {}): MetricColumn => ({ key, label, help, ...extra })
 const identity = [col('id', '工号', '源表员工工号。'), col('name', '姓名', '源表员工姓名。'), col('department', '部门', '源表员工部门。')]
 export const hourMetricColumns: MetricColumn[] = [
@@ -26,9 +26,9 @@ export const hourMetricColumns: MetricColumn[] = [
   col('rest', '安排休息(h)', '仅统计规则工作时段内人工确认的休息，周末等日历休息不计入；按规则排除午休。', { tier: 1 }),
   col('absence', '登记旷工(h)', '人工登记旷工覆盖的有效工作时长；缺卡不自动认定为旷工。', { tier: 1, anomaly: true }),
   col('unknown', '未确认(h)', '因缺卡、无效取卡或依据变更等尚不能确认的应工作时段，扣除已登记安排；不直接用应出勤减认可倒算。', { tier: 1, anomaly: true }),
-  col('late', '迟到(h)', '沿用现有取卡与宽限口径，将迟到秒数换算小时；缺卡时不同时认定迟到，不参与一级分类相加。', { tier: 2, anomaly: true }),
-  col('early', '早退(h)', '沿用现有取卡与宽限口径，将早退秒数换算小时；缺卡时不同时认定早退，不参与一级分类相加。', { tier: 2, anomaly: true }),
-  col('overtime', '有据加班(h)', '沿用已登记加班及实际起止打卡依据；单列，不与认可工时重复相加，休息日出勤不自动认定加班。', { tier: 2 }),
+  col('late', '迟到(h)', '沿用现有取卡与宽限口径，将迟到秒数换算小时；缺卡时不同时认定迟到，不参与一级分类相加。', { defaultVisible: true, tier: 2, anomaly: true }),
+  col('early', '早退(h)', '沿用现有取卡与宽限口径，将早退秒数换算小时；缺卡时不同时认定早退，不参与一级分类相加。', { defaultVisible: true, tier: 2, anomaly: true }),
+  col('overtime', '有据加班(h)', '沿用已登记加班及实际起止打卡依据；单列，不与认可工时重复相加，休息日出勤不自动认定加班。', { defaultVisible: true, tier: 2 }),
 ]
 export const dayMetricColumns: MetricColumn[] = [
   ...identity,
@@ -42,10 +42,12 @@ export const dayMetricColumns: MetricColumn[] = [
   col('rest', '休息天数', '日历休息或人工安排休息，整半天无需出勤计0.5天。与工时表安排休息范围不同，不能直接乘日工时。', { tier: 1 }),
   col('absence', '登记旷工天数', '人工登记旷工完整覆盖半天计0.5天；缺卡不自动认定旷工。', { tier: 1, anomaly: true }),
   col('unknown', '待确认天数', '尚无法明确归类的半天数×0.5，归类前不再计入出勤、休假等其他分类。', { tier: 1, anomaly: true }),
+  col('lateCount', '迟到次数', '按员工和日期统计；当天有已认定迟到记1次，同一天多个时段迟到只计1次。不参与天数分类相加。', { tier: 1, anomaly: true }),
+  col('earlyCount', '早退次数', '按员工和日期统计；当天有已认定早退记1次，同一天多个时段早退只计1次。当天同时迟到、早退则各计1次，不参与天数分类相加。', { tier: 1, anomaly: true }),
   col('pending', '待核对天数', '当日存在待核对事项记1天；同一天多个问题去重。与待确认可能重合，不参与分类相加。', { tier: 2, anomaly: true }),
 ]
 export function visibleMetricColumns(columns: MetricColumn[], expanded: boolean, opened: string[]): MetricColumn[] {
-  return columns.filter(c => !c.tier || c.tier === 1 || (expanded && (c.tier === 2 || opened.includes(c.parent ?? ''))))
+  return columns.filter(c => !c.tier || c.tier === 1 || c.defaultVisible || (expanded && (c.tier === 2 || opened.includes(c.parent ?? ''))))
 }
 export type MetricValues = Record<string, number | string>
 export type MetricReport = { columns: MetricColumn[]; rows: MetricValues[]; total: MetricValues }
@@ -112,7 +114,9 @@ export function makeMetricReports(source: AttendanceSource, results: DayResult[]
     hourRaw.push(raw)
     const counts = dayCountRows(days, w)
     const dr: MetricValues = { id: employee.id, name: employee.name, department: employee.department, expected: expectedDays,
-      attendance: counts[1], punchDays: counts[1] - counts[9], business: counts[9], leave: counts[2], rest: counts[11], absence: counts[10], unknown: counts[12] / 2, pending: days.filter(d => d.pending).length }
+      attendance: counts[1], punchDays: counts[1] - counts[9], business: counts[9], leave: counts[2], rest: counts[11], absence: counts[10], unknown: counts[12] / 2, pending: days.filter(d => d.pending).length,
+      lateCount: new Set(days.filter(d => d.lateSeconds > 0).map(d => d.date)).size,
+      earlyCount: new Set(days.filter(d => d.earlySeconds > 0).map(d => d.date)).size }
     leaveTypes.forEach((_, i) => { dr['leave' + i] = counts[3 + i] })
     dr.explanation = dayAnomalies(dr, monthDates(month).length)
     dayRows.push(dr)
