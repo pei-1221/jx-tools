@@ -298,6 +298,8 @@ export function bindVersion(project: Project, tool: Tool, id: string): Project {
                 ...previous.workbench,
                 supplements: sameOrigin ? previous.workbench.supplements : [],
                 journal: sameOrigin ? previous.workbench.journal : [],
+                ...(!sameOrigin && previous.workbench.punchOverrides ? { punchOverrides: [] } : {}),
+                ...(!sameOrigin && previous.workbench.punchAudit ? { punchAudit: [] } : {}),
               }
             })()
           : undefined,

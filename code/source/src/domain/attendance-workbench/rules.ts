@@ -1,3 +1,4 @@
+import { validatePunchOverrides } from './punch-validation.ts'
 import { absenceTypes, statusLabels } from './types.ts'
 import type { AttendanceWorkspace, Rules, Supplement, Employee } from './types.ts'
 import { seconds, validDate } from './time.ts'
@@ -151,6 +152,7 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
     ![...w.rules.workDates, ...w.rules.restDates].every((d) => typeof d === 'string')
   )
     throw Error('工作日历草稿无效。')
+  validatePunchOverrides(w)
   for (const s of w.supplements) {
     if (
       !s ||

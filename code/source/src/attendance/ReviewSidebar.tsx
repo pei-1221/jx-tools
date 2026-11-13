@@ -1,3 +1,4 @@
+import { PunchSelectionDialog } from './PunchSelectionDialog'
 import type { DayChange } from './save-receipt'
 import { useState } from 'react'
 import { SessionCards } from './SessionCards'
@@ -39,6 +40,7 @@ export function ReviewSidebar({
   onNext?: () => void
 }) {
   const [editing, setEditing] = useState(false)
+  const [punchEdit, setPunchEdit] = useState<{ employee: string; date: string; node: number } | null>(null)
   const pending = results.filter((d) => d.pending)
   const stamp = (n: number) => showTime(n).replace(/:00$/, '')
   const selectedName = source.employees.find(
@@ -116,7 +118,14 @@ export function ReviewSidebar({
             day={selected}
             workspace={workspace}
             activeSession={activeSession}
+            busy={busy}
+            onEditPunch={(node) => setPunchEdit({ employee: selected.employee, date: selected.date, node })}
           />
+          {punchEdit && punchEdit.employee === selected.employee && punchEdit.date === selected.date && (
+            <PunchSelectionDialog key={`${punchEdit.employee}|${punchEdit.date}|${punchEdit.node}`}
+              source={source} workspace={workspace} day={selected} month={month} node={punchEdit.node}
+              busy={busy} onChange={onChange} onClose={() => setPunchEdit(null)} />
+          )}
           <p className="review-rule-caption">
             <ReviewIcon name="info" />
             {workspace.rules.mode === 'four'

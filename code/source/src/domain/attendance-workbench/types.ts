@@ -103,11 +103,32 @@ export type JournalEntry = {
   before?: Supplement
   after?: Supplement
 }
+export type PunchOverride = {
+  employee: string
+  date: string
+  node: number
+  mode: Rules['mode']
+  punch: SourcePunch
+  reason: string
+}
+export type PunchAudit = {
+  at: string
+  employee: string
+  date: string
+  node: number
+  mode: Rules['mode']
+  reason: string
+  before: SourcePunch | null
+  after: SourcePunch | null
+  action: '选卡' | '恢复自动'
+}
 export type AttendanceWorkspace = {
   version: 1
   rules: Rules
   supplements: Supplement[]
   journal: JournalEntry[]
+  punchOverrides?: PunchOverride[]
+  punchAudit?: PunchAudit[]
   symbols: Record<DayStatus, string>
 }
 export type SessionResult = {

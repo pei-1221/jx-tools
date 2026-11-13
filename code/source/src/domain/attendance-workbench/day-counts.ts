@@ -23,6 +23,19 @@ export function dayCountResult(day: DayResult, w: AttendanceWorkspace) {
       continue
     }
     if (expected !== length([half])) {
+      const sessionIndex = shiftSegments(w).findIndex((segment) => length([intersect(segment, half)]) > 0)
+      const session = day.sessions[sessionIndex]
+      const [arrival, departure] = session.selected
+      const approvedRest = length(day.notes.filter((note) => note.type === '休息日确认' && note.confirmSchedule)
+        .map((note) => intersect(half, [seconds(note.start), seconds(note.end)])))
+      const otherArrangement = day.notes.some((note) => [...leaveTypes, '外出', '旷工'].includes(note.type) &&
+        length([intersect(half, [seconds(note.start), seconds(note.end)])]) > 0)
+      if (approvedRest + expected === length([half]) && !otherArrangement &&
+          !session.issues.some((issue) => issue !== '半天天数待确认') && arrival && departure &&
+          length(active.map((interval) => intersect(intersect(interval, half), [arrival.seconds, departure.seconds]))) > 0) {
+        counts[1] += 0.5
+        continue
+      }
       counts[12]++
       pending.push(halfIndex)
       continue

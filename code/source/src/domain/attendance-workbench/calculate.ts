@@ -1,3 +1,4 @@
+import { samePunch, validatePunchOverrides } from './punch-validation.ts'
 import type {
   AttendanceSource,
   AttendanceWorkspace,
@@ -23,6 +24,7 @@ export function calculateWorkbench(
     throw Error('导入存在未解决问题，请先修正或确认年月后重新读取。')
   if (!source.employees.length) throw Error('未识别到本月员工，请检查数据源。')
   validateRules(workspace.rules)
+  validatePunchOverrides(workspace)
   const activeNotes = workspace.supplements.filter((note) =>
     note.date.startsWith(month + '-')
   )
@@ -142,6 +144,17 @@ export function calculateWorkbench(
               : (noon[0] ?? null)
           }
         }
+        for (const override of workspace.punchOverrides ?? []) {
+          if (override.employee !== employee.id || override.date !== date) continue
+          const punch = records.find((p) => samePunch(p, override.punch))
+          if (override.mode !== r.mode || !punch) {
+            const message = '手工取卡依据已变更，请重新选择或恢复自动取卡'
+            issues.push(message)
+            sessionMetrics.forEach((metric) => metric.issues.push(message))
+            continue
+          }
+          selected[override.node] = punch
+        }
         const nodePairs =
           r.mode === 'four'
             ? [
@@ -152,6 +165,7 @@ export function calculateWorkbench(
         nodePairs.forEach(([i, j], segmentIndex) => {
           const segment = baseSegments[segmentIndex],
             required = subtract(segment, cuts)
+          if (sessionMetrics[segmentIndex].issues.length) return
           if (!required.length) {
             selected[i] = selected[j] = null
             return

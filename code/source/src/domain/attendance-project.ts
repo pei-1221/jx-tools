@@ -141,6 +141,8 @@ export function updateAttendanceWorkspace(
       ...state.workbench,
       supplements: workbench.supplements,
       journal: workbench.journal,
+      ...(workbench.punchOverrides ? { punchOverrides: workbench.punchOverrides } : {}),
+      ...(workbench.punchAudit ? { punchAudit: workbench.punchAudit } : {}),
     },
   })
 }
