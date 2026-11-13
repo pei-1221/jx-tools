@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ToolIcon } from '../ToolIcon'
 import type { ProjectSnapshot } from '../domain/project'
 import { useDataTask } from '../workers/useDataTask'
+import { FileTaskStatus } from './FileTaskStatus'
 
 function Password({
   label,
@@ -266,8 +267,7 @@ export function ProjectBackup({
           {error}
         </p>
       )}
-      {busy && <p role="status">正在处理，请稍候…</p>}
-      {processing && <button type="button" onClick={cancel}>取消文件处理</button>}
+      {busy && <FileTaskStatus message="正在处理，请稍候…" onCancel={processing ? cancel : undefined} />}
       <footer>
         {(mode === 'backup' || file) && (
           <button type="button" className="secondary" disabled={busy} onClick={onClose}>

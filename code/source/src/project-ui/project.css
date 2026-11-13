@@ -351,6 +351,18 @@ button.guide-close:hover:not(:disabled) {
 .project-actions {
   border-top: 1px solid #e8edf5;
   padding-top: 11px;
+  flex-wrap: wrap;
+}
+.project-actions-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  flex: 1;
+  min-width: 0;
+}
+.project-actions-main .file-task-status {
+  min-height: 0;
 }
 .project-actions-label {
   display: inline-flex;
