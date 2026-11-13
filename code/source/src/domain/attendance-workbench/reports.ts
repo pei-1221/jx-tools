@@ -1,3 +1,4 @@
+import { makeMetricReports } from './report-metrics.ts'
 import {
   hoursExplanation,
 } from '../attendance-report-labels.ts'
@@ -260,8 +261,11 @@ export function makeAttendanceReports(
       '不计算薪资；确认休息不增加工时；已确认的休假或因公外出仅调整该员工对应半天，其余沿用日历；历史“外出”按因公外出解释，须复核；有待核对事项的汇总未完整。',
     ],
   ]
-  const reportSheets = attendanceExportTables({ metadata, month, source, w, monthlyRows, summaryRows, detailRows, dayRows })
-  return { detailRows, summaryRows, monthlyRows, reportSheets, dayRows, draft }
+  const metrics = makeMetricReports(source, results, month, w)
+  for (const row of summaryRows.slice(1, -1)) row[3] = metrics.hourMetrics.rows.find(r => r.id === row[0])!.expected
+  summaryRows.at(-1)![3] = metrics.hourMetrics.total.expected
+  const reportSheets = attendanceExportTables({ metadata, month, source, w, monthlyRows, summaryRows, detailRows, dayRows, metrics })
+  return { detailRows, summaryRows, monthlyRows, reportSheets, dayRows, draft, ...metrics }
 }
 export function statusTone(statuses: DayStatus[]): string {
   return statuses.includes('待核对')

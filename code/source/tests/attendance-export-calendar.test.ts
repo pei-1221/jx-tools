@@ -1,3 +1,4 @@
+import { metricMatrix } from '../src/domain/attendance-workbench/report-metrics.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { read, utils } from 'xlsx'
@@ -89,15 +90,16 @@ void test('exported summary and day values are exact numeric copies, preserving 
   assert.equal(days.D4.t, 'n')
   assert.equal(days.D4.z, '0.0')
   assert.equal(days.D17.v, 286)
-  assert.equal(hours.I4.v, 0.5)
-  assert.equal(hours.I4.z, '0.00')
+  const lateColumn = reports.hourMetrics.columns.findIndex(c => c.key === 'late')
+  assert.equal(hours[utils.encode_cell({ r: 3, c: lateColumn })].v, 0.01)
+  assert.equal(hours[utils.encode_cell({ r: 3, c: lateColumn })].z, '0.00')
   const data = readWorksheet(book, '工时表')
-  const expectedHours = reports.summaryRows[1].filter((_, i) => !/天数$/.test(String(reports.summaryRows[0][i])))
+  const expectedHours = metricMatrix(reports.hourMetrics)[1]
   assert.deepEqual(data[3].slice(0, expectedHours.length), expectedHours)
   assert.ok(data[3].slice(expectedHours.length).every(value => value == null))
   const dayData = readWorksheet(book, '天数统计')
-  assert.deepEqual(dayData[3].slice(0, reports.dayRows[1].length), reports.dayRows[1])
-  assert.equal(dayData[2].at(-1), '说明')
+  assert.deepEqual(dayData[3], metricMatrix(reports.dayMetrics)[1])
+  assert.equal(dayData[2][4], '说明')
 })
 
 void test('XLSX stores styles, section bands, frozen identity columns, filters and repeat print headers', () => {

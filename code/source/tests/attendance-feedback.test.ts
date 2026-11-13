@@ -1,3 +1,4 @@
+import { metricMatrix } from '../src/domain/attendance-workbench/report-metrics.ts'
 import { summaryColumnIndices } from '../src/attendance/presentation.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -41,8 +42,8 @@ void test('exported headings match public hour labels while internal data column
   const header = sheet.findIndex(row => row[0] === '工号' && row.includes('打卡记录工时(h)'))
   assert.ok(header >= 0)
   assert.ok(sheet[header].includes('认可工时(h)'))
-  assert.ok(sheet[header].includes('请假(h)'))
-  assert.deepEqual(sheet[header + 1], reports.summaryRows[1].filter((_, i) => !/天数$/.test(String(reports.summaryRows[0][i]))))
+  assert.ok(sheet[header].includes('休假合计(h)'))
+  assert.deepEqual(sheet[header + 1], metricMatrix(reports.hourMetrics)[1])
   assert.ok(sheet[header].every(h => !/天数$/.test(String(h))))
   assert.ok(reports.summaryRows[0].includes('打卡确认工时小时'))
 })

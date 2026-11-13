@@ -1,11 +1,8 @@
-import { hoursExplanation } from '../domain/attendance-report-labels'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { PendingReviewIcon, ReviewIcon } from './ReviewIcon'
-import { ReportScroll } from './ReportScroll'
-import { summaryColumnIndices, summaryHeading } from './presentation'
+import { MetricTable } from './MetricTable'
 import { MonthlySessions } from './MonthlySessions'
-import { DayCalculationHelp } from './DayCalculationHelp'
 import type {
   AttendanceSource,
   AttendanceWorkspace,
@@ -52,14 +49,8 @@ export function ResultView({
     [symbolDraft, setSymbolDraft] = useState({ ...workspace.symbols }),
     [symbolError, setSymbolError] = useState(''),
     [symbolSaving, setSymbolSaving] = useState(false),
-    [symbolMessage, setSymbolMessage] = useState(''),
-    [showBreakdown, setShowBreakdown] = useState(false),
-    [showExplanation, setShowExplanation] = useState(false)
+    [symbolMessage, setSymbolMessage] = useState('')
   const reports = makeAttendanceReports(source, results, month, workspace)
-  const summaryColumns = summaryColumnIndices(
-    reports.summaryRows[0],
-    showBreakdown
-  )
   const match = (d: DayResult) =>
     filter === 'all' ||
     (filter === 'pending'
@@ -82,9 +73,6 @@ export function ResultView({
     month,
     workspace
   )
-  const filteredTotals = filteredReports.summaryRows.at(-1)!
-  const dayColumns = reports.dayRows[0].map((_, i) => i).filter((i) =>
-    showBreakdown || [0, 1, 2, 3, 4, 5, 7, 12, 15, 16].includes(i))
   const dates = [...new Set(results.map((d) => d.date))]
   const currentPage = Math.min(
     page,
@@ -255,50 +243,7 @@ export function ResultView({
       )}
       {tab === 'days' && (
         <>
-          <div className="hours-view-options">
-            <button
-              className="secondary"
-              aria-pressed={showBreakdown}
-              onClick={() => setShowBreakdown(!showBreakdown)}
-            >
-              {showBreakdown ? '收起分类' : '展开分类'}
-            </button>
-            <DayCalculationHelp />
-          </div>
-          <ReportScroll className="days-summary-scroll">
-            <table>
-              <thead>
-                <tr>
-                  {dayColumns.map((i) => (
-                    <th key={i}>{String(reports.dayRows[0][i])}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {visibleEmployees.map((employee) => {
-                  const row = reports.dayRows.slice(1, -1)
-                    .find((item) => item[0] === employee.id)!
-                  return (
-                    <tr key={employee.id}>
-                      {dayColumns.map((i) => (
-                        <td key={i}>{String(row[i] ?? '')}</td>
-                      ))}
-                    </tr>
-                  )
-                })}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan={3}>当前筛选合计 · {employees.length}人</td>
-                  {dayColumns.filter((i) => i >= 3).map((i) => (
-                    <td key={i}>
-                      {String(filteredReports.dayRows.at(-1)![i] ?? '')}
-                    </td>
-                  ))}
-                </tr>
-              </tfoot>
-            </table>
-          </ReportScroll>
+          <MetricTable kind="days" report={reports.dayMetrics} filtered={filteredReports.dayMetrics} employeeIds={visibleEmployees.map(e => e.id)} />
           <div className="review-table-pagination">
             <span>共 {employees.length} 人</span>
             <div className="review-employee-pages">
@@ -318,120 +263,7 @@ export function ResultView({
       )}
       {tab === 'hours' && (
         <>
-          <div className="hours-view-options" role="group" aria-label="工时表显示选项">
-            <button
-              className="secondary"
-              aria-pressed={showBreakdown}
-              onClick={() => setShowBreakdown(!showBreakdown)}
-            >
-              {showBreakdown ? '收起分类' : '展开分类'}
-            </button>
-            <button
-              className="secondary"
-              aria-expanded={showExplanation}
-              onClick={() => setShowExplanation(!showExplanation)}
-            >
-              口径说明
-            </button>
-          </div>
-          {showExplanation && (
-            <div className="hours-explanation">
-              <strong>工时口径</strong>
-              <p>{hoursExplanation}</p>
-              <button
-                className="review-view-link"
-                onClick={() => setShowExplanation(false)}
-              >
-                收起说明
-              </button>
-            </div>
-          )}
-          <ReportScroll
-            className={
-              'hours-summary-scroll' + (showBreakdown ? ' hours-expanded' : '')
-            }
-          >
-            <table>
-              <thead>
-                <tr>
-                  {summaryColumns.map((i) => (
-                    <th key={i}>{summaryHeading(reports.summaryRows[0][i])}</th>
-                  ))}
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visibleEmployees.map((employee) => {
-                  const row = reports.summaryRows
-                    .slice(1, -1)
-                    .find((row) => String(row[0]) === employee.id)!
-                  return (
-                    <tr key={employee.id}>
-                      {summaryColumns.map((i) => {
-                        const cell = row[i]
-                        return (
-                          <td key={i}>
-                            {i === 11 ? (
-                              <span
-                                className={
-                                  cell === '汇总未完整'
-                                    ? 'hours-status incomplete'
-                                    : 'hours-status complete'
-                                }
-                              >
-                                {String(cell)}
-                              </span>
-                            ) : i >= 8 && i <= 10 && Number(cell) > 0 ? (
-                              <span
-                                className={
-                                  i === 10
-                                    ? 'hours-status incomplete'
-                                    : 'hours-status exception'
-                                }
-                              >
-                                {String(cell)}
-                              </span>
-                            ) : (
-                              String(cell ?? '')
-                            )}
-                          </td>
-                        )
-                      })}
-                      <td>
-                        <button
-                          className="review-view-link"
-                          onClick={() =>
-                            onSelect(
-                              results.find(
-                                (d) => d.employee === employee.id && match(d)
-                              )!
-                            )
-                          }
-                        >
-                          查看明细
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan={3}>当前筛选合计 · {employees.length}人</td>
-                  {summaryColumns.filter((i) => i >= 3).map((i) => (
-                    <td key={i}>
-                      {i === 11
-                        ? filteredTotals[i] === '汇总未完整'
-                          ? '含待核对'
-                          : '已计算'
-                        : String(filteredTotals[i] ?? '')}
-                    </td>
-                  ))}
-                  <td />
-                </tr>
-              </tfoot>
-            </table>
-          </ReportScroll>
+          <MetricTable kind="hours" report={reports.hourMetrics} filtered={filteredReports.hourMetrics} employeeIds={visibleEmployees.map(e => e.id)} onSelect={id => onSelect(results.find(d => d.employee === id && match(d))!)} />
           <p className="review-table-guide hours-total-note">
             合计统计当前筛选的全部员工，包含分页外记录。导出仍为本月全部员工。
           </p>

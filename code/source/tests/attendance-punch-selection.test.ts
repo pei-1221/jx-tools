@@ -32,7 +32,7 @@ function day(w: AttendanceWorkspace, s = source) {
   return calculateWorkbench(s, month, w).find((d) => d.employee === '1' && d.date === date)!
 }
 
-void test('opening a v8 project recalculates the new approved partial-rest policy once and preserves history', async () => {
+for (const priorPolicy of ['attendance-v8-confirmed-half-days', 'attendance-v9-daily-punch']) void test(`opening ${priorPolicy} recalculates reports once and preserves history`, async () => {
   const bytes = new TextEncoder().encode('姓名,日期,时间\n合成甲,2026-11-30,08:12\n合成甲,2026-11-30,11:00')
   const project = await upgradeReviewState(createProject(bytes, '合成.csv', 'attendance'), false)
   const state = project.modules.attendance
@@ -45,10 +45,10 @@ void test('opening a v8 project recalculates the new approved partial-rest polic
   const workbench = saveSupplement(w, { id: 'rest', employee: s.employees[0].id, date,
     type: '休息日确认', start: '11:00', end: '18:00', reason: '批准休息', confirmSchedule: true }, s.employees, month)
   const old = persistAttendance(project, { ...state, config: { ...state.config, month, mapping }, workbench, calculated: true })
-  old.modules.attendance.calculationPolicy = 'attendance-v8-confirmed-half-days'
+  old.modules.attendance.calculationPolicy = priorPolicy
   const snapshot = structuredClone(old)
   const upgraded = upgradeAttendancePolicy(old)
-  assert.notEqual(upgraded, old, 'v8 stored reports must be regenerated under the new day-count rules')
+  assert.notEqual(upgraded, old, 'stored reports must be regenerated under the current report policy')
   assert.notEqual(upgraded.modules.attendance.detailId, old.modules.attendance.detailId)
   assert.notEqual(upgraded.modules.attendance.summaryId, old.modules.attendance.summaryId)
   assert.deepEqual(upgraded.versions.slice(0, old.versions.length), old.versions)
