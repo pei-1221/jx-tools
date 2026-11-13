@@ -37,3 +37,12 @@
   .attendance-days-help th, .attendance-days-help td { padding: 7px; }
   .attendance-days-help th:first-child { width: 32%; }
 }
+
+/* Only the hours help dialog uses the wider label column and scenario text. */
+.attendance-days-help.attendance-hours-help { width: min(900px, calc(100vw - 32px)); }
+.attendance-hours-help th:first-child { width: 250px; white-space: nowrap; overflow-wrap: normal; }
+.attendance-hours-help .hours-help-example { display: block; margin-top: 3px; color: #64748b; }
+.attendance-hours-help .hours-help-example-context { margin: 0 0 10px; color: #64748b; }
+@media (max-width: 600px) {
+  .attendance-hours-help th:first-child { width: 36%; white-space: normal; overflow-wrap: anywhere; }
+}

@@ -1,3 +1,4 @@
+import { hourCalculationCopy } from './hour-calculation-copy'
 import { useRef } from 'react'
 import './day-calculation-help.css'
 
@@ -14,17 +15,21 @@ export function DayCalculationHelp({ kind = 'days' }: { kind?: 'days' | 'hours' 
         onClick={() => dialog.current?.showModal()}>
         计算说明
       </button>
-      <dialog ref={dialog} className="attendance-days-help" aria-labelledby={kind + "-calculation-help-title"} role="dialog">
+      <dialog ref={dialog} className={'attendance-days-help' + (kind === 'hours' ? ' attendance-hours-help' : '')} aria-labelledby={kind + "-calculation-help-title"} role="dialog">
         <div className="attendance-days-help-frame">
           <header>
             <h2 id={kind + "-calculation-help-title"}>{title}</h2>
             <button type="button" className="secondary" aria-label={"关闭" + title} onClick={close}>×</button>
           </header>
           <div className="attendance-days-help-body">
+            {kind === 'hours' && <p className="hours-help-example-context">示例按09:00—18:00、午休12:00—13:00编写，实际以当前规则和登记为准。</p>}
             <table>
               <thead><tr><th scope="col">指标</th><th scope="col">计算方式</th></tr></thead>
               <tbody>{metrics.map(metric => (
-                <tr key={metric.key}><th scope="row" className={'metric-heading ' + (metric.anomaly ? 'metric-anomaly' : metric.tier ? 'metric-tier-' + metric.tier + ' metric-help-level-' + metric.tier : '')}>{metric.label}</th><td>{kind === 'hours' && metric.key === 'rest' ? <strong>{metric.help}</strong> : metric.help}</td></tr>
+                <tr key={metric.key}><th scope="row" className={'metric-heading ' + (metric.anomaly ? 'metric-anomaly' : metric.tier ? 'metric-tier-' + metric.tier + ' metric-help-level-' + metric.tier : '')}>{metric.label}</th><td>{kind === 'hours' ? <>
+                  {metric.key === 'rest' ? <strong>{hourCalculationCopy[metric.key]?.text ?? metric.help}</strong> : hourCalculationCopy[metric.key]?.text ?? metric.help}
+                  {hourCalculationCopy[metric.key]?.example && <span className="hours-help-example">例：{hourCalculationCopy[metric.key].example}</span>}
+                </> : metric.help}</td></tr>
               ))}</tbody>
             </table>
             {kind === 'days' ? <>
@@ -32,9 +37,9 @@ export function DayCalculationHelp({ kind = 'days' }: { kind?: 'days' | 'hours' 
               <p>四次打卡按上午、下午划分；两次打卡开启午休设置时按午休前后划分，否则按班次中点划分。</p>
               <p>待核对天数与待确认可能重合，不参与分类相加。</p>
             </> : <>
-              <p>认可＋休假合计＋安排休息＋登记旷工＋未确认与应出勤比较；不一致时说明差额来源。休息日出勤会增加合计，工作日迟到早退可能减少合计，不能相互掩盖。</p>
-              <p>每个父级等于直接下级之和，跨层不重复相加。按秒累计后显示两位小数，逐列显示值相加可能存在舍入差。</p>
-              <p>天数按半天分类，工时保留真实时长，天数×日工时不强制等于真实工时；迟到、早退、有据加班单列，不参与一级分类相加。</p>
+              <p>认可、休假、安排休息、登记旷工、未确认的合计与应出勤比较，差额原因见“说明”。</p>
+              <p>合计已包含下级明细，请勿重复相加；迟到、早退、加班单独统计。</p>
+              <p>天数按半天统计，工时按实际时长计算，两者不一定能直接换算。显示值可能有小数舍入差异。</p>
             </>}
           </div>
           <footer><button type="button" onClick={close}>知道了</button></footer>
