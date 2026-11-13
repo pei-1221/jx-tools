@@ -11,7 +11,7 @@ import { saveSupplement } from '../src/domain/attendance-workbench/records.ts'
 import { createProject, versionById } from '../src/domain/project.ts'
 import { exportWorksheet } from '../src/domain/spreadsheet.ts'
 import { readAttendanceSource } from '../src/domain/attendance-workbench/source.ts'
-import { persistAttendance, updateAttendanceWorkspace } from '../src/domain/attendance-project.ts'
+import { persistAttendance, updateAttendanceWorkspace, upgradeAttendancePolicy } from '../src/domain/attendance-project.ts'
 import { upgradeReviewState } from '../src/domain/review-state.ts'
 import { packProject, unpackProject } from '../src/domain/project-package.ts'
 
@@ -31,6 +31,32 @@ function setup(four = false, start = '11:00') {
 function day(w: AttendanceWorkspace, s = source) {
   return calculateWorkbench(s, month, w).find((d) => d.employee === '1' && d.date === date)!
 }
+
+void test('opening a v8 project recalculates the new approved partial-rest policy once and preserves history', async () => {
+  const bytes = new TextEncoder().encode('姓名,日期,时间\n合成甲,2026-11-30,08:12\n合成甲,2026-11-30,11:00')
+  const project = await upgradeReviewState(createProject(bytes, '合成.csv', 'attendance'), false)
+  const state = project.modules.attendance
+  const mapping = { ...state.config.mapping, employee: 0, date: 1, stamp: 2 }
+  const s = readAttendanceSource(versionById(project, state.inputId), month, mapping)
+  const w = defaultWorkspace(false)
+  w.rules.lunch = { enabled: true, start: '12:00', end: '13:00' }
+  w.rules.points[3].from = '10:00'
+  w.rules.points[3].to = '20:00'
+  const workbench = saveSupplement(w, { id: 'rest', employee: s.employees[0].id, date,
+    type: '休息日确认', start: '11:00', end: '18:00', reason: '批准休息', confirmSchedule: true }, s.employees, month)
+  const old = persistAttendance(project, { ...state, config: { ...state.config, month, mapping }, workbench, calculated: true })
+  old.modules.attendance.calculationPolicy = 'attendance-v8-confirmed-half-days'
+  const snapshot = structuredClone(old)
+  const upgraded = upgradeAttendancePolicy(old)
+  assert.notEqual(upgraded, old, 'v8 stored reports must be regenerated under the new day-count rules')
+  assert.notEqual(upgraded.modules.attendance.detailId, old.modules.attendance.detailId)
+  assert.notEqual(upgraded.modules.attendance.summaryId, old.modules.attendance.summaryId)
+  assert.deepEqual(upgraded.versions.slice(0, old.versions.length), old.versions)
+  assert.deepEqual(upgraded.bytes, old.bytes)
+  assert.deepEqual(upgraded.modules.attendance.workbench, workbench)
+  assert.deepEqual(old, snapshot)
+  assert.equal(upgradeAttendancePolicy(upgraded), upgraded, 'migration must be idempotent')
+})
 
 void test('two/four punches: select real 11:00 departure; partial approved rest counts .5 attendance, .5 rest and actual two hours', () => {
   for (const four of [false, true]) {
