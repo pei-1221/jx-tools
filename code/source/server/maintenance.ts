@@ -1,5 +1,5 @@
-import { backup, DatabaseSync } from 'node:sqlite'
-import { mkdir, readFile, writeFile, rename, chmod } from 'node:fs/promises'
+import { readFile, writeFile, rename } from 'node:fs/promises'
+import { backupLocalDatabases } from './local-backup.ts'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { passwordHash, token } from './auth.ts'
@@ -7,28 +7,7 @@ import { passwordHash, token } from './auth.ts'
 const folder = fileURLToPath(new URL('../user-data/', import.meta.url))
 const operation = process.argv[2]
 if (operation === 'backup') {
-  const directory = join(folder, 'backups')
-  await mkdir(directory, { recursive: true })
-  const target = join(
-    directory,
-    'support-' + new Date().toISOString().replaceAll(':', '-') + '.sqlite',
-  )
-  const source = new DatabaseSync(join(folder, 'support.sqlite'), {
-    readOnly: true,
-  })
-  try {
-    await backup(source, target)
-    await chmod(target, 0o600)
-  } finally {
-    source.close()
-  }
-  const verify = new DatabaseSync(target, { readOnly: true })
-  try {
-    if (verify.prepare('PRAGMA quick_check').get()?.quick_check !== 'ok')
-      throw Error('备份校验未通过，请保留原数据库。')
-  } finally {
-    verify.close()
-  }
+  const target = await backupLocalDatabases(folder)
   process.stdout.write(
     '数据库快照已生成并校验：' +
       target +

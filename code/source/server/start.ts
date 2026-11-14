@@ -27,6 +27,13 @@ const { server } = createSupportServer({
   origin,
   adminUser: config.adminUser,
   passwordHash: config.passwordHash,
+  otpSecret:
+    typeof config.otpSecret === 'string' ? config.otpSecret : undefined,
+  recoveryHashes:
+    Array.isArray(config.recoveryHashes) &&
+    config.recoveryHashes.every((v) => typeof v === 'string')
+      ? (config.recoveryHashes as string[])
+      : undefined,
   dbPath: join(folder, 'support.sqlite'),
   distPath: fileURLToPath(new URL('../dist/', import.meta.url)),
 })

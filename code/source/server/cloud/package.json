@@ -1,0 +1,12 @@
+{
+  "name": "jx-cloudbase-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@cloudbase/node-sdk": "3.18.7",
+    "lodash.set": "file:vendor/lodash-set",
+    "lodash.unset": "file:vendor/lodash-unset"
+  },
+  "overrides": { "axios": "1.21.1", "lodash.set": "$lodash.set", "lodash.unset": "$lodash.unset" }
+}

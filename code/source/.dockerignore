@@ -1,0 +1,14 @@
+**/node_modules
+**/user-data
+**/backups
+**/.env*
+**/*.log
+**/*.sqlite*
+**/*.zip
+.git
+dist
+test-results
+coverage
+docs
+tests
+scripts

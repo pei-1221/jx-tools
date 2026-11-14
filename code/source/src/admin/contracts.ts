@@ -76,9 +76,9 @@ export type Ticket = Omit<
   hasReport: boolean
   demo: boolean
 }
-export type Note = { id: number; at: string; author: string; text: string }
+export type Note = { id: number | string; at: string; author: string; text: string }
 export type Audit = {
-  id: number
+  id: number | string
   at: string
   actor: string
   action: string

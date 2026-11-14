@@ -4,6 +4,7 @@ import { ImportCheck } from './ImportCheck'
 import { InformationPage } from './InformationPages'
 import { TopNavigation } from './TopNavigation'
 import { AdminPage } from './admin/AdminPage'
+import { OperationsShell } from './operations/OperationsShell'
 import { tools } from './tool-directory'
 import './style.css'
 import './attendance/review.css'
@@ -41,6 +42,7 @@ function App() {
           </>
         )}
       </main>
+      <OperationsShell pathname={pathname} />
     </div>
   )
 }

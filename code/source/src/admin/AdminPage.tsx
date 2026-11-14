@@ -4,6 +4,11 @@ import { api, ApiError, errorText } from './api'
 import { AdminOverview } from './AdminOverview'
 import { AdminTickets } from './AdminTickets'
 import { AdminDetail } from './AdminDetail'
+import {
+  AdminUsage,
+  AdminIncidents,
+  AdminSettings,
+} from '../operations/AdminOperations'
 import type { Audit } from './contracts'
 import './admin.css'
 
@@ -11,6 +16,9 @@ const views = {
   overview: '概览',
   tickets: '反馈与困难',
   reports: '考勤数据',
+  usage: '模块使用',
+  incidents: '异常跟踪',
+  operations: '公告与开关',
   audit: '操作审计',
   system: '服务与维护',
 } as const
@@ -73,7 +81,26 @@ function AdminAudit() {
   )
 }
 
-function AdminSystem() {
+function AdminSystem({ csrf }: { csrf: string }) {
+  const [maintenance, setMaintenance] = useState(''),
+    [maintaining, setMaintaining] = useState(false)
+  async function cleanup() {
+    setMaintaining(true)
+    setMaintenance('')
+    try {
+      const result = await api<{ deleted: number; more: boolean }>(
+        'admin/maintenance',
+        { method: 'POST', csrf },
+      )
+      setMaintenance(
+        `已清理 ${result.deleted} 条过期运行记录。${result.more ? '仍有待清理记录，可继续执行。' : ''}`,
+      )
+    } catch (e) {
+      setMaintenance(errorText(e))
+    } finally {
+      setMaintaining(false)
+    }
+  }
   const [data, setData] = useState<{
       version: string
       origin: string
@@ -124,7 +151,10 @@ function AdminSystem() {
       </section>
       <section className="site-card admin-prose">
         <h2>访问与保存</h2>
-        <p>管理员会话闲置 30 分钟失效，最长 8 小时。服务器重启后需重新登录。</p>
+        <p>
+          管理员会话闲置 30 分钟失效，最长 8
+          小时。启用共享存储后会话跨实例有效，轮换账号配置会使旧会话失效。
+        </p>
         <p>
           反馈附件上限：13 张表、10 万个单元格、3
           MiB。超限整份拒绝，不截断。此限制仅用于反馈附件，不改变工具导入上限。
@@ -139,9 +169,20 @@ function AdminSystem() {
             目录；不要将该目录放入静态托管或代码仓库。部署、密码轮换和恢复步骤见项目的后台运维说明。
           </p>
           <p>
-            第一版使用单个管理员账号；负责人字段用于分工标记，不代表独立权限账号。当前没有邮件推送、访问量统计或全站自动采集。
+            使用单个管理员账号；负责人字段不代表独立权限账号。模块使用页仅显示授权统计，不提供独立访客人数。邮件通知未配置时不会自动发送。
           </p>
         </details>
+        <p>
+          统计日报保留90天，去重凭据保留7天。清理仅处理已过期会话、限流和统计，不删除反馈、报表或审计。
+        </p>
+        <button
+          className="secondary"
+          disabled={maintaining}
+          onClick={() => void cleanup()}
+        >
+          清理过期运行记录
+        </button>
+        {maintenance && <p role="status">{maintenance}</p>}
       </section>
     </div>
   )
@@ -158,6 +199,7 @@ export function AdminPage() {
     [checking, setChecking] = useState(true)
   const [user, setUser] = useState('admin'),
     [password, setPassword] = useState(''),
+    [otp, setOtp] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
   const [view, setView] = useState<View>('overview'),
@@ -214,10 +256,11 @@ export function AdminPage() {
       setSession(
         await api<Session>('admin/login', {
           method: 'POST',
-          body: { user, password },
+          body: { user, password, otp },
         }),
       )
       setPassword('')
+      setOtp('')
       setExpired(false)
     } catch (e) {
       setError(errorText(e))
@@ -283,6 +326,15 @@ export function AdminPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </label>
+            <label>
+              验证器验证码或恢复码（启用时必填）
+              <input
+                autoComplete="one-time-code"
+                maxLength={80}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+              />
+            </label>
             <button disabled={busy}>{busy ? '登录中…' : '登录'}</button>
           </form>
           <Link className="text-link" to="/">
@@ -332,6 +384,15 @@ export function AdminPage() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </label>
+          <label>
+            验证器验证码或恢复码
+            <input
+              autoComplete="one-time-code"
+              maxLength={80}
+              value={otp}
+              onChange={(e) => setOtp(e.target.value)}
+            />
+          </label>
           <button disabled={busy}>重新登录并继续</button>
         </form>
       )}
@@ -371,7 +432,14 @@ export function AdminPage() {
                 />
               )}
               {view === 'audit' && <AdminAudit />}
-              {view === 'system' && <AdminSystem />}
+              {view === 'system' && <AdminSystem csrf={session.csrf} />}
+              {view === 'usage' && <AdminUsage />}
+              {view === 'incidents' && (
+                <AdminIncidents csrf={session.csrf} onDirty={setDirty} />
+              )}
+              {view === 'operations' && (
+                <AdminSettings csrf={session.csrf} onDirty={setDirty} />
+              )}
             </>
           )}
         </div>
