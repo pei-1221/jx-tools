@@ -29,13 +29,17 @@ const groups = [
 
 export function RecordTypeHelp() {
   const dialog = useRef<HTMLDialogElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   const titleId = useId()
   const close = () => dialog.current?.close()
   return <>
-    <button type="button" className="record-type-help-trigger" aria-haspopup="dialog"
+    <button ref={trigger} type="button" className="record-type-help-trigger" aria-haspopup="dialog"
       onClick={() => dialog.current?.showModal()}>ⓘ 使用说明</button>
     {createPortal(
-      <dialog ref={dialog} className="record-type-help-dialog" aria-labelledby={titleId}>
+      <dialog ref={dialog} className="record-type-help-dialog" aria-labelledby={titleId}
+        onClose={event => { event.stopPropagation(); trigger.current?.focus({ preventScroll: true }) }}
+        onCancel={event => event.stopPropagation()}
+        onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
         <div className="record-type-help-frame">
           <header>
             <h2 id={titleId}>类型使用说明</h2>

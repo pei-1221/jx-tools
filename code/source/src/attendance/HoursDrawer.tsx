@@ -72,6 +72,7 @@ export function HoursDrawer({
   }, [open, selected.employee, selected.date])
   const employee = source.employees.find((e) => e.id === selected.employee)!
   const reports = makeAttendanceReports(source, results, month, workspace)
+  const employeeMetrics = reports.hourMetrics.rows.find(row => row.id === employee.id)!
   const employeeDays = results.filter(
     (day) => day.employee === selected.employee
   )
@@ -100,7 +101,7 @@ export function HoursDrawer({
           <p>
             工号 {employee.id} · {employee.department || '未设置部门'} · {month}
             {' · 应出勤 ' +
-              hours(employeeDays.reduce((s, d) => s + d.expectedSeconds, 0)) +
+              employeeMetrics.expected +
               'h · 认可工时 ' +
               hours(employeeDays.reduce((s, d) => s + d.recognizedSeconds, 0)) +
               'h'}
