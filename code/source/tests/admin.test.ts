@@ -14,6 +14,8 @@ import {
   token,
 } from '../server/auth.ts'
 import { createSupportServer } from '../server/app.ts'
+import { totp } from '../server/persistent-auth.ts'
+import { releaseVersion } from '../src/operations/contracts.ts'
 import { SupportStore } from '../server/store.ts'
 import {
   validateFeedback,
@@ -275,7 +277,7 @@ void test('failed transaction rolls back ticket edits and preserves previous dat
   }
 })
 
-async function service() {
+async function service(otpSecret?: string) {
   const folder = await mkdtemp(join(tmpdir(), 'jx-admin-api-')),
     password = token()
   await writeFile(join(folder, 'index.html'), '<h1>JX test</h1>')
@@ -283,6 +285,7 @@ async function service() {
     origin: 'http://127.0.0.1',
     adminUser: 'admin',
     passwordHash: await passwordHash(password),
+    otpSecret,
     dbPath: join(folder, 'support.sqlite'),
     distPath: folder,
   })
@@ -361,6 +364,155 @@ async function service() {
     },
   }
 }
+
+void test('operations endpoints require consent, admin authorization and CSRF; switches and revisions are durable', async () => {
+  const s = await service()
+  const event = {
+    id: randomUUID(),
+    module: 'attendance',
+    operation: 'import',
+    result: 'failure',
+    durationMs: 321,
+    version: releaseVersion,
+  }
+  try {
+    assert.equal(
+      (
+        await s.request('/api/usage', 'POST', {
+          consent: false,
+          events: [event],
+        })
+      ).status,
+      400,
+    )
+    assert.equal(
+      (
+        await s.request('/api/usage', 'POST', {
+          consent: true,
+          events: [{ ...event, error: '员工信息' }],
+        })
+      ).status,
+      400,
+    )
+    assert.equal(
+      (
+        await s.request('/api/usage', 'POST', {
+          consent: true,
+          events: [event],
+        })
+      ).status,
+      200,
+    )
+    assert.equal(
+      (
+        await s.request('/api/usage', 'POST', {
+          consent: true,
+          events: [event],
+        })
+      ).status,
+      200,
+    )
+    assert.equal((await s.request('/api/admin/usage')).status, 401)
+    await s.login()
+    const usage = (await (
+      await s.request('/api/admin/usage?days=7')
+    ).json()) as { total: number }
+    assert.equal(usage.total, 1)
+    const settings = {
+      revision: 0,
+      notice: '合成公告',
+      feedbackEnabled: false,
+      telemetryEnabled: false,
+    }
+    assert.equal(
+      (
+        await s.request('/api/admin/operations', 'PATCH', settings, {
+          'X-CSRF-Token': 'wrong',
+        })
+      ).status,
+      403,
+    )
+    assert.equal(
+      (await s.request('/api/admin/operations', 'PATCH', settings)).status,
+      200,
+    )
+    assert.equal(
+      (await s.request('/api/admin/operations', 'PATCH', settings)).status,
+      409,
+    )
+    assert.equal(
+      (await s.request('/api/feedback', 'POST', sample())).status,
+      503,
+    )
+    assert.equal(
+      (
+        await s.request('/api/usage', 'POST', {
+          consent: true,
+          events: [{ ...event, id: randomUUID() }],
+        })
+      ).status,
+      200,
+    )
+    assert.equal(
+      (
+        (await (await s.request('/api/admin/usage')).json()) as {
+          total: number
+        }
+      ).total,
+      1,
+    )
+    const incidents = (await (
+      await s.request('/api/admin/incidents')
+    ).json()) as { rows: { id: string; revision: number }[] }
+    const row = incidents.rows[0],
+      path = '/api/admin/incidents/' + encodeURIComponent(row.id)
+    assert.equal(
+      (
+        await s.request(path, 'PATCH', {
+          revision: row.revision,
+          status: 'resolved',
+          note: '已核对',
+        })
+      ).status,
+      200,
+    )
+    assert.equal(
+      (
+        await s.request(path, 'PATCH', {
+          revision: row.revision,
+          status: 'open',
+          note: '',
+        })
+      ).status,
+      409,
+    )
+  } finally {
+    await s.close()
+  }
+})
+
+void test('password alone cannot bypass enabled second factor and a consumed code cannot log in again', async () => {
+  const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+    s = await service(secret)
+  try {
+    const input = { user: 'admin', password: s.password }
+    assert.equal(
+      (await s.request('/api/admin/login', 'POST', input)).status,
+      401,
+    )
+    const otp = totp(secret)
+    assert.equal(
+      (await s.request('/api/admin/login', 'POST', { ...input, otp })).status,
+      200,
+    )
+    assert.equal(
+      (await s.request('/api/admin/login', 'POST', { ...input, otp })).status,
+      401,
+    )
+  } finally {
+    await s.close()
+  }
+})
 
 void test('HTTP authorization, origin, CSRF and static allowlist protect admin data', async () => {
   const s = await service()

@@ -9,13 +9,16 @@ V41 源码交接仓库。源码版本 0.41.0，项目备份格式 jx-project-v4�
 ```sh
 cd code/source
 npm ci
+npm ci --prefix server/cloud
 npm run ci
 node scripts/build-offline.mjs
 ```
 
 Windows PowerShell 如限制 npm.ps1，使用 npm.cmd。静态构建位于 code/source/dist，单文件离线版生成在仓库根目录 jx-v41-offline.html。开发服务使用 npm run dev。
 
-## 可选管理后台
+## 运营管理后台
+
+新版增加四模块授权使用统计、失败跟踪、公告与服务开关、管理员第二验证因素及 CloudBase 持久化适配。发布边界、部署门槛和统计口径见 [运营后台部署说明](code/source/docs/architecture/operations-launch.md)。云端尚需真实环境验收；源码合并不会自动上线。
 
 同一应用的 `/#/admin` 提供管理员后台，`/#/support` 提供用户主动反馈。启动及运维见 [后台第一版说明](code/source/docs/architecture/admin-v1.md)。默认只在本机运行；不自动采集已有离线项目，不会随源码合并自动部署。
 

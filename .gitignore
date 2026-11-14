@@ -4,6 +4,9 @@ dist/
 coverage/
 evidence/
 evidence-admin/
+evidence-operations/
+cloud-admin-private.json
+operations-merge-receipt.json
 evidence-help/
 merge-receipt.json
 admin-merge-receipt.json
