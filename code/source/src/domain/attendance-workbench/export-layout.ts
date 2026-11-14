@@ -1,3 +1,5 @@
+import { metricMatrix, hourMetricColumns, dayMetricColumns } from './report-metrics.ts'
+import type { MetricReport } from './report-metrics.ts'
 import type { Cell, ExportTable } from '../spreadsheet.ts'
 import type { AttendanceSource, AttendanceWorkspace } from './types.ts'
 import type { ReportSection } from '../xlsx-report.ts'
@@ -33,9 +35,10 @@ function dayExplanation(row: Cell[], headers: Cell[]): string {
 export function attendanceExportTables(args: {
   metadata: Cell[][]; month: string; source: AttendanceSource; w: AttendanceWorkspace
   monthlyRows: Cell[][]; summaryRows: Cell[][]; detailRows: Cell[][]; dayRows: Cell[][]
+  metrics?: { hourMetrics: MetricReport; dayMetrics: MetricReport }
 }): ExportTable[] {
   const { metadata, month, source, w, monthlyRows, summaryRows, detailRows, dayRows } = args
-  const explainedDays = dayRows.map((row, i) => [...row, i ? dayExplanation(row, dayRows[0]) : '说明'])
+  const explainedDays = args.metrics ? metricMatrix(args.metrics.dayMetrics) : dayRows.map((row, i) => [...row.slice(0, 4), i ? dayExplanation(row, dayRows[0]) : '说明', ...row.slice(4)])
   const title = (name: string) => [[month + ' ' + name], []] as Cell[][]
   const dayPolicy = '每半天0.5天；混合半天保留小时，天数待确认；因公外出计入出勤，年假等计入休假合计。' +
     (w.rules.mode === 'two' && w.rules.lunch?.enabled ? '两卡班次按午休前后划分半天。' : '两卡班次按起止中点划分半天。')
@@ -45,6 +48,7 @@ export function attendanceExportTables(args: {
     ...metadata.slice(1).map((row): Cell[] => [row[0], row.slice(1).map(String).join('；')]),
     ['应出勤天数', '按考勤规则的工作日历计算，具体日期设置优先；人工休息、请假、外出不改变本列。'],
     ['天数口径', dayPolicy],
+    ...(args.metrics ? [...hourMetricColumns.slice(3).map(c => ['工时表 · ' + c.label, c.help]), ...dayMetricColumns.slice(3).map(c => ['天数统计 · ' + c.label, c.help])] : []),
   ]
   const calendarRows = monthlyRows.map((row, index) => index ? [...row] : row.map((cell, col) => {
     if (col < 4) return cell
@@ -69,7 +73,8 @@ export function attendanceExportTables(args: {
       endRow: hourRows.length, kinds: kinds(rows[0]) })
   }
   const hourColumns = hourReportColumnIndices(summaryRows[0])
-  add(undefined, summaryRows.map((row, i) => hourColumns.map((c) => i ? row[c] : attendanceHeading(row[c]))))
+  add(undefined, args.metrics ? metricMatrix(args.metrics.hourMetrics) : summaryRows.map((row, i) => hourColumns.map((c) => i ? row[c] : attendanceHeading(row[c]))))
+  if (args.metrics) sections[0].headerRoles = [...hourMetricColumns.map(c => c.anomaly ? 'anomaly' : c.tier ? 'tier' + c.tier : 'reference'), 'reference']
   add('逐日明细', detailRows.map((row, i) => i ? [...row] : row.map(attendanceHeading)))
   add('补充记录', [['工号', '日期', '类型', '开始', '结束', '原因'], ...w.supplements.map((n): Cell[] =>
     [n.employee, n.date, n.type === '外出' ? '因公外出' : n.type === '休息日确认' ? '确认休息' : n.type, n.start, n.end, n.reason])])
@@ -81,11 +86,11 @@ export function attendanceExportTables(args: {
       report: { kind: 'instructions', columns: 2, freezeColumns: 0,
         sections: [{ headerRow: 3, endRow: instructions.length, kinds: ['text', 'text'] }] } },
     calendar,
-    { name: '工时表', rows: hourRows, columnWidths: Array.from({ length: columns }, (_, i) => i < 3 ? [12, 14, 16][i] : 19),
+    { name: '工时表', rows: hourRows, columnWidths: Array.from({ length: columns }, (_, i) => i < 3 ? [12, 14, 16][i] : args.metrics && i === hourMetricColumns.length ? 90 : i === 4 && args.metrics ? 40 : 19),
       report: { kind: 'hours', columns, freezeColumns: 3, sections } },
     { name: '天数统计', rows: [...title('天数统计'), ...explainedDays],
-      columnWidths: [...dayRows[0].map((_, i) => i < 3 ? [12, 14, 16][i] : 17), 90],
+      columnWidths: explainedDays[0].map((_, i) => i < 3 ? [12, 14, 16][i] : i === explainedDays[0].length - 1 && args.metrics ? 90 : i === 4 ? 40 : 17),
       report: { kind: 'days', columns: explainedDays[0].length, freezeColumns: 3,
-        sections: [{ headerRow: 3, endRow: 2 + dayRows.length, kinds: kinds(explainedDays[0]) }] } },
+        sections: [{ headerRow: 3, endRow: 2 + dayRows.length, kinds: kinds(explainedDays[0]), headerRoles: args.metrics ? [...dayMetricColumns.map(c => c.anomaly ? 'anomaly' : c.tier ? 'tier' + c.tier : 'reference'), 'reference'] : undefined }] } },
   ]
 }

@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import { calculateWorkbench } from '../src/domain/attendance-workbench/calculate.ts'
+import { makeMetricReports, dayHourMetrics, visibleMetricColumns, hourMetricColumns, metricMatrix } from '../src/domain/attendance-workbench/report-metrics.ts'
+import { makeAttendanceReports } from '../src/domain/attendance-workbench/reports.ts'
+import { defaultWorkspace } from '../src/domain/attendance-workbench/types.ts'
+import type { AttendanceSource, Supplement } from '../src/domain/attendance-workbench/types.ts'
+import { hours, monthDates, seconds } from '../src/domain/attendance-workbench/time.ts'
+import { isRestDate } from '../src/domain/attendance-workbench/calendar.ts'
+import { changePunchSelection } from '../src/domain/attendance-workbench/punch-selection.ts'
+import { exportTables } from '../src/domain/spreadsheet.ts'
+import { read, utils } from 'xlsx'
+import { strFromU8, unzipSync } from 'fflate'
+
+const month = '2026-10'
+function fixture() {
+  const w = defaultWorkspace(false)
+  w.rules.lunch = { enabled: true, start: '12:00', end: '13:00' }
+  const source: AttendanceSource = { layout: 'mapped', occupiedCells: 44, issues: [], employees: [{ id: '001', name: '合成甲', department: '测试' }], punches: [] }
+  for (const date of monthDates(month).filter(d => !isRestDate(d, w.rules))) {
+    for (const t of ['09:00', '18:00']) source.punches.push({ id: date + t, employee: '001', date, seconds: seconds(t), cell: 'A1', raw: t })
+  }
+  return { w, source }
+}
+const note = (date: string, type: Supplement['type'], start = '09:00', end = '18:00'): Supplement => ({ id: date + type, date, employee: '001', type, start, end, reason: '合成核实', confirmSchedule: true })
+void test('fixed calendar expected hours; hierarchy closes and rest-day business adds explained eight hours', () => {
+  const { w, source } = fixture()
+  w.supplements = [note('2026-10-03', '外出')]
+  const snapshot = structuredClone({ w, source }), results = calculateWorkbench(source, month, w)
+  const { hourMetrics, dayMetrics } = makeMetricReports(source, results, month, w)
+  const r = hourMetrics.rows[0]
+  assert.equal(r.expected, 176); assert.equal(r.recognized, 184)
+  assert.equal(r.worked, 176); assert.equal(r.business, 8)
+  assert.equal(r.restBusiness, 8); assert.equal(r.weekdayBusiness, 0)
+  assert.match(String(r.explanation), /多8h.*10-03：休息日出勤认可8h/)
+  const d = dayMetrics.rows[0]
+  assert.equal(Number(d.attendance) + Number(d.leave) + Number(d.rest) + Number(d.absence) + Number(d.unknown), 31)
+  assert.equal(d.attendance, 23); assert.equal(d.rest, 8)
+  assert.deepEqual({ w, source }, snapshot)
+  w.rules.workDates = ['2026-10-03']
+  const next = makeMetricReports(source, calculateWorkbench(source, month, w), month, w).hourMetrics.rows[0]
+  assert.equal(next.expected, 184); assert.equal(next.weekdayBusiness, 8); assert.equal(next.restBusiness, 0)
+})
+void test('equal totals cannot hide rest-day work offsetting working-day early departure', () => {
+  const { w, source } = fixture()
+  source.punches.find(p => p.id === '2026-10-01' + '18:00')!.seconds = seconds('17:00')
+  w.supplements = [note('2026-10-03', '外出', '09:00', '10:00'), note('2026-10-03', '休息日确认', '10:00', '18:00')]
+  const r = makeMetricReports(source, calculateWorkbench(source, month, w), month, w).hourMetrics.rows[0]
+  assert.equal(r.recognized, 176); assert.equal(r.early, 1)
+  assert.match(String(r.explanation), /早退1h/); assert.match(String(r.explanation), /休息日出勤认可1h/)
+  assert.equal(r.unknown, 0)
+})
+void test('approved partial rest retains .5 attendance and real two hours; rest excludes lunch and calendar rest', () => {
+  const { w, source } = fixture(), date = '2026-10-28'
+  w.supplements = [note(date, '休息日确认', '11:00')]
+  source.punches.find(p => p.id === date + '18:00')!.seconds = seconds('11:00')
+  const next = changePunchSelection(source, month, w, '001', date, 3, date + '18:00', '已核实')
+  const results = calculateWorkbench(source, month, next), day = results.find(d => d.date === date)!
+  assert.equal(day.workedSeconds, 7200)
+  assert.equal(dayHourMetrics(day, next).rest, 21600)
+  const r = makeMetricReports(source, results, month, next)
+  assert.equal(r.hourMetrics.rows[0].expected, 176)
+  assert.equal(r.hourMetrics.rows[0].recognized, 170)
+  assert.equal(r.hourMetrics.rows[0].rest, 6)
+  assert.equal(r.dayMetrics.rows[0].attendance, 21.5)
+  assert.equal(r.dayMetrics.rows[0].rest, 9.5)
+  assert.equal(r.hourMetrics.rows[0].unknown, 0)
+})
+void test('missing punches are unknown, not absence; classified holidays use actual unequal half lengths', () => {
+  const { w, source } = fixture()
+  w.supplements = [note('2026-10-01', '年假', '13:00'), note('2026-10-02', '旷工', '09:00', '12:00')]
+  source.punches = source.punches.filter(p => p.id !== '2026-10-05' + '18:00')
+  const r = makeMetricReports(source, calculateWorkbench(source, month, w), month, w)
+  assert.equal(r.hourMetrics.rows[0].leave, 5); assert.equal(r.hourMetrics.rows[0].leave1, 5)
+  assert.equal(r.dayMetrics.rows[0].leave1, .5)
+  assert.equal(r.hourMetrics.rows[0].absence, 3)
+  assert.equal(r.hourMetrics.rows[0].unknown, 8)
+  assert.equal(r.dayMetrics.rows[0].unknown, 1)
+  assert.match(String(r.hourMetrics.rows[0].explanation), /未确认8h/)
+  assert.equal(r.hourMetrics.rows[0].early, 0)
+})
+void test('non-hour and nested columns stay out of default view; direct children follow each parent', () => {
+  const defaults = visibleMetricColumns(hourMetricColumns, false, [])
+  assert.deepEqual(defaults.map(c => c.key), ['id','name','department','expected','explanation','recognized','leave','rest','absence','unknown','late','early','overtime'])
+  const second = visibleMetricColumns(hourMetricColumns, true, [])
+  assert.ok(second.some(c => c.key === 'worked')); assert.ok(!second.some(c => c.key === 'weekdayWorked'))
+  const third = visibleMetricColumns(hourMetricColumns, true, ['worked'])
+  const i = third.findIndex(c => c.key === 'worked')
+  assert.deepEqual(third.slice(i, i + 3).map(c => c.key), ['worked','weekdayWorked','restWorked'])
+  assert.ok(third.every(c => !c.label.includes('天数')))
+  const css = readFileSync(new URL('../src/attendance/metric-table.css', import.meta.url), 'utf8')
+  assert.ok(!css.includes('tr:hover')); assert.ok(!css.includes('nth-child'))
+  assert.ok(!css.includes('font-size:')); assert.ok(!css.includes('selected'))
+})
+void test('export uses identical metrics and header-only hierarchy styles; expected persists in legacy summary', () => {
+  const { w, source } = fixture()
+  w.supplements = [note('2026-10-01', '休息日确认')]
+  const report = makeAttendanceReports(source, calculateWorkbench(source, month, w), month, w)
+  assert.equal(report.summaryRows[1][3], 176)
+  const bytes = exportTables(report.reportSheets), book = read(bytes, { type: 'array' })
+  for (const [sheet, metrics] of [['工时表', report.hourMetrics], ['天数统计', report.dayMetrics]] as const) {
+    const rows = utils.sheet_to_json(book.Sheets[sheet], { header: 1 }) as unknown[][]
+    assert.equal(rows[2][4], '说明')
+    const expected = metricMatrix(metrics)
+    expected.forEach((r, i) => assert.deepEqual(rows[i + 2].slice(0, r.length), r))
+  }
+  const files = unzipSync(bytes), styles = strFromU8(files['xl/styles.xml'])
+  for (const c of ['FFF4CC','E4EFFF','E3F5F1']) assert.ok(styles.includes(c))
+  const rows = calculateWorkbench(source, month, w)
+  assert.equal(report.hourMetrics.total.worked, hours(rows.reduce((n, d) => n + d.workedSeconds, 0)))
+})
+
+void test('web shows only exceptional notes; export ends in nonzero full summary for both reports', () => {
+  const { w, source } = fixture()
+  let reports = makeMetricReports(source, calculateWorkbench(source, month, w), month, w)
+  assert.equal(reports.dayMetrics.rows[0].explanation, '—')
+  assert.equal(reports.hourMetrics.rows[0].explanation, '—')
+  for (const report of [reports.dayMetrics, reports.hourMetrics]) {
+    const matrix = metricMatrix(report)
+    assert.equal(matrix[0].at(-1), '汇总说明')
+    assert.match(String(matrix[1].at(-1)), /应出勤/)
+    assert.doesNotMatch(String(matrix[1].at(-1)), /因公外出0|休假0|旷工0|未确认0|待确认0|待核对0/)
+  }
+  source.punches = source.punches.filter(p => p.id !== '2026-10-05' + '18:00')
+  reports = makeMetricReports(source, calculateWorkbench(source, month, w), month, w)
+  assert.match(String(reports.dayMetrics.rows[0].explanation), /待确认1天/)
+  assert.doesNotMatch(String(reports.dayMetrics.rows[0].explanation), /应出勤|实际出勤/)
+  assert.match(String(reports.hourMetrics.rows[0].explanation), /未确认8h/)
+})

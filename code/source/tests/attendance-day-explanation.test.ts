@@ -15,14 +15,14 @@ void test('export explanation preserves input, numbers and other sheets; include
   const args = { metadata: [['状态', '', '核对稿']], month: '2026-10', source: { layout: 'mapped' as const, employees: [], punches: [], issues: [], occupiedCells: 0 }, w: defaultWorkspace(), monthlyRows: [['工号']], summaryRows: [['工号']], detailRows: [['工号']], dayRows }
   const tables = attendanceExportTables(args), days = tables[3]
   assert.deepEqual(dayRows, before)
-  assert.deepEqual(days.rows.slice(2).map(r => r.slice(0, -1)), before)
-  assert.equal(days.rows[2].at(-1), '说明')
-  assert.equal(days.rows[3].at(-1), '应出勤22天；实际出勤25.5天（含因公外出5天）；休息4.5天；休假1天（调休1天）。')
-  assert.match(String(days.rows[4].at(-1)), /休假2天（年假1天，病假1天）；登记旷工1天；待确认2个半天；待核对3天。/)
-  assert.match(String(days.rows[5].at(-1)), /应出勤44天；实际出勤45.5天/)
+  assert.deepEqual(days.rows.slice(2).map(r => [...r.slice(0, 4), ...r.slice(5)]), before)
+  assert.equal(days.rows[2][4], '说明')
+  assert.equal(days.rows[3][4], '应出勤22天；实际出勤25.5天（含因公外出5天）；休息4.5天；休假1天（调休1天）。')
+  assert.match(String(days.rows[4][4]), /休假2天（年假1天，病假1天）；登记旷工1天；待确认2个半天；待核对3天。/)
+  assert.match(String(days.rows[5][4]), /应出勤44天；实际出勤45.5天/)
   const book = read(exportTables(tables), { type: 'array', cellStyles: true })
   const restored = utils.sheet_to_json(book.Sheets['天数统计'], { header: 1 }) as unknown[][]
-  assert.equal(restored[3][17], days.rows[3][17])
+  assert.equal(restored[3][4], days.rows[3][4])
   assert.equal(book.Sheets['天数统计']['!ref'], 'A1:R6')
   assert.ok(book.Sheets['天数统计']['!rows']![4].hpt! >= 38)
 })

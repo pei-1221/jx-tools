@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import type { Cell } from './spreadsheet.ts'
 
-export type ReportSection = { titleRow?: number; headerRow: number; endRow: number; kinds: ('text' | 'hours' | 'days' | 'integer')[] }
+export type ReportSection = { headerRoles?: string[]; titleRow?: number; headerRow: number; endRow: number; kinds: ('text' | 'hours' | 'days' | 'integer')[] }
 export type ReportLayout = { kind: 'instructions' | 'calendar' | 'hours' | 'days'; columns: number; freezeColumns: number; sections: ReportSection[]; symbols?: Record<string, string> }
 type Table = { name: string; rows: Cell[][]; columnWidths?: number[]; report?: ReportLayout }
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -22,7 +22,7 @@ export function formatReports(bytes: Uint8Array, tables: Table[]): Uint8Array {
     '<font><b/><sz val="11"/><name val="微软雅黑"/><color rgb="FFFFFFFF"/></font>',
     '<font><b/><sz val="14"/><name val="微软雅黑"/><color rgb="FFFFFFFF"/></font>',
     '<font><b/><sz val="11"/><name val="微软雅黑"/><color rgb="FF24456A"/></font>'])
-  const colors = ['24456A', 'F3F7FC', 'DCEBFA', 'EEE8F8', 'E8F4EE', 'FCECEE', 'EFF1F4', 'E7F0FB', '7657A5', '327D80']
+  const colors = ['24456A', 'F3F7FC', 'DCEBFA', 'EEE8F8', 'E8F4EE', 'FCECEE', 'EFF1F4', 'E7F0FB', '7657A5', '327D80', 'FFF4CC', 'E4EFFF', 'E3F5F1', 'FFEBE3', 'F0F4FB']
   const fill = append('fills', colors.map((c) => '<fill><patternFill patternType="solid"><fgColor rgb="FF' + c + '"/><bgColor indexed="64"/></patternFill></fill>'))
   const border = append('borders', ['<border>' + ['left', 'right', 'top', 'bottom'].map((s) => '<' + s + ' style="thin"><color rgb="FFD8E2EE"/></' + s + '>').join('') + '<diagonal/></border>'])
   const formatId = Math.max(163, ...[...xml.matchAll(/numFmtId="(\d+)"/g)].map((m) => Number(m[1]))) + 1
@@ -34,9 +34,9 @@ export function formatReports(bytes: Uint8Array, tables: Table[]): Uint8Array {
   const style = (role: string, numeric = 'text', shaded = false) => {
     const key = [role, numeric, shaded].join('|')
     if (cache.has(key)) return cache.get(key)!
-    const bg = ({ title: 0, header: 0, total: 2, section: 2, leave: 3, normal: 4, warning: 5, rest: 6, business: 7, 'header-leave': 8, 'header-business': 9 } as Record<string, number>)[role]
+    const bg = ({ title: 0, header: 0, total: 2, section: 2, leave: 3, normal: 4, warning: 5, rest: 6, business: 7, 'header-leave': 8, 'header-business': 9, 'header-tier1': 10, 'header-tier2': 11, 'header-tier3': 12, 'header-anomaly': 13, 'header-reference': 14 } as Record<string, number>)[role]
     const fillId = bg === undefined ? shaded ? fill + 1 : 0 : fill + bg
-    const fontId = role === 'title' ? font + 2 : role.startsWith('header') ? font + 1 : ['total', 'section'].includes(role) ? font + 3 : font
+    const fontId = role === 'title' ? font + 2 : ['header-tier1', 'header-tier2', 'header-tier3', 'header-anomaly', 'header-reference'].includes(role) ? font + 3 : role.startsWith('header') ? font + 1 : ['total', 'section'].includes(role) ? font + 3 : font
     const numFmtId = numeric === 'hours' ? 2 : numeric === 'days' ? formatId : numeric === 'integer' ? 1 : 0
     const align = role.startsWith('header') ? 'center' : ['title', 'header', 'normal', 'warning', 'rest', 'business', 'leave'].includes(role) ? 'center' : numeric === 'text' ? 'left' : 'right'
     const id = firstStyle + styles.length
@@ -60,9 +60,9 @@ export function formatReports(bytes: Uint8Array, tables: Table[]): Uint8Array {
       if (n > 3 && !headerRows.has(n) && layout.kind !== 'calendar') {
         const lines = Math.max(1, ...values.map((v, c) => typeof v === 'string' ? Math.ceil(v.length / Math.max(8, table.columnWidths?.[c] ?? 19)) : 1))
         ht = Math.min(409, Math.max(ht, lines * 16 + 6))
-        // Only the appended day explanation needs Chinese-aware wrapping height.
-        const last = values.length - 1
-        if (layout.kind === 'days' && table.rows[2]?.[last] === '说明') {
+        // Both short exception notes and the final full summary wrap Chinese text.
+        for (const last of [table.rows[2]?.indexOf('说明') ?? -1, table.rows[2]?.indexOf('汇总说明') ?? -1]) {
+          if (last < 0 || layout.kind === 'instructions') continue
           const width = Array.from(String(values[last] ?? '')).reduce((n, ch) => n + (ch.charCodeAt(0) > 255 ? 2 : 1), 0)
           const noteLines = Math.ceil(width / Math.max(8, (table.columnWidths?.[last] ?? 90) - 4))
           ht = Math.min(409, Math.max(ht, noteLines * 16 + 6))
@@ -81,6 +81,8 @@ export function formatReports(bytes: Uint8Array, tables: Table[]): Uint8Array {
         if (/休假|请假|年假|调休|病假|事假|其他假/.test(heading)) role = 'header-leave'
         if (/因公外出/.test(heading)) role = 'header-business'
       }
+      const headerRole = layout.sections.find(s => s.headerRow === r)?.headerRoles?.[c]
+      if (role.startsWith('header') && headerRole) role = 'header-' + headerRole
       if (role === 'data' && layout.kind === 'calendar' && c >= 4 && layout.symbols) {
         const tokens = String(value ?? '').split('/').map((s) => s.replace(/\*$/, ''))
         const contains = (keys: string[]) => keys.some((k) => tokens.includes(layout.symbols![k]))

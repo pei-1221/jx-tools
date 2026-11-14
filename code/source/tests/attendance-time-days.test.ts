@@ -229,7 +229,7 @@ void test('monthly day totals equal employee rows and export with the existing h
   }
   const book = read(exportTables(reports.reportSheets), { type: 'array' })
   assert.deepEqual(book.SheetNames, ['使用说明', '考勤明细', '工时表', '天数统计'])
-  assert.ok(JSON.stringify(utils.sheet_to_json(book.Sheets['天数统计'], { header: 1 })).includes('待确认半天数'))
+  assert.ok(JSON.stringify(utils.sheet_to_json(book.Sheets['天数统计'], { header: 1 })).includes('待确认天数'))
 })
 
 void test('rest confirmation follows custom working times while legacy full-day records remain readable', () => {

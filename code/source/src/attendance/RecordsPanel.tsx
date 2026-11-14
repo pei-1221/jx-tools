@@ -1,13 +1,15 @@
+import { RecordTypeHelp } from './RecordTypeHelp'
+import { attendanceConfirmation } from '../domain/attendance-workbench/attendance-confirmation'
 import { SaveReceipt } from './SaveReceipt'
 import type { DayChange } from './save-receipt'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import {
   absenceTypes,
   attendanceLabel,
 } from '../domain/attendance-workbench/types'
 import type {
   AttendanceWorkspace,
-  Employee,
+  AttendanceSource,
   Supplement,
   SupplementType,
 } from '../domain/attendance-workbench/types'
@@ -19,7 +21,7 @@ import {
 } from '../domain/attendance-workbench/records'
 export function RecordsPanel({
   workspace,
-  employees,
+  source,
   month,
   employee,
   date,
@@ -29,7 +31,7 @@ export function RecordsPanel({
   onNext,
 }: {
   workspace: AttendanceWorkspace
-  employees: Employee[]
+  source: AttendanceSource
   month: string
   employee: string
   date: string
@@ -38,6 +40,7 @@ export function RecordsPanel({
   onNext?: () => void
   onChange: (w: AttendanceWorkspace) => Promise<void>
 }) {
+  const typeId = useId()
   const blank = (): Supplement => ({
     id: crypto.randomUUID(),
     employee,
@@ -54,6 +57,10 @@ export function RecordsPanel({
     [message, setMessage] = useState(''),
     [lastNoteId, setLastNoteId] = useState(''),
     [preview, setPreview] = useState(false)
+  const employees = source.employees
+  const saveDraft = () => saveSupplement(workspace, draft.type === '确认出勤'
+    ? attendanceConfirmation(source, month, workspace, employee, date, draft.reason, draft.id, draft)
+    : { ...draft, confirmSchedule: true }, employees, month)
   const saving = useRef(false)
   async function apply(change: () => AttendanceWorkspace) {
     if (saving.current || busy) return
@@ -101,19 +108,23 @@ export function RecordsPanel({
           e.preventDefault()
           if (!preview) {
             try {
-              saveSupplement(workspace, { ...draft, confirmSchedule: true }, employees, month)
+              saveDraft()
               setError('')
               setPreview(true)
             } catch (cause) { setError(cause instanceof Error ? cause.message : '请核对填写内容。') }
             return
           }
-          void apply(() => saveSupplement(workspace, { ...draft, confirmSchedule: true }, employees, month))
+          void apply(() => saveDraft())
         }}
       >
         <fieldset disabled={busy || pending}>
+          <div className="record-type-label-row">
+            <label htmlFor={typeId}>类型</label>
+            <RecordTypeHelp />
+          </div>
           <label>
-            类型
             <select
+              id={typeId}
               aria-label="类型"
               value={draft.type}
               onChange={(e) => {
@@ -132,11 +143,17 @@ export function RecordsPanel({
                 })
               }}
             >
-              {['补卡', ...absenceTypes, '加班', '休息日确认'].map((type) => (
+              <optgroup label="实际出勤确认">
+                <option value="确认出勤">确认出勤</option>
+                <option value="休息日确认">确认休息</option>
+              </optgroup>
+              <optgroup label="考勤补充记录">
+              {['补卡', ...absenceTypes, '加班'].map((type) => (
                 <option key={type} value={type}>
                   {attendanceLabel(type)}
                 </option>
               ))}
+              </optgroup>
             </select>
           </label>
           <div className="configuration-row">
@@ -179,7 +196,7 @@ export function RecordsPanel({
             />
           </label>
           {preview && <div className="record-adjustment-preview">
-            <strong>{attendanceLabel(draft.type)} · {draft.start}—{draft.end}</strong>
+            <strong>{attendanceLabel(draft.type)}{` · ${draft.start}—${draft.end}`}</strong>
             <p>{scheduleChangeText(workspace, isRestDate(date, workspace.rules), { ...draft, confirmSchedule: true })}</p>
           </div>}
           <div className="button-row">
@@ -233,8 +250,7 @@ export function RecordsPanel({
           {applicable.map((n) => (
             <div className="record-item" key={n.id}>
               <strong>
-                {attendanceLabel(n.type)} · {n.start}
-                {n.type !== '补卡' ? '—' + n.end : ''}
+                {attendanceLabel(n.type)}{` · ${n.start}${n.type !== '补卡' ? '—' + n.end : ''}`}
               </strong>
               <p>{n.reason}</p>
               <div className="button-row">

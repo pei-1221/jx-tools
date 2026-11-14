@@ -4,8 +4,10 @@ import { changePunchSelection } from '../domain/attendance-workbench/punch-selec
 import { calculateWorkbench } from '../domain/attendance-workbench/calculate'
 import { hours, showTime } from '../domain/attendance-workbench/time'
 import './punch-selection.css'
+import { RestDayPunchDialog } from './RestDayPunchDialog'
+import { isRestDate } from '../domain/attendance-workbench/calendar'
 
-export function PunchSelectionDialog({ source, workspace, day, month, node, busy, onChange, onClose }: {
+export type PunchSelectionProps = {
   source: AttendanceSource
   workspace: AttendanceWorkspace
   day: DayResult
@@ -14,7 +16,12 @@ export function PunchSelectionDialog({ source, workspace, day, month, node, busy
   busy: boolean
   onChange: (w: AttendanceWorkspace) => Promise<void>
   onClose: () => void
-}) {
+}
+export function PunchSelectionDialog(props: PunchSelectionProps) {
+  return props.day.rest && isRestDate(props.day.date, props.workspace.rules)
+    ? <RestDayPunchDialog {...props} /> : <ExistingPunchSelectionDialog {...props} />
+}
+function ExistingPunchSelectionDialog({ source, workspace, day, month, node, busy, onChange, onClose }: PunchSelectionProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const saving = useRef(false)
   const initial = useRef(workspace)

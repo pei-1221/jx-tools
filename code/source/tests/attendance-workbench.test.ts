@@ -268,7 +268,7 @@ void test('XLSX worksheets include existing symbols, provenance, rules, unresolv
   assert.deepEqual(wb.SheetNames, ['使用说明', '考勤明细', '工时表', '天数统计'])
   const rows = utils.sheet_to_json(wb.Sheets['工时表'], { header: 1 })
   const text = JSON.stringify(rows)
-  assert.ok(text.includes('汇总未完整'))
+  assert.ok(text.includes('仍有待核对事项'))
   assert.ok(JSON.stringify(utils.sheet_to_json(wb.Sheets['使用说明'], { header: 1 })).includes('规则快照'))
   assert.ok(text.includes('A0'))
   assert.ok(text.includes('补充记录修改历史'))

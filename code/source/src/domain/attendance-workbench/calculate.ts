@@ -1,3 +1,4 @@
+import { unusedPunchReason } from './unused-reason.ts'
 import { samePunch, validatePunchOverrides } from './punch-validation.ts'
 import type {
   AttendanceSource,
@@ -322,14 +323,7 @@ export function calculateWorkbench(
           .filter((p) => !used.has(p.id))
           .map((p) => ({
             punch: p,
-            reason: selected.some((q) => q?.seconds === p.seconds)
-              ? '相同时间重复打卡，保留原记录'
-              : r.mode === 'four' &&
-                  selected[1] &&
-                  p.seconds > selected[1].seconds &&
-                  p.seconds < selected[1].seconds + r.gapMinutes * 60
-                ? '不足中午最小间隔'
-                : '未被当前取卡规则采用，保留原记录',
+            reason: unusedPunchReason(p, workspace, selected, active, cuts, notes, calendarRest),
           })),
         statuses: [...new Set(statuses)],
         issues,

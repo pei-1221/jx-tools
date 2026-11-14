@@ -48,7 +48,7 @@ export function attendanceLabel(value: string): string {
   return value === '外出' ? '因公外出' : value === '休息日确认' ? '确认休息' : value
 }
 export type SupplementType =
-  (typeof absenceTypes)[number] | '补卡' | '加班' | '休息日确认'
+  (typeof absenceTypes)[number] | '补卡' | '加班' | '休息日确认' | '确认出勤'
 export type Employee = { id: string; name: string; department: string }
 export type SourcePunch = {
   id: string

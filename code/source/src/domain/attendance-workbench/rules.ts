@@ -90,9 +90,10 @@ export function validateSupplements(
       !note.date.startsWith(month + '-') ||
       !note.reason?.trim() ||
       (note.confirmSchedule !== undefined && note.confirmSchedule !== true) ||
-      ![...absenceTypes, '补卡', '加班', '休息日确认'].includes(note.type)
+      ![...absenceTypes, '补卡', '加班', '休息日确认', '确认出勤'].includes(note.type)
     )
       throw Error('补充记录须有唯一编号、有效员工、本月日期、类型和原因。')
+    if (note.type === '确认出勤' && note.confirmSchedule !== true) throw Error('确认出勤须明确确认。')
     ids.add(note.id)
     const a = seconds(note.start),
       b = seconds(note.end)
@@ -100,11 +101,13 @@ export function validateSupplements(
     if (note.type === '补卡' && a !== b) throw Error('补卡只允许单个时间点。')
     for (const previous of notes.slice(0, notes.indexOf(note))) {
       if (previous.employee !== note.employee || previous.date !== note.date) continue
+      if (previous.type === '确认出勤' && note.type === '确认出勤') throw Error('已存在当天确认出勤记录。')
       if (previous.type === note.type && previous.start === note.start && previous.end === note.end)
         throw Error('已存在相同补充记录。')
       if (
         note.type === '补卡' ||
         previous.type === '补卡' ||
+        note.type === '确认出勤' || previous.type === '确认出勤' ||
         ((note.type === '休息日确认' || previous.type === '休息日确认') &&
           !note.confirmSchedule && !previous.confirmSchedule)
       )
@@ -159,7 +162,7 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
       !['id', 'employee', 'date', 'type', 'start', 'end', 'reason'].every(
         (k) => typeof s[k as keyof Supplement] === 'string'
       ) ||
-      ![...absenceTypes, '补卡', '加班', '休息日确认'].includes(s.type) ||
+      ![...absenceTypes, '补卡', '加班', '休息日确认', '确认出勤'].includes(s.type) ||
       (s.confirmSchedule !== undefined && s.confirmSchedule !== true)
     )
       throw Error('补充记录结构无效。')

@@ -22,6 +22,21 @@ export function baselineDigests(scope: 'all' | 'unchanged' = 'all') {
         start: '09:00', end: '18:00', reason: '固定合成回归', confirmSchedule: true },
     ]
     const days = calculateWorkbench(source, '2026-10', w)
+    // The approved repair changes only unused-card explanation text. Restore the
+    // historical wording for this frozen digest; all selections, hours, statuses,
+    // source punches and report values must still match the original fixture.
+    if (scope === 'unchanged') for (const day of days) {
+      for (const unused of day.unused) {
+        const p = unused.punch
+        unused.reason = day.selected.some(q => q?.seconds === p.seconds)
+          ? '相同时间重复打卡，保留原记录'
+          : w.rules.mode === 'four' && day.selected[1] &&
+              p.seconds > day.selected[1].seconds &&
+              p.seconds < day.selected[1].seconds + w.rules.gapMinutes * 60
+            ? '不足中午最小间隔'
+            : '未被当前取卡规则采用，保留原记录'
+      }
+    }
     const reports = makeAttendanceReports(source, days, '2026-10', w)
     const projection = scope === 'all' ? { days, reports } : {
       days, detailRows: reports.detailRows, monthlyRows: reports.monthlyRows, draft: reports.draft,

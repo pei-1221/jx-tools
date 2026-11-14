@@ -157,7 +157,7 @@ export function ReviewSidebar({
             <RecordsPanel
               key={selected.employee + '|' + selected.date}
               workspace={workspace}
-              employees={source.employees}
+              source={source}
               month={month}
               employee={selected.employee}
               date={selected.date}

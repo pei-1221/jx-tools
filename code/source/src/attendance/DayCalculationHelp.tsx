@@ -1,24 +1,13 @@
+import { dayCalculationCopy } from './day-calculation-copy'
+import { hourCalculationCopy } from './hour-calculation-copy'
 import { useRef } from 'react'
 import './day-calculation-help.css'
 
-const metrics = [
-  ['应出勤天数', '按规则中的工作日历累计，具体日期设置优先。'],
-  ['出勤天数', '已确认出勤每半天计0.5天，包含因公外出。'],
-  ['休假合计天数', '一般请假、年假、调休、病假、事假、其他假六项之和。'],
-  ['一般请假天数', '“请假”记录完整覆盖半天计0.5天。'],
-  ['年假天数', '“年假”记录完整覆盖半天计0.5天。'],
-  ['调休天数', '“调休”记录完整覆盖半天计0.5天。'],
-  ['病假天数', '“病假”记录完整覆盖半天计0.5天。'],
-  ['事假天数', '“事假”记录完整覆盖半天计0.5天。'],
-  ['其他假天数', '“其他假”记录完整覆盖半天计0.5天。'],
-  ['因公外出天数', '因公外出完整覆盖半天计0.5天，已包含在出勤天数中。'],
-  ['登记旷工天数', '人工登记“旷工”，完整覆盖半天计0.5天；缺卡不会自动认定为旷工。'],
-  ['休息天数', '按工作日历或该员工的人工休息安排，整半天无需出勤计0.5天。'],
-  ['待确认半天数', '无法明确归类的半天数量，每半天记1个。'],
-  ['待核对天数', '当天存在待核对事项记1天；同一天多个问题只记一次。'],
-] as const
+import { dayMetricColumns, hourMetricColumns } from '../domain/attendance-workbench/report-metrics'
 
-export function DayCalculationHelp() {
+export function DayCalculationHelp({ kind = 'days' }: { kind?: 'days' | 'hours' }) {
+  const metrics = (kind === 'days' ? dayMetricColumns : hourMetricColumns).slice(3)
+  const title = kind === 'days' ? '天数计算说明' : '工时计算说明'
   const dialog = useRef<HTMLDialogElement>(null)
   const close = () => dialog.current?.close()
   return (
@@ -27,22 +16,36 @@ export function DayCalculationHelp() {
         onClick={() => dialog.current?.showModal()}>
         计算说明
       </button>
-      <dialog ref={dialog} className="attendance-days-help" aria-labelledby="attendance-days-help-title">
+      <dialog ref={dialog} className={'attendance-days-help' + (kind === 'hours' ? ' attendance-hours-help' : ' attendance-day-scenarios')} aria-labelledby={kind + "-calculation-help-title"} role="dialog">
         <div className="attendance-days-help-frame">
           <header>
-            <h2 id="attendance-days-help-title">天数计算说明</h2>
-            <button type="button" className="secondary" aria-label="关闭天数计算说明" onClick={close}>×</button>
+            <h2 id={kind + "-calculation-help-title"}>{title}</h2>
+            <button type="button" className="secondary" aria-label={"关闭" + title} onClick={close}>×</button>
           </header>
           <div className="attendance-days-help-body">
+            {kind === 'hours' && <p className="hours-help-example-context">示例按09:00—18:00、午休12:00—13:00编写，实际以当前规则和登记为准。</p>}
             <table>
               <thead><tr><th scope="col">指标</th><th scope="col">计算方式</th></tr></thead>
-              <tbody>{metrics.map(([name, description]) => (
-                <tr key={name}><th scope="row">{name}</th><td>{description}</td></tr>
+              <tbody>{metrics.map(metric => (
+                <tr key={metric.key}><th scope="row" className={'metric-heading ' + (metric.anomaly ? 'metric-anomaly' : metric.tier ? 'metric-tier-' + metric.tier + ' metric-help-level-' + metric.tier : '')}>{metric.label}</th><td>{kind === 'hours' ? <>
+                  {metric.key === 'rest' ? <strong>{hourCalculationCopy[metric.key]?.text ?? metric.help}</strong> : hourCalculationCopy[metric.key]?.text ?? metric.help}
+                  {hourCalculationCopy[metric.key]?.example && <span className="hours-help-example">例：{hourCalculationCopy[metric.key].example}</span>}
+                </> : <>
+                  {dayCalculationCopy[metric.key]?.text ?? metric.help}
+                  {dayCalculationCopy[metric.key]?.example && <span className="days-help-example">例：{dayCalculationCopy[metric.key].example}</span>}
+                </>}</td></tr>
               ))}</tbody>
             </table>
-            <p>四次打卡按上午、下午划分；两次打卡开启午休设置时按午休前后划分，否则按班次中点划分。</p>
-            <p>因公外出已包含在出勤中，各类假期已包含在休假合计中，不能重复相加。</p>
-            <p>待确认半天数与待核对天数可能涉及同一天，不能直接相加。</p>
+            {kind === 'days' ? <>
+              <p><strong>整月核对：出勤＋休假合计＋休息＋登记旷工＋待确认＝本月自然日天数。</strong>应出勤天数用于对照，不参与相加。</p>
+              <p>合计已包含下级明细，请勿重复相加；迟到、早退次数及待核对天数不参与天数合计。</p>
+              <p>天数按半天统计，工时按实际时长计算，出勤0.5天不一定等于日工时的一半。
+              </p><p>四次打卡按上午、下午划分；两次打卡开启午休时按午休前后划分，否则按班次中点划分。休假、外出、旷工需完整覆盖半天；混合或部分覆盖不能明确归类时，保留待确认。</p>
+            </> : <>
+              <p>认可、休假、安排休息、登记旷工、未确认的合计与应出勤比较，差额原因见“说明”。</p>
+              <p>合计已包含下级明细，请勿重复相加；迟到、早退、加班单独统计。</p>
+              <p>天数按半天统计，工时按实际时长计算，两者不一定能直接换算。显示值可能有小数舍入差异。</p>
+            </>}
           </div>
           <footer><button type="button" onClick={close}>知道了</button></footer>
         </div>
