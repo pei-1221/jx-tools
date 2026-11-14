@@ -2,6 +2,8 @@
 
 ## 当前基线
 
+后台第一版基于 main `2fc0eff` 增量开发，同一应用的 `/#/admin` 与 `/#/support`，验证见 [后台验收记录](records/ADMIN-V1-VALIDATION.md)，维护说明见 [架构与运维](code/source/docs/architecture/admin-v1.md)。只接收用户明确提交的反馈/报表，不自动上传已有本地项目。运行数据和随机密码在忽略的 user-data 目录，不得提交；未公开部署。
+
 V41 源码版本 0.41.0；V40 基线提交标识及先前验证结果见 records/V41-VALIDATION.md。该报告记录的是本地 V41 验证，不能把它当成后续提交已经通过的证据。本仓库以 V41 源码快照开始，不导入旧 Git 历史。
 
 ## 当天选卡整合验收

@@ -3,6 +3,10 @@ node_modules/
 dist/
 coverage/
 evidence/
+evidence-admin/
+evidence-help/
+merge-receipt.json
+admin-merge-receipt.json
 *.log
 *.zip
 *.bundle
