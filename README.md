@@ -15,7 +15,13 @@ node scripts/build-offline.mjs
 
 Windows PowerShell 如限制 npm.ps1，使用 npm.cmd。静态构建位于 code/source/dist，单文件离线版生成在仓库根目录 jx-v41-offline.html。开发服务使用 npm run dev。
 
-## 交接
+## 可选管理后台
+
+同一应用的 `/#/admin` 提供管理员后台，`/#/support` 提供用户主动反馈。启动及运维见 [后台第一版说明](code/source/docs/architecture/admin-v1.md)。默认只在本机运行；不自动采集已有离线项目，不会随源码合并自动部署。
+
+在 `code/source` 执行 `npm run admin:setup` 后 `npm run admin:start`。首次本机验收可用 `npm run admin:setup -- --demo`，演示数据会明确标记。账号保存在本机 `user-data/管理员登录信息.txt`，不得提交仓库。
+
+## 交接资料
 
 先读 HANDOFF.md、code/source/docs/security-v41.md 和 records/V41-VALIDATION.md。
 
