@@ -3,7 +3,6 @@ import { ToolIcon } from '../ToolIcon'
 import type { ProjectSnapshot } from '../domain/project'
 import { useDataTask } from '../workers/useDataTask'
 import { FileTaskStatus } from './FileTaskStatus'
-import { measured } from '../operations/client'
 
 function Password({
   label,
@@ -111,7 +110,7 @@ export function ProjectBackup({
     })
   }
   function download() {
-    void run(() => measured('backup', async () => {
+    void run(async () => {
       if (!project) throw new Error('请先打开项目。')
       if (encrypted && (!password || password !== confirmation))
         throw new Error('请输入密码，并确保两次输入一致。')
@@ -123,7 +122,7 @@ export function ProjectBackup({
       a.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
       onClose()
-    }))
+    })
   }
   return (
     <dialog
@@ -284,7 +283,7 @@ export function ProjectBackup({
             disabled={busy}
             onClick={() =>
               void run(async () => {
-                await measured('restore', () => onRestore(snapshot))
+                await onRestore(snapshot)
                 onClose()
               })
             }
