@@ -88,6 +88,10 @@ void test('permissions changes revoke sessions, protect owner and do not expose 
   const user=f.store.list<{id:string;name:string}>('account').find(a=>a.name==='viewer')!
   assert.equal((await f.request('admin/accounts',{id:user.id,role:'viewer',modules:['attendance'],disabled:true,verify:otp(secret)},owner)).status,200)
   assert.equal((await f.request('admin/overview',undefined,viewer)).status,401)
+  const created=await f.request('admin/accounts',{name:'new-viewer',password:'test-only-long-password',role:'viewer',modules:['attendance'],disabled:true,totp:secret,verify:otp(secret)},owner)
+  assert.equal(created.status,200);assert.equal(created.body.disabled,true)
+  const scoped=await f.request('admin/modules?module=attendance',undefined,owner)
+  assert.equal((scoped.body as unknown as unknown[]).length,1)
   const main=f.store.list<{id:string;name:string}>('account').find(a=>a.name==='owner')!
   assert.equal((await f.request('admin/accounts',{id:main.id,role:'viewer',modules:[],disabled:true,verify:otp(secret)},owner)).status,400)
  }finally{await f.close()}
