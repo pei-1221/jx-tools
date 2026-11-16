@@ -1,4 +1,3 @@
-import { FeedbackPage } from './admin/FeedbackPage'
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { ToolIcon } from './ToolIcon'
@@ -167,7 +166,31 @@ export function InformationPage({ path }: { path: string }) {
         </section>
       )
     case '/support':
-      return <FeedbackPage />
+      return (
+        <section className="site-page" aria-labelledby="support-title">
+          <h1 id="support-title">支持与反馈</h1>
+          <div className="site-card site-support">
+            <div>
+              <h2>提交反馈</h2>
+              <p>报告使用问题或提出改进建议。</p>
+            </div>
+            <span>渠道待接入</span>
+          </div>
+          <div className="site-card site-support">
+            <div>
+              <h2>联系支持</h2>
+              <p>通过邮件寻求人工协助。</p>
+            </div>
+            <span>渠道待接入</span>
+          </div>
+          <p className="site-note">
+            反馈时请使用脱敏示例。
+            <Link className="text-link" to="/help">
+              查看使用帮助 →
+            </Link>
+          </p>
+        </section>
+      )
     case '/about':
     case '/about/local-data':
       return (
@@ -181,7 +204,7 @@ export function InformationPage({ path }: { path: string }) {
             </div>
             <div id="local-data">
               <dt>数据存放</dt>
-              <dd>原始文件、处理结果和项目保存在本设备。仅在「支持与反馈」中明确确认提交后，所填反馈和所选报表才发送到本站服务。</dd>
+              <dd>原始文件、处理结果和项目保存在本设备。</dd>
             </div>
             <div>
               <dt>项目备份</dt>

@@ -7,18 +7,12 @@ export default [
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['server/cloud/vendor/**/*.cjs'],
-    languageOptions: { globals: { module: 'readonly', require: 'readonly' } },
-    // The upstream SDK loads these compatibility adapters synchronously via require.
-    rules: { '@typescript-eslint/no-require-imports': ['error', { allow: ['^lodash/(set|unset)$'] }] },
-  },
-  {
     files: ['scripts/**/*.mjs'],
     // Node globals plus the browser globals used only inside Playwright callbacks.
     languageOptions: { globals: { URL: 'readonly', TextEncoder: 'readonly', document: 'readonly', indexedDB: 'readonly', performance: 'readonly' } },
   },
   {
-    files: ['src/**/*.ts', 'src/**/*.tsx', 'tests/**/*.ts', 'server/**/*.ts'],
+    files: ['src/**/*.ts', 'src/**/*.tsx', 'tests/**/*.ts'],
     languageOptions: { parserOptions: { project: './tsconfig.check.json', tsconfigRootDir: import.meta.dirname } },
     plugins: { 'react-hooks': hooks },
     rules: {

@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { measured, track } from './operations/client'
 import type { ChangeEvent } from 'react'
 import { Attendance } from './Attendance'
 import { Statistics } from './Statistics'
@@ -197,7 +196,6 @@ export function ImportCheck({
         )
       )
         return
-      await measured('import', async () => {
       const imported = await task('create', { file, tool })
       if (project)
         await store.commit((current) => attachImportedProject(current, imported, tool))
@@ -209,13 +207,12 @@ export function ImportCheck({
           false
         )
       setTransferId('')
-      }, tool)
     })
   }
 
   function restoreRecent() {
     void store.run(async () => {
-      const restored = await measured('restore', () => store.restore())
+      const restored = await store.restore()
       onContinue(restored.lastTool)
     })
   }
@@ -259,7 +256,7 @@ export function ImportCheck({
   }
 
   function calculateSummary(view: 'statistics' | 'chart') {
-    void store.run(() => measured('calculate', async () => {
+    void store.run(async () => {
       await store.commit((current) => {
         const state = current.modules[view]
         const data = versionById(current, state.inputId)
@@ -281,7 +278,7 @@ export function ImportCheck({
           },
         }
       })
-    }, view))
+    })
   }
 
   function attendanceConfig(patch: Partial<AttendanceConfig>) {
@@ -632,16 +629,16 @@ export function ImportCheck({
               startInManualCorrection={input.id === manualEntryId}
               busy={busy || saving}
               onApply={(steps, baseline) =>
-                measured('calculate', () => store.transact((current) => {
+                store.transact((current) => {
                   if (current.modules.cleaning !== baseline)
                     throw new Error('清洗输入或已保存结果已变化，请重新预览。')
                   return executeCleaningPlan(
                     saveCleaningPlan(current, input.id, steps), input.id, steps, baseline.pipeline
                   )
-                }), 'cleaning')
+                })
               }
               onHistory={(action) =>
-                measured('history', () => store.transact((current) => restoreCleaningResult(current, input.id, action)), 'cleaning')
+                store.transact((current) => restoreCleaningResult(current, input.id, action))
               }
               onContinue={() => {
                 if (cleaningResult) move('cleaning', cleaningResult.id)
@@ -677,7 +674,7 @@ export function ImportCheck({
                   })
                 }
                 onApply={(data, baseline) =>
-                  measured('calculate', () => store.transact((current) => {
+                  store.transact((current) => {
                     if (current.modules.cleaning !== baseline)
                       throw new Error('输入或修正草稿已变化，请重新预览。')
                     return {
@@ -695,7 +692,7 @@ export function ImportCheck({
                         },
                       },
                     }
-                  }), 'cleaning')
+                  })
                 }
                 onUndo={() =>
                   store.edit((current) => ({
@@ -736,7 +733,7 @@ export function ImportCheck({
               onExport={(rows, format) =>
                 downloadRows(rows, '分组汇总', 'jx-statistics.xlsx', format)
               }
-              onChartDownload={(png) => { saveDownload(png, 'jx-chart.png'); track('export') }}
+              onChartDownload={(png) => saveDownload(png, 'jx-chart.png')}
             />
           )}
           {tool === 'attendance' && (
@@ -786,7 +783,7 @@ export function ImportCheck({
                   )
                 )
               }
-              onCalculate={() => measured('calculate', () =>
+              onCalculate={() =>
                 store.transact((current) =>
                   persistAttendance(current, {
                     ...current.modules.attendance,
@@ -796,7 +793,7 @@ export function ImportCheck({
                     calculated: true,
                     choices: {},
                   })
-                ))
+                )
               }
               onExport={async (sheets, draft, name) => {
                 await downloads.tables(sheets, attendanceExportName(name, project.modules.attendance.config.month, draft))
