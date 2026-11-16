@@ -1,3 +1,4 @@
+import { openFeedback } from './operations/client'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
@@ -109,7 +110,7 @@ export function TopNavigation({ currentTool }: { currentTool?: Tool }) {
         </Disclosure>
         <NavLink to="/services">增值服务</NavLink>
         <NavLink to="/help">帮助中心</NavLink>
-        <NavLink to="/support">支持与反馈</NavLink>
+        <NavLink to="/support" onClick={event => { if (currentTool) { event.preventDefault(); openFeedback(currentTool) } }}>支持与反馈</NavLink>
       </nav>
       {current && (
         <span className="top-context">
@@ -137,6 +138,7 @@ export function TopNavigation({ currentTool }: { currentTool?: Tool }) {
             }
           }}>使用帮助</Link>
           <Link to="/about/local-data">本地数据说明</Link>
+          <Link to="/admin">管理后台</Link>
         </Disclosure>
       </div>
     </header>

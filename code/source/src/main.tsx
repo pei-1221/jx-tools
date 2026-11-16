@@ -1,3 +1,5 @@
+import { Admin } from './admin/Admin'
+import { PublicOperations } from './operations/PublicOperations'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, useLocation, useNavigate } from 'react-router-dom'
 import { ImportCheck } from './ImportCheck'
@@ -15,8 +17,11 @@ function App() {
   const home = pathname === '/'
   const mode = tool?.path ?? (home ? 'home' : undefined)
 
+  if (pathname === '/admin') return <Admin />
+
   return (
     <div className="app-frame">
+      <PublicOperations />
       <TopNavigation key={pathname} currentTool={tool?.path} />
       <main className={'workspace' + (tool ? '' : ' site-workspace')}>
         {!mode && <InformationPage path={pathname} />}

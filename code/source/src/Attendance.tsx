@@ -1,3 +1,4 @@
+import { recordStage, trackOperation } from './operations/client'
 import './attendance/overview.css'
 import { useMemo, useState } from 'react'
 import { ImportOverview } from './attendance/ImportOverview'
@@ -177,7 +178,7 @@ export function Attendance({
           source!.employees.find((e) => e.id === day.employee)!.name
         )
       )
-    await onSaveWorkspace(w, 'records')
+    await trackOperation('review', () => onSaveWorkspace(w, 'records'))
     setReceipt(changes)
   }
   const saveSymbols = (w: AttendanceWorkspace) => onSaveWorkspace(w, 'symbols')
@@ -347,7 +348,8 @@ export function Attendance({
           onChange={change}
           onBack={() => setStep(0)}
           onCalculate={async () => {
-            await onCalculate()
+            await trackOperation('rules', onCalculate)
+            recordStage('review')
             setStep(2)
           }}
         />

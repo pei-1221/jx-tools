@@ -24,3 +24,8 @@ exports/
 evidence-help/
 merge-receipt.json
 removal-release.json
+
+runtime/
+*.sqlite
+*.sqlite-*
+node_modules

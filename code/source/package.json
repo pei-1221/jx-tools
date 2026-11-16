@@ -7,6 +7,9 @@
     "node": "24.x"
   },
   "scripts": {
+    "admin:serve": "node server/start.ts",
+    "admin:init": "node server/start.ts --init-owner",
+    "admin:test": "node --test tests/admin-*.test.ts",
     "dev": "vite --host 127.0.0.1 --strictPort",
     "lint": "eslint . --max-warnings=0",
     "build": "tsc --noEmit && vite build",

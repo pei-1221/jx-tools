@@ -1,0 +1,18 @@
+# 合并到现有 HTTPS server 内；不要替换已部署站点的其他规则。
+# root 指向 code/source/dist；TLS 证书、server_name 由实际环境配置。
+# 同域 /api 路径必须反向代理，不可直接公开 8787 端口。
+location /api/ {
+    client_max_body_size 16k;
+    proxy_pass http://127.0.0.1:8787;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_connect_timeout 3s;
+    proxy_read_timeout 10s;
+    add_header Cache-Control "no-store" always;
+}
+# 仅在线站点 connect-src 需要 'self'。离线 HTML 仍不发网络请求。
+# 下列响应头添加到 HTTPS server，避免在不同 location 中互相覆盖。
+# add_header Content-Security-Policy "default-src 'none'; script-src 'self' blob:; worker-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" always;
+# add_header X-Content-Type-Options nosniff always;
+# add_header Referrer-Policy same-origin always;

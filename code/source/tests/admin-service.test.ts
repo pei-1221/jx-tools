@@ -1,0 +1,105 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { Store, newAccount, otp, usage, metrics } from '../server/store.ts'
+import { createApp } from '../server/app.ts'
+const secret = '1234567890123456789012345678901234567890'
+const origin = 'http://127.0.0.1:5173'
+function event(patch:Record<string,unknown>={}) {return {id:randomUUID(),module:'attendance',device:randomUUID(),flow:randomUUID(),operation:randomUUID(),stage:'import',outcome:'start',version:'0.41.0',source:'web',duration:5,code:'',...patch}}
+async function fixture() {
+  const store=new Store(':memory:')
+  for (const [name,role,scope] of [['owner','owner',['attendance']],['operator','operator',['attendance']],['viewer','viewer',['attendance']],['isolated','operator',['cleaning']]] as const) {const a=newAccount(name,'test-only-long-password',role,[...scope],secret);store.put('account',a.id,a)}
+  const server=createApp(store,{origin,secure:false}); await new Promise<void>(r=>server.listen(0,'127.0.0.1',r))
+  const address=server.address(); if (!address || typeof address==='string') throw new Error('listen failed')
+  const base=`http://127.0.0.1:${address.port}/api/`
+  async function request(path:string,body?:unknown,session?:{cookie:string;csrf:string},headers:Record<string,string>={}) {
+    const res=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{Origin:origin,'Content-Type':'application/json'}),...(session?{Cookie:session.cookie,'X-CSRF-Token':session.csrf}:{}),...headers},body:body===undefined?undefined:JSON.stringify(body)})
+    return {status:res.status,body:await res.json() as Record<string,unknown>,cookie:res.headers.get('set-cookie')?.split(';')[0]??''}
+  }
+  async function login(name:string) {const r=await request('auth/login',{name,password:'test-only-long-password',otp:otp(secret)});assert.equal(r.status,200);return {cookie:r.cookie,csrf:String(r.body.csrf)}}
+  return {store,request,login,close:async()=>{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));store.close()}}
+}
+void test('admin denies anonymous reads, foreign origins, missing CSRF, wrong passwords and OTP',async()=>{
+ const f=await fixture();try {
+  assert.equal((await f.request('admin/overview')).status,401)
+  assert.equal((await f.request('auth/login',{name:'owner',password:'wrong',otp:otp(secret)})).status,401)
+  assert.equal((await f.request('auth/login',{name:'owner',password:'test-only-long-password',otp:'bad'})).status,401)
+  const owner=await f.login('owner')
+  assert.equal((await f.request('admin/modules',{id:'attendance',enabled:false},owner,{Origin:'https://evil.example'})).status,403)
+  assert.equal((await f.request('admin/modules',{id:'attendance',enabled:false},owner,{'X-CSRF-Token':'wrong'})).status,403)
+  assert.equal((await f.request('auth/login',{name:'owner',password:'test-only-long-password',otp:otp(secret)})).status,401)
+  assert.equal((await f.request('auth/logout',{},owner)).status,200)
+  assert.equal((await f.request('admin/overview',undefined,owner)).status,401)
+ }finally{await f.close()}
+})
+void test('feedback persists idempotently; per-module visibility and write roles are enforced server-side',async()=>{
+ const f=await fixture();try {
+  const row={id:randomUUID(),module:'attendance',stage:'import',version:'0.41.0',description:'导入时遇到问题',contact:''}
+  assert.equal((await f.request('public/feedback',row)).status,200)
+  assert.equal((await f.request('public/feedback',row)).status,200)
+  assert.equal(f.store.list('feedback').length,1)
+  const viewer=await f.login('viewer'),operator=await f.login('operator'),isolated=await f.login('isolated')
+  assert.equal((await f.request('admin/feedback',undefined,viewer)).status,200)
+  assert.deepEqual((await f.request('admin/feedback',undefined,isolated)).body,[])
+  assert.equal((await f.request('admin/feedback?module=attendance',undefined,isolated)).status,403)
+  assert.equal((await f.request('admin/feedback',{id:row.id,status:'处理中'},viewer)).status,403)
+  assert.equal((await f.request('admin/feedback',{id:row.id,status:'处理中'},isolated)).status,404)
+  assert.equal((await f.request('admin/feedback',{id:row.id,status:'处理中',note:'已复现'},operator)).status,200)
+  assert.equal((await f.request('admin/accounts',undefined,operator)).status,403)
+  assert.equal((await f.request('admin/modules',{id:'attendance',enabled:false},operator)).status,403)
+  assert.equal(f.store.get<{status:string}>('feedback',row.id)?.status,'处理中')
+  assert.ok(f.store.list('audit').length>=4)
+ }finally{await f.close()}
+})
+void test('events reject file content, arbitrary error messages, bad module and nonfinite durations',()=>{
+ for (const patch of [{filename:'private.xlsx'},{rows:[['员工']]},{code:'张三导入失败'},{module:'unknown'},{duration:Infinity},{device:'employee-name'}]) assert.throws(()=>usage(event(patch)))
+ assert.equal(usage(event()).module,'attendance')
+})
+void test('event retry and terminal conflicts do not inflate counts; paused collection preserves tools API',async()=>{
+ const f=await fixture();try {
+  const start=event();await f.request('public/events',start);await f.request('public/events',start)
+  await f.request('public/events',{...start,id:randomUUID(),outcome:'success'})
+  await f.request('public/events',{...start,id:randomUUID(),outcome:'failure',code:'IMPORT_FAILED'})
+  assert.equal(f.store.list('event').length,2)
+  const owner=await f.login('owner')
+  assert.equal((await f.request('admin/overview',undefined,owner)).body.success,1)
+  await f.request('admin/modules',{id:'attendance',enabled:false},owner)
+  assert.equal((await f.request('public/events',event())).body.accepted,false)
+  assert.equal((await f.request('health')).status,200)
+  assert.equal(f.store.list('event').length,2)
+ }finally{await f.close()}
+})
+void test('metrics deduplicate devices and cohort flows; cancellation is separate from successful attempts',()=>{
+ const first=usage(event()), duplicate=usage(event({device:first.device,flow:first.flow,outcome:'success'})), exported=usage(event({device:first.device,flow:first.flow,stage:'export',outcome:'success'}))
+ const cancelled=usage(event({outcome:'cancel'}))
+ const m=metrics([first,duplicate,exported,cancelled])
+ assert.equal(m.devices,2);assert.equal(m.flowStarts,1);assert.equal(m.flowCompleted,1);assert.equal(m.exports,1);assert.equal(m.success,2);assert.equal(m.cancelled,1);assert.equal(m.failures,0)
+ const noStart=metrics([exported]);assert.equal(noStart.flowCompleted,0)
+})
+void test('permissions changes revoke sessions, protect owner and do not expose secrets',async()=>{
+ const f=await fixture();try {
+  const owner=await f.login('owner'),viewer=await f.login('viewer')
+  const accounts=await f.request('admin/accounts',undefined,owner)
+  assert.ok(!JSON.stringify(accounts.body).includes('hash'));assert.ok(!JSON.stringify(accounts.body).includes(secret))
+  const user=f.store.list<{id:string;name:string}>('account').find(a=>a.name==='viewer')!
+  assert.equal((await f.request('admin/accounts',{id:user.id,role:'viewer',modules:['attendance'],disabled:true,verify:otp(secret)},owner)).status,200)
+  assert.equal((await f.request('admin/overview',undefined,viewer)).status,401)
+  const main=f.store.list<{id:string;name:string}>('account').find(a=>a.name==='owner')!
+  assert.equal((await f.request('admin/accounts',{id:main.id,role:'viewer',modules:[],disabled:true,verify:otp(secret)},owner)).status,400)
+ }finally{await f.close()}
+})
+void test('backup and restore retain persisted feedback; failed transaction leaves no partial audit',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'jx-admin-test-'));try {
+  const db=join(dir,'original.sqlite'),backup=join(dir,'backup.sqlite'),restored=join(dir,'restored.sqlite')
+  const store=new Store(db);store.put('feedback','one',{description:'test'})
+  assert.throws(()=>store.transaction(()=>{store.put('feedback','bad',{});throw new Error('disk simulation')}));assert.equal(store.get('feedback','bad'),undefined)
+  execFileSync(process.execPath,['server/backup.ts','backup',db,backup]);store.close()
+  execFileSync(process.execPath,['server/backup.ts','restore',backup,restored])
+  const reopened=new Store(restored);assert.deepEqual(reopened.get('feedback','one'),{description:'test'});reopened.close()
+  assert.throws(()=>execFileSync(process.execPath,['server/backup.ts','restore',backup,restored],{stdio:'pipe'}))
+ }finally{rmSync(dir,{recursive:true,force:true})}
+})
