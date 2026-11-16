@@ -25,7 +25,9 @@ export function Admin() {
   const [from,setFrom] = useState(shanghaiDay().slice(0,8)+'01')
   const [to,setTo] = useState(shanghaiDay())
   const [overview,setOverview] = useState<Overview>()
-  const [rows,setRows] = useState<Row[]>([])
+  const [loadedRows,setLoadedRows] = useState<{page:string;rows:Row[]}>({page:'',rows:[]})
+  // Effects run after render: never render a previous page's differently shaped rows.
+  const rows = loadedRows.page === page ? loadedRows.rows : []
   const [selected,setSelected] = useState<Row>()
   const [status,setStatus] = useState('待处理')
   const [note,setNote] = useState('')
@@ -34,8 +36,8 @@ export function Admin() {
   const load = useCallback(async()=>{
     if (!auth) return
     const request = ++generation.current
-    setBusy(true);setError('');setSelected(undefined);setRows([]);setOverview(undefined)
-    try { const query = new URLSearchParams({module,from,to}); if (page === 'overview') { const result = await api<Overview>('admin/overview?'+query); if (generation.current === request) setOverview(result) } else { const result=await api<Row[]>('admin/'+page+'?'+query);if(generation.current===request)setRows(result) } }
+    setBusy(true);setError('');setSelected(undefined);setLoadedRows({page,rows:[]});setOverview(undefined)
+    try { const query = new URLSearchParams({module,from,to}); if (page === 'overview') { const result = await api<Overview>('admin/overview?'+query); if (generation.current === request) setOverview(result) } else { const result=await api<Row[]>('admin/'+page+'?'+query);if(generation.current===request)setLoadedRows({page,rows:result}) } }
     catch(e) {if(generation.current===request)setError(e instanceof Error?e.message:'加载失败')}
     finally {if(generation.current===request)setBusy(false)}
   },[auth,page,module,from,to])
