@@ -6,7 +6,7 @@ import './attendance-help.css'
 
 export function openAttendanceHelp() { window.dispatchEvent(new Event('jx-attendance-help')) }
 // Only files produced from the real browser capture workflow are added here.
-const screenshots = import.meta.glob<string>('./help-shots/*.png', { eager: true, query: '?url', import: 'default' })
+const screenshots = import.meta.glob<string>('./help-shots/*.png', { eager: true, query: '?inline', import: 'default' })
 export function AttendanceHelp() {
   const dialog = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLElement>(null)

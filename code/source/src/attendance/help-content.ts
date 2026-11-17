@@ -411,12 +411,12 @@ export const helpArticles: HelpArticle[] = [
       {
         "title": "登记确认出勤",
         "text": "点“补充记录”，选择“确认出勤”，填开始、结束时间和依据。工作日已按规则计算，无需重复确认出勤。",
-        "shot": "records-type"
+        "shot": "attendance-confirmation"
       },
       {
         "title": "预览保存再核对",
         "text": "预览并保存后按已有卡取卡；如果仍缺卡或卡未采用，再处理相应原因。确认出勤不生成补卡，不自动补满工时。",
-        "shot": "records-preview"
+        "shot": "attendance-confirmation"
       }
     ],
     "result": "认可工时反映有效打卡，休息日出勤可使月工时高于应出勤。",
@@ -504,7 +504,7 @@ export const helpArticles: HelpArticle[] = [
       {
         "title": "确实漏卡",
         "text": "选择“补卡”，填写核实后的实际时间和依据；单条填写一个时点，批量模板开始和结束填同一时间。",
-        "shot": "records-time"
+        "shot": "punch-time"
       },
       {
         "title": "复核取卡",
@@ -527,7 +527,7 @@ export const helpArticles: HelpArticle[] = [
       {
         "title": "核实属于休息还是假期",
         "text": "已核实该时段不需出勤且不属于假期，选“确认休息”；使用已批准调休额度，选“调休”。",
-        "shot": "records-type"
+        "shot": "records-time"
       },
       {
         "title": "填写实际范围",
@@ -555,12 +555,12 @@ export const helpArticles: HelpArticle[] = [
       {
         "title": "选择实际假别",
         "text": "“请假”表示不细分假别的一般请假；年假、调休、病假、事假、其他假分别选择对应项。其他假在原因中写明具体假别。",
-        "shot": "records-type"
+        "shot": "leave-record"
       },
       {
         "title": "填批准时段",
         "text": "按实际批准起止时间填写；09:00—18:00只是示例，实际以本人的班次和批准范围为准。午休不重复计入有效假期工时。",
-        "shot": "records-time"
+        "shot": "leave-record"
       },
       {
         "title": "核对明细与合计",
@@ -583,12 +583,12 @@ export const helpArticles: HelpArticle[] = [
       {
         "title": "区分原因",
         "text": "因工作外出选择“因公外出”；个人事务按已批准的实际假别登记，不用因公外出代替请假。",
-        "shot": "records-type"
+        "shot": "business-record"
       },
       {
         "title": "填写时段",
         "text": "填实际核实的外出开始、结束和依据，先预览再保存。",
-        "shot": "records-preview"
+        "shot": "business-record"
       },
       {
         "title": "检查认可工时",
@@ -611,12 +611,12 @@ export const helpArticles: HelpArticle[] = [
       {
         "title": "先核实事实",
         "text": "缺卡或工作日无卡不直接认定旷工。只有人工核实属于无故未出勤，才选择“旷工”。",
-        "shot": "records-type"
+        "shot": "absence-record"
       },
       {
         "title": "填写范围和依据",
         "text": "登记实际确认的起止时间及原因，预览后保存。尚不能确定的部分继续保留待核对。",
-        "shot": "records-preview"
+        "shot": "absence-record"
       }
     ],
     "result": "登记旷工有核实依据，不以应出勤减认可工时直接倒算。",
@@ -639,7 +639,7 @@ export const helpArticles: HelpArticle[] = [
       {
         "title": "登记有据加班",
         "text": "选择“加班”，填实际登记范围和依据。加班按有起止打卡依据的时长核算；休息日出勤不会自动变成加班。",
-        "shot": "records-time"
+        "shot": "overtime-record"
       },
       {
         "title": "避免重复加总",

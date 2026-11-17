@@ -1,0 +1,27 @@
+{
+  "testedAt": "2026-11-17T09:33:23.269Z",
+  "node": "v24.22.2",
+  "unitTests": {
+    "passed": 221,
+    "failed": 0
+  },
+  "lint": "pass",
+  "typecheck": "pass",
+  "build": "pass",
+  "screenshots": {
+    "scenes": 47,
+    "stepReferences": 92,
+    "missing": 0
+  },
+  "offlineTour": "pass: first use, dismissal, replay, actual stages, Escape isolation, legacy preference",
+  "offlineWorker": "pass: CSV import, 0 page errors, 0 HTTP requests",
+  "offlineHTML": {
+    "file": "jx-v41-offline.html",
+    "bytes": 11960401,
+    "sha256": "7b5cb158a03400b72d1a9eadc8300b42c9c45fe502a32de7574ef3fc9ff5b59e"
+  },
+  "warnings": [
+    "Vite bundle exceeds 500 kB; threshold unchanged",
+    "React Router use-client bundler warnings retained"
+  ]
+}

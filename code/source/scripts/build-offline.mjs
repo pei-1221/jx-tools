@@ -11,7 +11,10 @@ if (!js || !css) throw Error('Expected exactly one entry script and style')
 const encoded = Buffer.from(await fs.readFile(new URL(js, dist))).toString('base64')
 const stylesheet = await fs.readFile(new URL(css, dist), 'utf8')
 if (/<\/style\b/i.test(stylesheet)) throw Error('Unsafe stylesheet')
-html = html.replace(script, () => `<script type="module">import "data:text/javascript;base64,${encoded}"</script>`)
+// Real help PNGs make the entry several MB. Importing a multi-MB data: URL
+// stalls Edge; keep the bytes inline but give the module a short Blob URL.
+// Base64 is safe inside this script element; never interpolate raw bundled JS.
+html = html.replace(script, () => `<script type="module">const bytes=Uint8Array.from(atob("${encoded}"),c=>c.charCodeAt(0));const entry=URL.createObjectURL(new Blob([bytes],{type:"text/javascript"}));try{await import(entry)}finally{URL.revokeObjectURL(entry)}</script>`)
   .replace(style, () => `<style>\n${stylesheet}\n</style>`)
 if (/(?:src|href)="\.\/assets\//.test(html)) throw Error('External asset remains')
 await fs.writeFile(new URL('../../jx-v41-offline.html', root), html)
