@@ -1,3 +1,4 @@
+import { openAttendanceHelp } from './attendance/AttendanceHelp'
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { ToolIcon } from './ToolIcon'
@@ -111,7 +112,7 @@ export function InformationPage({ path }: { path: string }) {
               <details key={tool.path} open={tool.path === 'cleaning' ? true : undefined}>
                 <summary>{tool.label}</summary>
                 <GuideSteps steps={tool.guide} />
-                {tool.path === 'attendance' && <Link className="text-link" to="/attendance?guide=attendance">重新打开考勤操作指引 →</Link>}
+                {tool.path === 'attendance' && <><button className="text-link" type="button" onClick={openAttendanceHelp}>考勤使用帮助 →</button><Link className="text-link" to="/attendance?guide=attendance">新手指引 →</Link></>}
                 <Link className="text-link" to={'/' + tool.path}>
                   打开工具 →
                 </Link>

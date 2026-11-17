@@ -1,7 +1,8 @@
+import { openAttendanceHelp } from '../attendance/AttendanceHelp'
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { ToolDefinition } from '../tool-directory'
-import { AttendanceTour, reopenAttendanceTour } from '../attendance/AttendanceTour'
+import { AttendanceTour } from '../attendance/AttendanceTour'
 import { FirstVisitGuide, useFirstVisitGuide } from './FirstVisitGuide'
 
 export function ToolPage({
@@ -57,7 +58,7 @@ export function ToolPage({
             className="secondary"
             aria-expanded={attendance ? undefined : guide.visible}
             aria-controls={guide.visible ? 'tool-guide' : undefined}
-            onClick={() => attendance ? reopenAttendanceTour() : guide.visible ? closeGuide() : guide.setVisible(true)}
+            onClick={() => attendance ? openAttendanceHelp() : guide.visible ? closeGuide() : guide.setVisible(true)}
           >
             <span className="guide-symbol" aria-hidden="true">?</span>
             {attendance ? '使用帮助' : '使用指南'}

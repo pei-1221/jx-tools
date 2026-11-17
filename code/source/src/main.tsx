@@ -1,3 +1,4 @@
+import { AttendanceHelp } from './attendance/AttendanceHelp'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, useLocation, useNavigate } from 'react-router-dom'
 import { ImportCheck } from './ImportCheck'
@@ -17,6 +18,7 @@ function App() {
 
   return (
     <div className="app-frame">
+      <AttendanceHelp />
       <TopNavigation key={pathname} currentTool={tool?.path} />
       <main className={'workspace' + (tool ? '' : ' site-workspace')}>
         {!mode && <InformationPage path={pathname} />}

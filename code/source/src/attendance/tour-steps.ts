@@ -34,12 +34,12 @@ export const attendanceTours = {
   ],
   days: [
     step('.days-summary-scroll', '查看天数统计', '每行是一位员工的月度天数。应出勤按工作日历计算；出勤、休假、休息等按已确认的半天归类，每半天计0.5天。'),
-    step('.attendance-table-card .hours-view-options', '展开分类与计算说明', '点击“展开分类”查看各类假期等明细；“计算说明”逐项解释指标。因公外出已包含在出勤中，各类假期已包含在休假合计中，不能重复相加。'),
+    step('.attendance-table-card .hours-view-options', '展开明细与计算说明', '点击“展开明细”查看各类假期等明细；“计算说明”逐项解释指标。因公外出已包含在出勤中，各类假期已包含在休假合计中，不能重复相加。'),
     step('.days-summary-scroll tfoot', '核对当前筛选合计', '底部合计包含当前筛选的全部员工，不只当前页。待确认半天与待核对天数可能涉及同一天，不能直接相加。'),
   ],
   hours: [
     step('.hours-summary-scroll', '查看员工月度工时', '查看打卡记录工时、因公外出与认可工时。保留真实打卡计时，缺卡时未确认部分不会自动补满。'),
-    step('.attendance-table-card .hours-view-options', '展开工时分类', '点击“展开分类”查看休假分类、登记旷工、有据加班和迟到早退等列；“口径说明”解释当前工时计算方式。'),
+    step('.attendance-table-card .hours-view-options', '展开工时分类', '迟到、早退、加班默认展示；点击“展开明细”查看工时组成与休假分类；“计算说明”解释当前工时计算方式。'),
     step('.hours-summary-scroll .review-view-link', '查看工时依据', '点击该员工的“查看明细”，逐日检查被采用的打卡、补充记录和各项工时。', true),
     step('.hours-summary-scroll tfoot', '核对月度合计', '合计包含当前筛选的全部员工，含分页外记录。汇总未完整表示仍有待核对事项；请先核实原记录。'),
   ],
@@ -52,7 +52,7 @@ export const attendanceTours = {
   ],
   record: [
     step('.records-panel > p', '确认本次调整对象', '再次核对工号和日期。本次记录只作用于当前员工、当前日期，不会修改所有人的工作日历。'),
-    step('.records-panel select', '选择实际情况', '按核实结果选择补卡、确认休息、请假、年假、因公外出等。因公外出属于工作，私人外出应按实际情况登记假期。'),
+    step('.records-panel select', '选择实际情况', '按核实结果选择确认出勤、确认休息、补卡、请假、年假、因公外出等。因公外出属于工作，私人外出应按实际情况登记假期。'),
     step('.records-panel .configuration-row', '填写实际时间', '补卡只填写一个打卡时间；其他类型填写开始和结束时间。确认休息填写需要确认休息的工作时间范围，全天休息可使用当天上下班时间。'),
     step('.records-panel textarea', '填写核实依据', '写明调整原因或依据。选择休假、因公外出、确认休息等，同时确认该员工在填写时段内的安排；原始打卡仍会保留。'),
     step('.records-panel form .button-row', '先预览，再确认保存', '先点击“预览调整”，检查员工、日期、类型、时间及预计变化；确认无误后，再点击“确认保存并更新考勤”。等待保存成功后检查新结果。', true),

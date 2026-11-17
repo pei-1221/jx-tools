@@ -1,3 +1,4 @@
+import { openAttendanceHelp } from './attendance/AttendanceHelp'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
@@ -133,7 +134,7 @@ export function TopNavigation({ currentTool }: { currentTool?: Tool }) {
           <Link to="/help" onClick={event => {
             if (currentTool === 'attendance') {
               event.preventDefault()
-              window.dispatchEvent(new Event('jx-attendance-tour'))
+              openAttendanceHelp()
             }
           }}>使用帮助</Link>
           <Link to="/about/local-data">本地数据说明</Link>
