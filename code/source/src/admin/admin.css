@@ -17,7 +17,9 @@
 .jx-admin .jx-admin-switch:has(input:disabled){cursor:default;color:#71819b}
 .jx-account-form section{padding:18px 0;border-top:1px solid #e6edf8}
 .jx-account-form h3,.jx-account-form legend{font-size:14px;font-weight:600;margin:0 0 12px;padding:0}
-.jx-account-form .jx-account-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.jx-account-form .jx-account-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:20px}
+.jx-account-form .jx-account-grid>label{align-content:start;min-width:0}
+.jx-account-form .jx-account-grid input,.jx-account-form .jx-account-grid select{height:38px}
 .jx-admin-detail .jx-account-form label{margin:0;gap:8px}
 .jx-account-form input:not([type=checkbox]),.jx-account-form select{width:100%;min-width:0;min-height:38px}
 .jx-account-form input[readonly]{background:#f8faff}
