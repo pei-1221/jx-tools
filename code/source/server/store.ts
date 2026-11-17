@@ -1,3 +1,4 @@
+import { Vault } from './vault.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, chmodSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -5,7 +6,7 @@ import { randomUUID, randomBytes, scryptSync, timingSafeEqual, createHmac } from
 
 export const modules = ['attendance', 'cleaning', 'statistics', 'chart'] as const
 export type Role = 'owner' | 'operator' | 'viewer'
-export type Account = { id: string; name: string; role: Role; modules: string[]; disabled: boolean; hash: string; salt: string; totp: string }
+export type Account = { id: string; name: string; role: Role; modules: string[]; disabled: boolean; hash: string; salt: string; totp: string; email?: string; emailVerified?: boolean; recovery?: string[]; pending?: boolean }
 export function password(value: string, salt: string) { return scryptSync(value, salt, 64).toString('hex') }
 export function equals(a: string, b: string) { return a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b)) }
 export function otp(secret: string, at = Date.now()) {
@@ -24,16 +25,30 @@ export function newAccount(name: string, pass: string, role: Role, scope: string
 }
 export class Store {
   db: DatabaseSync
-  constructor(path: string) {
+  private vault?: Vault
+  constructor(path: string, key?: string) {
+    if (key) this.vault = new Vault(key)
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
     this.db = new DatabaseSync(path)
     if (path !== ':memory:') chmodSync(path,0o600)
-    this.db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS records (kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(kind,id));')
+    this.db.exec('PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON; PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS records (kind TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY(kind,id));')
   }
-  list<T>(kind: string): T[] { return this.db.prepare('SELECT data FROM records WHERE kind=? ORDER BY rowid DESC').all(kind).map(r => JSON.parse(String(r.data)) as T) }
-  get<T>(kind: string, id: string): T | undefined { const row = this.db.prepare('SELECT data FROM records WHERE kind=? AND id=?').get(kind, id); return row ? JSON.parse(String(row.data)) as T : undefined }
-  put(kind: string, id: string, data: unknown) { this.db.prepare('INSERT INTO records VALUES (?,?,?) ON CONFLICT(kind,id) DO UPDATE SET data=excluded.data').run(kind, id, JSON.stringify(data)) }
-  insert(kind: string, id: string, data: unknown) { return this.db.prepare('INSERT OR IGNORE INTO records VALUES (?,?,?)').run(kind, id, JSON.stringify(data)).changes > 0 }
+  private decode<T>(kind: string, id: string, data: string): T {
+    const raw = JSON.parse(data)
+    if (raw?.ciphertext) { if (!this.vault) throw new Error('缺少数据解密密钥'); return this.vault.open<T>(data, kind + ':' + id) }
+    return raw as T
+  }
+  private encode(kind: string, id: string, data: unknown) { return this.vault ? this.vault.seal(data, kind + ':' + id) : JSON.stringify(data) }
+  migrateEncryption() {
+    if (!this.vault) throw new Error('缺少数据加密密钥')
+    let changed=false
+    this.transaction(() => { for (const r of this.db.prepare('SELECT kind,id,data FROM records').all()) { const kind=String(r.kind),id=String(r.id),data=String(r.data); const decoded=this.decode(kind,id,data); if(!JSON.parse(data)?.ciphertext){this.put(kind,id,decoded);changed=true} } this.db.exec('PRAGMA user_version=1') })
+    if(changed)this.db.exec('PRAGMA wal_checkpoint(TRUNCATE); VACUUM; PRAGMA wal_checkpoint(TRUNCATE)')
+  }
+  list<T>(kind: string): T[] { return this.db.prepare('SELECT id,data FROM records WHERE kind=? ORDER BY rowid DESC').all(kind).map(r => this.decode<T>(kind,String(r.id),String(r.data))) }
+  get<T>(kind: string, id: string): T | undefined { const row = this.db.prepare('SELECT data FROM records WHERE kind=? AND id=?').get(kind, id); return row ? this.decode<T>(kind,id,String(row.data)) : undefined }
+  put(kind: string, id: string, data: unknown) { this.db.prepare('INSERT INTO records VALUES (?,?,?) ON CONFLICT(kind,id) DO UPDATE SET data=excluded.data').run(kind, id, this.encode(kind,id,data)) }
+  insert(kind: string, id: string, data: unknown) { return this.db.prepare('INSERT OR IGNORE INTO records VALUES (?,?,?)').run(kind, id, this.encode(kind,id,data)).changes > 0 }
   delete(kind: string, id: string) { this.db.prepare('DELETE FROM records WHERE kind=? AND id=?').run(kind, id) }
   transaction(fn: () => void) { this.db.exec('BEGIN IMMEDIATE'); try { fn(); this.db.exec('COMMIT') } catch (e) { this.db.exec('ROLLBACK'); throw e } }
   audit(actor: string, action: string, target: string) { const id = randomUUID(); this.put('audit', id, { id, at: new Date().toISOString(), actor, action, target }) }

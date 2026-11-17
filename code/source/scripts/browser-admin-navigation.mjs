@@ -50,8 +50,8 @@ try {
   releaseErrors?.()
   await delayed
   await page.getByRole('cell',{name:'test-owner',exact:true}).waitFor()
-  await page.getByRole('button',{name:'模块管理',exact:true}).hover()
-  const background=await page.getByRole('button',{name:'模块管理',exact:true}).evaluate(el=>el.ownerDocument.defaultView.getComputedStyle(el).backgroundColor)
+  await page.getByRole('button',{name:'统计设置',exact:true}).hover()
+  const background=await page.getByRole('button',{name:'统计设置',exact:true}).evaluate(el=>el.ownerDocument.defaultView.getComputedStyle(el).backgroundColor)
   assert.equal(background,'rgb(240, 244, 250)')
   assert.deepEqual(failures,[])
   process.stdout.write('PASS: audit → accounts repeated navigation, delayed response isolation, light sidebar hover, no page errors.\n')

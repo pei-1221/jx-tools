@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { dirname, join, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createInterface } from 'node:readline'
-import { Store, newAccount, otp, type Account } from '../server/store.ts'
+import { Store, newAccount, otp, password, equals, type Account } from '../server/store.ts'
 import { createApp } from '../server/app.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
@@ -16,7 +16,10 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('本
 if (!existsSync(join(dist, 'index.html'))) throw new Error('缺少网页文件，请完整解压测试包')
 const origin = `http://127.0.0.1:${port}`
 mkdirSync(runtime, {recursive:true, mode:0o700})
-const store = new Store(join(runtime, 'test.sqlite'))
+const keyFile=join(runtime,'data-key.txt')
+if(!existsSync(keyFile))writeFileSync(keyFile,randomBytes(32).toString('hex'),{mode:0o600,flag:'wx'})
+const store = new Store(join(runtime, 'test.sqlite'),readFileSync(keyFile,'utf8').trim())
+store.migrateEncryption()
 const credentials = join(runtime, 'local-account.json')
 if (!store.list<Account>('account').length) {
   const pass = randomBytes(18).toString('base64url')
@@ -50,12 +53,15 @@ server.on('request',(req,res)=>{
   if (req.method==='HEAD') res.end()
   else createReadStream(file).on('error',()=>res.destroy()).pipe(res)
 })
-function showCode() { console.log('当前验证码：'+otp(login.secret)+'（30秒更新；登录后再次登录请等下一组）') }
+function showCode() { const a=store.list<Account>('account').find(a=>a.name===login.name); if(a?.totp!==login.secret){console.log('验证器已更换，请使用您绑定的验证器。');return} console.log('当前验证码：'+otp(login.secret)+'（30秒更新；请勿重复使用）') }
 server.on('error',error=>{console.error('启动失败：'+error.message+'。若端口被占用，请关闭之前的测试窗口。');store.close();process.exitCode=1})
 server.listen(port,'127.0.0.1',()=>{
   console.log('\nJX TOOLS 本地测试版 · 仅本机访问\n')
   console.log('后台：'+origin+'/#/admin\n前台：'+origin+'/#/attendance')
-  console.log('\n测试账号：'+login.name+'\n测试密码：'+login.password)
+  const a=store.list<Account>('account').find(a=>a.name===login.name)
+  console.log('\n测试账号：'+login.name)
+  if(a && equals(password(login.password,a.salt),a.hash))console.log('测试密码：'+login.password)
+  else console.log('密码已修改，请使用您设置的新密码。')
   showCode()
   console.log('\n按回车显示最新验证码。保持本窗口打开；结束测试按 Ctrl+C。\n请勿把本窗口、local-test/runtime文件夹发给他人。')
   if (process.stdin.isTTY) createInterface({input:process.stdin,output:process.stdout}).on('line',showCode)

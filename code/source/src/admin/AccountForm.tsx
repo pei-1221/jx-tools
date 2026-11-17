@@ -9,14 +9,20 @@ type Props = {
   onSave: (body: unknown) => void
 }
 
-export function AccountForm({ account, enrollment, busy, onCancel, onSave }: Props) {
+export function AccountForm({ account, busy, onCancel, onSave }: Props) {
   const [role, setRole] = useState(String(account.role))
   const [enabled, setEnabled] = useState(!account.disabled)
-  const [showPassword, setShowPassword] = useState(false)
+  if(account.recover)return <form className="jx-security-form" onSubmit={event=>{event.preventDefault();onSave({...Object.fromEntries(new FormData(event.currentTarget)),id:account.id})}}>
+    <label>账号<input readOnly value={String(account.name)}/></label><label>核实后的接收邮箱<input name="email" type="email" required maxLength={254}/></label>
+    <label>您的密码<input name="password" type="password" required autoComplete="current-password"/></label><label>您的动态码或恢复码<input name="proof" type="password" required autoComplete="off"/></label>
+    <label>身份核实依据与恢复原因<input name="reason" required minLength={4} maxLength={500}/></label>
+    <p>原会话与恢复凭据将失效，使用者通过邀请重新设置。</p>
+    <div className="jx-account-actions"><button type="button" className="secondary" disabled={busy} onClick={onCancel}>取消</button><button disabled={busy}>发送恢复邀请</button></div>
+  </form>
   return <form className="jx-account-form" onSubmit={event => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    onSave({ id: account.id || undefined, name: form.get('name'), role: form.get('role'), modules: form.getAll('modules'), disabled: !enabled, password: form.get('password'), totp: form.get('totp'), verify: form.get('verify') })
+    onSave({ id: account.id || undefined, name: form.get('name'), role: form.get('role'), modules: form.getAll('modules'), disabled: !enabled, password: form.get('password'), email:form.get('email'), proof:form.get('proof'), verify: form.get('verify') })
   }}>
     <section>
       <h3>账号信息</h3>
@@ -27,18 +33,17 @@ export function AccountForm({ account, enrollment, busy, onCancel, onSave }: Pro
     </section>
     <section>
       <fieldset><legend>使用权限</legend><div className="jx-account-modules">{Object.entries(moduleNames).map(([id, name]) => <label key={id}><input type="checkbox" name="modules" value={id} defaultChecked={(account.modules as string[]).includes(id)} />{name}</label>)}</div></fieldset>
-      <h3>账号状态</h3>
-      <label className="jx-admin-switch"><input type="checkbox" role="switch" aria-label="启用账号" checked={enabled} onChange={event => setEnabled(event.target.checked)} /><span aria-hidden="true" />{enabled ? '启用' : '停用'}</label>
+      {!!account.id&&<><h3>账号状态</h3>
+      <label className="jx-admin-switch"><input type="checkbox" role="switch" aria-label="启用账号" checked={enabled} onChange={event => setEnabled(event.target.checked)} /><span aria-hidden="true" />{enabled ? '启用' : '停用'}</label></>}
     </section>
     {!account.id && <section>
-      <h3>登录安全</h3>
-      <label htmlFor="jx-initial-password">初始密码</label>
-      <div className="jx-account-password"><input id="jx-initial-password" type={showPassword ? 'text' : 'password'} name="password" minLength={14} required autoComplete="new-password" placeholder="至少14位" /><button type="button" className="secondary" aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)}>{showPassword ? '隐藏' : '显示'}</button></div>
-      <input name="totp" type="hidden" value={enrollment?.hex ?? ''} />
-      <details className="jx-account-enrollment"><summary>设置验证器</summary><label>手动设置密钥<input readOnly value={enrollment?.key ?? ''} /></label><p className="jx-admin-muted">使用者在验证器中添加此密钥，选择基于时间、6位、30秒。通过安全渠道交付；保存后不再显示密钥。</p></details>
+      <h3>发送邀请</h3>
+      <label>接收邮箱<input name="email" type="email" required maxLength={254} autoComplete="email"/></label>
+      <p className="jx-admin-muted">使用者通过邮件自行设置密码和验证器。</p>
+      <label>您的密码<input name="password" type="password" required autoComplete="current-password"/></label>
     </section>}
     <footer>
-      <label>管理员验证码<input name="verify" inputMode="numeric" pattern="[0-9]{6}" required autoComplete="one-time-code" placeholder="您的6位验证码" /></label>
+      <label>{account.id?'管理员验证码':'您的动态码或恢复码'}<input name={account.id?'verify':'proof'} type="password" required autoComplete="off" /></label>
       <div className="jx-account-actions"><button type="button" className="secondary" disabled={busy} onClick={onCancel}>取消</button><button disabled={busy}>{busy ? '保存中…' : '保存'}</button></div>
     </footer>
   </form>

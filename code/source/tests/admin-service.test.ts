@@ -13,7 +13,7 @@ function event(patch:Record<string,unknown>={}) {return {id:randomUUID(),module:
 async function fixture() {
   const store=new Store(':memory:')
   for (const [name,role,scope] of [['owner','owner',['attendance']],['operator','operator',['attendance']],['viewer','viewer',['attendance']],['isolated','operator',['cleaning']]] as const) {const a=newAccount(name,'test-only-long-password',role,[...scope],secret);store.put('account',a.id,a)}
-  const server=createApp(store,{origin,secure:false}); await new Promise<void>(r=>server.listen(0,'127.0.0.1',r))
+  const server=createApp(store,{origin,secure:false,allowLegacyAccountCreation:true}); await new Promise<void>(r=>server.listen(0,'127.0.0.1',r))
   const address=server.address(); if (!address || typeof address==='string') throw new Error('listen failed')
   const base=`http://127.0.0.1:${address.port}/api/`
   async function request(path:string,body?:unknown,session?:{cookie:string;csrf:string},headers:Record<string,string>={}) {

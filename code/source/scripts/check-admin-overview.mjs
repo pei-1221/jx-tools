@@ -18,5 +18,8 @@ try {
  assert.match(unavailable,/尚未接入统计/);assert.doesNotMatch(unavailable,/考勤|<strong>3<\/strong>/)
  const empty=render('all',[])
  assert.match(empty,/暂无授权模块/);assert.doesNotMatch(empty,/考勤|数据清洗/)
+ const { AccountForm } = await server.ssrLoadModule('/src/admin/AccountForm.tsx')
+ const form = renderToStaticMarkup(createElement(AccountForm,{account:{id:'',name:'',role:'viewer',modules:[],disabled:false},busy:false,onCancel:()=>{},onSave:()=>{}}))
+ assert.match(form,/jx-account-grid/);assert.match(form,/接收邮箱/);assert.doesNotMatch(form,/初始密码|账号状态/)
  console.log('Overview render checks passed: all modules, attendance, unintegrated and empty permission scopes.')
 } finally { await server.close() }
