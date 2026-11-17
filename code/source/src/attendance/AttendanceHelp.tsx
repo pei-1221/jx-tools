@@ -37,7 +37,7 @@ export function AttendanceHelp() {
     onCancel={event => { event.preventDefault(); event.stopPropagation(); if (zoom) setZoom(undefined); else close() }}
     onClose={() => { setOpen(false); setZoom(undefined) }}>
     {open && <div className="attendance-help-frame">
-      <header inert={!!zoom}><div><span>帮助中心 / 考勤</span><h1 id="attendance-help-title">考勤使用帮助</h1></div><div className="attendance-help-actions"><button className="secondary" onClick={replay}>新手指引</button><button className="secondary" onClick={close}>{pathname === '/attendance' ? '返回考勤' : '关闭帮助'}</button></div></header>
+      <header inert={!!zoom}><div><span>帮助中心 / 考勤</span><h1 id="attendance-help-title">考勤使用帮助</h1></div><div className="attendance-help-actions"><button className="secondary" onClick={replay}>新手指引</button><button type="button" className="secondary attendance-help-close" aria-label="关闭使用帮助" title="关闭使用帮助" onClick={close}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button></div></header>
       <div className="attendance-help-layout" inert={!!zoom}>
         <aside><label className="attendance-help-search">搜索操作或问题<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="例如：休息日有打卡" /></label>
           {query.trim() && <section className="attendance-help-search-results" aria-label="搜索结果"><p role="status">{results.length ? `找到 ${results.length} 个问题` : '未找到匹配问题，可从下方目录查看'}</p>{results.map(a => <button key={a.id} onClick={() => choose(a.id)}>{a.title}</button>)}</section>}
