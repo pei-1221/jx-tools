@@ -4,3 +4,33 @@
 .jx-admin aside nav button:hover:not(:disabled){background:#f0f4fa;color:#334b70}
 .jx-admin aside nav button.active:hover:not(:disabled){background:#ebf2ff;color:#245eea}
 .jx-admin aside nav button:focus-visible{outline:2px solid #91afe5;outline-offset:2px}
+
+/* Account editor and collection controls share compact, scoped form styles. */
+.jx-admin .jx-admin-switch{display:inline-flex;align-items:center;gap:10px;position:relative;margin:0;cursor:pointer;font-size:13px}
+.jx-admin .jx-admin-switch input{position:absolute;left:0;top:0;width:38px;height:22px;margin:0;opacity:0;cursor:pointer}
+.jx-admin .jx-admin-switch>span{display:inline-block;flex:none;width:38px;height:22px;background:#a6afbd;border-radius:12px;pointer-events:none}
+.jx-admin .jx-admin-switch>span:after{content:'';display:block;width:18px;height:18px;margin:2px;background:white;border-radius:50%;transition:transform .15s}
+.jx-admin .jx-admin-switch input:checked+span{background:#3267e7}
+.jx-admin .jx-admin-switch input:checked+span:after{transform:translateX(16px)}
+.jx-admin .jx-admin-switch input:focus-visible+span{outline:2px solid #3267e7;outline-offset:3px}
+.jx-admin .jx-admin-switch input:disabled+span{opacity:.45}
+.jx-admin .jx-admin-switch:has(input:disabled){cursor:default;color:#71819b}
+.jx-account-form section{padding:18px 0;border-top:1px solid #e6edf8}
+.jx-account-form h3,.jx-account-form legend{font-size:14px;font-weight:600;margin:0 0 12px;padding:0}
+.jx-account-form .jx-account-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.jx-admin-detail .jx-account-form label{margin:0;gap:8px}
+.jx-account-form input:not([type=checkbox]),.jx-account-form select{width:100%;min-width:0;min-height:38px}
+.jx-account-form input[readonly]{background:#f8faff}
+.jx-admin-detail .jx-account-form fieldset{border:0;padding:0;margin:0 0 20px;min-width:0}
+.jx-account-modules{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.jx-admin-detail .jx-account-modules label{display:flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap}
+.jx-account-modules input{margin:0;flex:none}
+.jx-account-password{display:flex;gap:8px;margin-top:8px}
+.jx-account-password button{white-space:nowrap}
+.jx-account-enrollment{margin-top:16px}
+.jx-account-enrollment summary{color:#245eea;cursor:pointer;padding:4px 0}
+.jx-admin-detail .jx-account-enrollment label{margin-top:12px}
+.jx-account-form footer{border-top:1px solid #e6edf8;padding-top:18px}
+.jx-account-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
+.jx-account-form button{min-height:38px}
+@media(max-width:540px){.jx-account-form .jx-account-grid{grid-template-columns:1fr;gap:16px}.jx-account-modules{grid-template-columns:repeat(2,1fr)}}
