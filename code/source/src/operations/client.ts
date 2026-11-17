@@ -16,7 +16,7 @@ export async function api<T>(path: string, body?: unknown, csrf?: string): Promi
   let result: { error?: string }
   try { result = await response.json() as { error?: string } }
   catch { throw new Error('服务尚未接入或暂时不可用，请稍后重试。') }
-  if (!response.ok) throw new Error(result.error ?? '服务暂时不可用')
+  if (!response.ok) throw Object.assign(new Error(result.error ?? '服务暂时不可用'), { status: response.status })
   return result as T
 }
 export async function initializeOperations() {

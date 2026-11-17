@@ -107,3 +107,52 @@ void test('backup and restore retain persisted feedback; failed transaction leav
   assert.throws(()=>execFileSync(process.execPath,['server/backup.ts','restore',backup,restored],{stdio:'pipe'}))
  }finally{rmSync(dir,{recursive:true,force:true})}
 })
+
+void test('all-module summaries, records and privileged endpoints respect every role and empty scopes', async () => {
+ const f = await fixture(); try {
+  const empty = newAccount('empty-viewer','test-only-long-password','viewer',[],secret)
+  f.store.put('account',empty.id,empty)
+  const ids = new Map<string,string>()
+  for (const module of ['attendance','cleaning','statistics','chart']) {
+   const row = usage(event({module,outcome:'failure',code:'IMPORT_FAILED',version:module==='attendance'?'1.0':'9.9'}))
+   f.store.put('event',row.id,row); ids.set(module,row.id)
+   f.store.put('feedback',row.id,{id:row.id,module,at:row.at,status:'待处理',description:module+' private',contact:module+'@example.test'})
+  }
+  for (const [name,scope] of [['owner',['attendance','cleaning','statistics','chart']],['operator',['attendance']],['viewer',['attendance']],['isolated',['cleaning']],['empty-viewer',[]]] as const) {
+   const session = await f.login(name)
+   const summary = await f.request('admin/overview?module=all',undefined,session)
+   assert.equal(summary.status,200)
+   assert.equal(summary.body.devices,scope.length)
+   assert.equal(summary.body.failures,scope.length)
+   assert.deepEqual((summary.body.modules as {id:string}[]).map(m=>m.id),scope)
+   if (name==='viewer' || name==='operator') assert.deepEqual(summary.body.versions,['1.0'])
+   if (!scope.length) {assert.deepEqual(summary.body.suggestions,[]);assert.deepEqual(summary.body.versions,[])}
+   for (const route of ['feedback','errors']) {
+    const rows = await f.request('admin/'+route,undefined,session)
+    assert.equal((rows.body as unknown as {module:string}[]).length,scope.length)
+    for (const row of rows.body as unknown as {module:string}[]) assert.ok((scope as readonly string[]).includes(row.module))
+    for (const module of ['attendance','cleaning','statistics','chart']) {
+     const allowed = (scope as readonly string[]).includes(module)
+     assert.equal((await f.request('admin/'+route+'?module='+module,undefined,session)).status,allowed?200:403)
+     const result = await f.request('admin/'+route,{id:ids.get(module),status:'处理中'},session)
+     assert.equal(result.status,name.includes('viewer')?403:allowed?200:404)
+    }
+   }
+   for (const route of ['accounts','audit','modules']) assert.equal((await f.request('admin/'+route,undefined,session)).status,name==='owner'?200:403)
+   for (const [route,body] of [['modules',{id:'attendance',enabled:true}],['accounts',{role:'owner',modules:['attendance'],verify:otp(secret)}],['improvements',{id:'IMPORT_FAILED',status:'处理中'}]] as const) {
+    if(name!=='owner') assert.equal((await f.request('admin/'+route,body,session)).status,403)
+   }
+   assert.equal((await f.request('admin/overview?module=unknown',undefined,session)).status,403)
+  }
+ } finally {await f.close()}
+})
+
+void test('removing module grants revokes existing sessions and cannot restore access through old cookies', async () => {
+ const f=await fixture(); try {
+  const owner=await f.login('owner'), operator=await f.login('operator')
+  const account=f.store.list<{id:string;name:string}>('account').find(a=>a.name==='operator')!
+  assert.equal((await f.request('admin/accounts',{id:account.id,role:'viewer',modules:[],disabled:false,verify:otp(secret)},owner)).status,200)
+  for(const route of ['overview','feedback','errors','accounts','audit','modules']) assert.equal((await f.request('admin/'+route,undefined,operator)).status,401)
+  assert.equal((await f.request('admin/feedback',{id:'old-record',status:'已完成'},operator)).status,401)
+ } finally {await f.close()}
+})

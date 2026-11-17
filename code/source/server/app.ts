@@ -71,7 +71,7 @@ export function createApp(store: Store, options: Options) {
     if (req.method !== 'GET' && !equals(String(req.headers['x-csrf-token'] ?? ''), session.csrf)) return send(res, 403, { error: '会话校验失败，请重新登录' })
     if (route === '/api/auth/me' && req.method === 'GET') return send(res, 200, { account: safe(actor), csrf: session.csrf })
     if (route === '/api/auth/logout' && req.method === 'POST') { store.delete('session', session.id); res.setHeader('Set-Cookie','jx_admin=; HttpOnly; SameSite=Strict; Path=/api; Max-Age=0'); return send(res, 200, { ok: true }) }
-    const scope = (m: string) => actor.role === 'owner' || actor.modules.includes(m)
+    const scope = (m: string) => modules.includes(m as typeof modules[number]) && (actor.role === 'owner' || actor.modules.includes(m))
     const module = url.searchParams.get('module') ?? 'all'
     if (module !== 'all' && !scope(module)) return send(res, 403, { error: '没有该模块权限' })
     const from = url.searchParams.get('from') ?? '2000-01-01', to = url.searchParams.get('to') ?? new Date(Date.now()+8*3600000).toISOString().slice(0,10)
@@ -89,7 +89,7 @@ export function createApp(store: Store, options: Options) {
     }
     if (route === '/api/admin/feedback' && req.method === 'GET') return send(res, 200, filtered(store.list<Item>('feedback')))
     if (route === '/api/admin/errors' && req.method === 'GET') return send(res, 200, filtered(store.list<Usage>('event')).filter(e => e.outcome === 'failure').map(e => ({ id:e.id, module:e.module, stage:e.stage, code:e.code, version:e.version, at:e.at, status:store.get<{status:string}>('error-state',e.id)?.status ?? '待处理',note:store.get<{note:string}>('error-state',e.id)?.note ?? '' })))
-    if (route === '/api/admin/modules' && req.method === 'GET') return send(res, 200, modules.filter(id => scope(id) && (module === 'all' || id === module)).map(id => ({ id, integrated:id === 'attendance', enabled: store.get<{enabled:boolean}>('module',id)?.enabled ?? id === 'attendance' })))
+    if (route === '/api/admin/modules' && req.method === 'GET' && actor.role === 'owner') return send(res, 200, modules.filter(id => scope(id) && (module === 'all' || id === module)).map(id => ({ id, integrated:id === 'attendance', enabled: store.get<{enabled:boolean}>('module',id)?.enabled ?? id === 'attendance' })))
     if (route === '/api/admin/accounts' && req.method === 'GET' && actor.role === 'owner') return send(res, 200, store.list<Account>('account').map(safe))
     if (route === '/api/admin/audit' && req.method === 'GET' && actor.role === 'owner') return send(res, 200, store.list('audit').slice(0,500))
     if (req.method === 'POST' && ['/api/admin/feedback','/api/admin/errors','/api/admin/improvements'].includes(route)) {
