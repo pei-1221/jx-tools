@@ -2,6 +2,8 @@
 
 核查日期：2026-11-18；工作分支：`work/release-audit-2026-11-18`。当前是候选代码，尚未合并 main、未部署正式网站；后台云端验收未完成。
 
+候选已提交为 `2bed2cc7cb46fa83048085e2a6959ca8b5c5f71f`，草稿 [PR #9](https://github.com/pei-1221/jx-tools/pull/9)。[GitHub Quality #26](https://github.com/pei-1221/jx-tools/actions/runs/44304820348) 已成功：Linux 安装、完整 CI、安全隔离审计与离线构建全部通过。后续文档提交不改变这一代码验证基线。
+
 ## 分支核对
 
 - 远端 main：`5a94659e7ca2eb99948ae93a3593b2055c0dc40c`。
