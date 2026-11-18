@@ -1,6 +1,7 @@
 node_modules/
 .npm-cache/
 dist/
+code/source/jx-help-preview-*/
 coverage/
 evidence/
 *.log

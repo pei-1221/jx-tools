@@ -5,7 +5,7 @@ import process from 'node:process'
 import ts from 'typescript'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const output = path.join(root, 'dist-help-function')
-const files = ['help-admin/model.ts', 'help-admin/server/service.ts', 'help-admin/server/png.ts', 'help-admin/server/index.ts', 'attendance/help-content.ts']
+const files = ['help-admin/model.ts', 'help-admin/server/service.ts', 'help-admin/server/png.ts', 'help-admin/server/database-response.ts', 'help-admin/server/index.ts', 'attendance/help-content.ts']
 for (const file of files) {
   const source = await fs.readFile(path.join(root, 'src', file), 'utf8')
   const result = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true, rewriteRelativeImportExtensions: true } })

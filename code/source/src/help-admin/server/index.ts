@@ -5,6 +5,7 @@ import { helpArticles } from '../../attendance/help-content.ts'
 import { imageIds, type HelpState, type HelpRevision, type HelpDocument } from '../model.ts'
 import { HelpService, requireAdmin, type Asset, type HelpStore, type Transaction } from './service.ts'
 import { validatePng } from './png.ts'
+import { readDocument as read } from './database-response.ts'
 // v4 requires an explicit string environment ID; its legacy .d.ts still exposes symbols.
 const environmentId = process.env.HELP_ENV_ID
 if (!environmentId) throw Error('HELP_ENV_ID must be configured on the cloud function')
@@ -13,11 +14,6 @@ const db = app.database()
 const collection = 'jx_help_cms'
 const admins = new Set((process.env.HELP_ADMIN_UIDS ?? '').split(',').map(x => x.trim()).filter(Boolean))
 const builtins = new Set(helpArticles.flatMap(a => a.steps.map(s => s.shot)))
-async function read<T>(ref: { get(): Promise<{ data: unknown }> }): Promise<T | null> {
-  const result = await ref.get()
-  if (!Array.isArray(result.data)) throw Error('Database response invalid')
-  return (result.data[0] as T | undefined) ?? null
-}
 const store: HelpStore = {
   state: () => read<HelpState>(db.collection(collection).doc('state')),
   revision: id => read<HelpRevision>(db.collection(collection).doc(`version-${id}`)),
@@ -27,7 +23,7 @@ const store: HelpStore = {
     const tx = await db.startTransaction()
     try {
       const c = tx.collection(collection)
-      const result = await work({ state: () => read<HelpState>(c.doc('state')), revision: id => read<HelpRevision>(c.doc(`version-${id}`)),
+      const result = await work({ state: () => read<HelpState>(c.doc('state'), true), revision: id => read<HelpRevision>(c.doc(`version-${id}`), true),
         putState: async state => { await c.doc('state').set({ ...state, kind: 'state' }) },
         putRevision: async rev => { await c.doc(`version-${rev.id}`).set({ ...rev, kind: 'version' }) } })
       await tx.commit(); return result
@@ -35,6 +31,13 @@ const store: HelpStore = {
   },
 }
 const service = new HelpService(store, builtins, admins)
+function logFailure(operation: string, error: unknown) {
+  const candidate = error && typeof error === 'object' && 'code' in error ? error.code : undefined
+  const code = typeof candidate === 'string' && /^[A-Z][A-Z0-9_.-]{0,79}$/.test(candidate) ? candidate : 'UNCLASSIFIED'
+  // Record only a bounded SDK code, never messages, payloads, credentials or stacks.
+  console.error(JSON.stringify({ event: 'help-service-failure', operation, code,
+    shapeMismatch: error instanceof Error && error.message === 'Database response invalid' }))
+}
 async function images(document: HelpDocument) {
   const ids = imageIds(document), output: Record<string, string> = {}
   // Batch URL requests; never return private draft assets through the public route.
@@ -59,7 +62,7 @@ export async function main(event: Record<string, unknown>) {
     try {
       const version = await service.publicVersion()
       return { statusCode: version ? 200 : 404, headers, body: JSON.stringify(version ? { version: version.id, document: version.document, images: await images(version.document) } : { error: '尚未发布' }) }
-    } catch { return { statusCode: 503, headers, body: JSON.stringify({ error: '帮助服务暂不可用' }) } }
+    } catch (error) { logFailure('public-read', error); return { statusCode: 503, headers, body: JSON.stringify({ error: '帮助服务暂不可用' }) } }
   }
   try {
     const identity = app.auth().getUserInfo()
