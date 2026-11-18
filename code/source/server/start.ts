@@ -44,7 +44,7 @@ if (process.argv.includes('--init-owner')) {
     void checkMaintenanceAlerts(store, security).catch(() => console.error('MAINTENANCE_CHECK_FAILED'))
   }, 60000)
   monitor.unref()
-  const server = createApp(store, { origin, secure, trustProxy: process.env.JX_TRUST_PROXY === '1', mailConfigured: !!config })
+  const server = createApp(store, { origin, secure, trustProxy: process.env.JX_TRUST_PROXY === '1', mailConfigured: !!config, staticRoot: process.env.JX_STATIC_ROOT })
   const host = backend === 'cloudbase' ? '0.0.0.0' : '127.0.0.1'
   const port = Number(process.env.JX_PORT ?? process.env.PORT ?? 8787)
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535) throw new Error('监听端口无效')

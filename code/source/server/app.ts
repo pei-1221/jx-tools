@@ -1,4 +1,5 @@
 import { limited as sharedLimit } from './rate-limit.ts';
+import { staticSite } from './static-site.ts';
 import { recordStore, type RecordStore } from './record-store.ts';
 import { maintenance, maintenanceAction } from './maintenance.ts';
 import { AccountSecurity, SecurityError, type Session } from './account-security.ts';
@@ -19,8 +20,10 @@ export type Options = {
     trustProxy?: boolean;
     mailConfigured?: boolean;
     allowLegacyAccountCreation?: boolean;
+    staticRoot?: string;
 };
 export function createApp(source: Store | RecordStore, options: Options) {
+    const serveStatic = options.staticRoot ? staticSite(options.staticRoot) : undefined;
     const store = recordStore(source);
     const security = new AccountSecurity(store, { origin: options.origin, mailConfigured: options.mailConfigured ?? false });
     const limited = (key: string, max: number) => sharedLimit(store, key, max);
@@ -39,6 +42,7 @@ export function createApp(source: Store | RecordStore, options: Options) {
             await store.health();
             return send(res, 200, { ok: true });
         }
+        if (!route.startsWith('/api/') && serveStatic?.(req, res, route)) return;
         if (!route.startsWith('/api/'))
             return send(res, 404, { error: '不存在' });
         const ip = options.trustProxy ? String(req.headers['x-real-ip'] ?? req.socket.remoteAddress) : req.socket.remoteAddress ?? 'unknown';

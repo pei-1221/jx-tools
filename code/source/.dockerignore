@@ -1,7 +1,12 @@
 **
+!Dockerfile
 !package.json
 !package-lock.json
 !server/
 !server/*.ts
 !deploy/
 !deploy/admin-cloudbase.Dockerfile
+!dist/
+!dist/index.html
+!dist/assets/
+!dist/assets/*
