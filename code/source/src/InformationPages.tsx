@@ -1,4 +1,6 @@
 import { openAttendanceHelp } from './attendance/AttendanceHelp'
+import { openFeedback } from './operations/client'
+import { UsageSetting } from './operations/UsageSetting'
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { ToolIcon } from './ToolIcon'
@@ -175,7 +177,7 @@ export function InformationPage({ path }: { path: string }) {
               <h2>提交反馈</h2>
               <p>报告使用问题或提出改进建议。</p>
             </div>
-            <span>渠道待接入</span>
+            <button onClick={()=>openFeedback()}>提交反馈</button>
           </div>
           <div className="site-card site-support">
             <div>
@@ -184,6 +186,7 @@ export function InformationPage({ path }: { path: string }) {
             </div>
             <span>渠道待接入</span>
           </div>
+          <div className="site-card"><UsageSetting /></div>
           <p className="site-note">
             反馈时请使用脱敏示例。
             <Link className="text-link" to="/help">
@@ -205,7 +208,7 @@ export function InformationPage({ path }: { path: string }) {
             </div>
             <div id="local-data">
               <dt>数据存放</dt>
-              <dd>原始文件、处理结果和项目保存在本设备。</dd>
+              <dd>原始文件、处理结果和项目保存在本设备。开启匿名使用统计后，仅发送使用步骤、耗时及结果，不发送表格内容；在线反馈仅发送主动填写的内容和页面上下文。可在支持与反馈中关闭统计。</dd>
             </div>
             <div>
               <dt>项目备份</dt>

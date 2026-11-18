@@ -1,0 +1,63 @@
+.jx-admin,.jx-admin-login{color:#263858;background:#f5f7fb;min-height:100vh;font-size:14px}.jx-admin *,.jx-admin-login *{box-sizing:border-box}.jx-admin-header{height:64px;background:white;border-bottom:1px solid #dce4f2;display:flex;align-items:center;gap:28px;padding:0 28px}.jx-admin-header>a{font-size:20px;font-weight:700;text-decoration:none}.jx-admin-header>div{margin-left:auto;display:flex;align-items:center;gap:18px}.jx-admin-layout{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:calc(100vh - 64px)}.jx-admin aside{background:white;border-right:1px solid #dce4f2;padding:24px 14px;display:flex;flex-direction:column;gap:30px}.jx-admin aside nav{display:grid;gap:8px}.jx-admin aside button{background:transparent;color:#536681;border:0;text-align:left;border-radius:7px;padding:13px 20px}.jx-admin aside button.active{color:#245eea;background:#ebf2ff;font-weight:600}.jx-admin aside>a{margin:auto 15px 12px;font-size:13px}.jx-admin main{padding:26px;min-width:0;max-width:1800px;width:100%;margin:0 auto}.jx-admin h1{font-size:23px;margin:0}.jx-admin h2{font-size:16px;margin:0 0 18px}.jx-admin-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}.jx-admin-filters{display:flex;flex-wrap:wrap;align-items:center;gap:18px;background:white;padding:16px;border:1px solid #dce4f2;border-radius:9px;margin-bottom:22px}.jx-admin-filters label{display:flex;align-items:center;gap:10px}.jx-admin small,.jx-admin-muted{color:#71819b;font-size:12px;line-height:1.8}.jx-admin-cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-bottom:20px}.jx-admin-cards section{background:white;border:1px solid #dce4f2;border-radius:9px;padding:20px}.jx-admin-cards span{display:block;color:#71819b;font-size:13px}.jx-admin-cards strong{display:block;font-size:28px;margin-top:12px;color:#254d8f}.jx-admin-columns{display:grid;grid-template-columns:1.5fr 1fr;gap:20px}.jx-admin-panel{background:white;border:1px solid #dce4f2;border-radius:9px;padding:20px;margin-bottom:20px;min-width:0}.jx-admin-panel p{line-height:1.8}.jx-admin table{border-collapse:collapse;width:100%;font-size:13px}.jx-admin th{background:#f2f6fc;font-weight:500;color:#617797;white-space:nowrap}.jx-admin td,.jx-admin th{padding:14px 12px;border-bottom:1px solid #e6edf8;text-align:left}.jx-admin tbody tr:nth-child(even){background:#fafcff}.jx-admin-table{overflow:auto}.jx-admin-excerpt{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jx-admin-flow{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}.jx-admin-flow>div{display:grid;gap:14px}.jx-admin-flow strong{font-size:26px}.jx-admin meter{width:100%;height:12px}.jx-admin-suggestion{border-top:1px solid #e6edf8;padding:16px 0}.jx-admin-suggestion summary{display:flex;justify-content:space-between;gap:20px;cursor:pointer}.jx-admin-suggestion summary span{color:#a57218;font-size:12px}.jx-admin-error{background:#fff0ee;border:1px solid #ffd6d1;padding:14px;margin-bottom:18px}.jx-admin-empty{text-align:center;padding:48px;color:#71819b}.jx-admin-login{display:grid;place-items:center}.jx-admin-login form{width:min(420px,calc(100vw - 32px));padding:36px;background:white;border:1px solid #dce4f2;border-radius:12px}.jx-admin-login label,.jx-admin-detail label{display:grid;gap:8px;margin:16px 0}.jx-admin-login h1{font-size:24px;margin:24px 0}.jx-admin-login button{width:100%;margin-top:12px}.jx-admin-overlay{position:fixed;inset:0;background:#24385266;display:grid;place-items:center;z-index:200}.jx-admin-detail::backdrop{background:#24385266}.jx-admin-detail{margin:auto;color:#263858;border:1px solid #dce4f2;background:white;border-radius:12px;padding:24px;width:min(600px,calc(100vw - 32px));max-height:90vh;overflow:auto}.jx-admin-detail header{display:flex;align-items:center;justify-content:space-between}.jx-admin-detail textarea{min-height:130px}.jx-admin-detail p{white-space:pre-wrap;overflow-wrap:anywhere}.jx-admin-detail fieldset label{display:inline-flex;align-items:center;margin-right:20px}.jx-admin input[type=checkbox]{width:auto}.jx-admin-detail fieldset{border:1px solid #dce4f2;border-radius:8px}@media(max-width:1100px){.jx-admin-cards{grid-template-columns:repeat(3,1fr)}.jx-admin-columns{grid-template-columns:1fr}}@media(max-width:700px){.jx-admin-layout{grid-template-columns:1fr}.jx-admin aside{padding:8px;border-right:0}.jx-admin aside nav{display:flex;overflow:auto}.jx-admin aside nav button{white-space:nowrap}.jx-admin aside>a{display:none}.jx-admin main{padding:14px}.jx-admin-header{padding:12px;gap:12px}.jx-admin-header>span{display:none}.jx-admin-cards{grid-template-columns:repeat(2,1fr)}}
+
+/* Keep sidebar interaction colors independent of the global primary button hover. */
+.jx-admin aside nav button:hover:not(:disabled){background:#f0f4fa;color:#334b70}
+.jx-admin aside nav button.active:hover:not(:disabled){background:#ebf2ff;color:#245eea}
+.jx-admin aside nav button:focus-visible{outline:2px solid #91afe5;outline-offset:2px}
+
+/* Account editor and collection controls share compact, scoped form styles. */
+.jx-admin .jx-admin-switch{display:inline-flex;align-items:center;gap:10px;position:relative;margin:0;cursor:pointer;font-size:13px}
+.jx-admin .jx-admin-switch input{position:absolute;left:0;top:0;width:38px;height:22px;margin:0;opacity:0;cursor:pointer}
+.jx-admin .jx-admin-switch>span{display:inline-block;flex:none;width:38px;height:22px;background:#a6afbd;border-radius:12px;pointer-events:none}
+.jx-admin .jx-admin-switch>span:after{content:'';display:block;width:18px;height:18px;margin:2px;background:white;border-radius:50%;transition:transform .15s}
+.jx-admin .jx-admin-switch input:checked+span{background:#3267e7}
+.jx-admin .jx-admin-switch input:checked+span:after{transform:translateX(16px)}
+.jx-admin .jx-admin-switch input:focus-visible+span{outline:2px solid #3267e7;outline-offset:3px}
+.jx-admin .jx-admin-switch input:disabled+span{opacity:.45}
+.jx-admin .jx-admin-switch:has(input:disabled){cursor:default;color:#71819b}
+.jx-account-form section{padding:18px 0;border-top:1px solid #e6edf8}
+.jx-account-form h3,.jx-account-form legend{font-size:14px;font-weight:600;margin:0 0 12px;padding:0}
+.jx-account-form .jx-account-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:20px}
+.jx-account-form .jx-account-grid>label{align-content:start;min-width:0}
+.jx-account-form .jx-account-grid input,.jx-account-form .jx-account-grid select{height:38px}
+.jx-admin-detail .jx-account-form label{margin:0;gap:8px}
+.jx-account-form input:not([type=checkbox]),.jx-account-form select{width:100%;min-width:0;min-height:38px}
+.jx-account-form input[readonly]{background:#f8faff}
+.jx-admin-detail .jx-account-form fieldset{border:0;padding:0;margin:0 0 20px;min-width:0}
+.jx-account-modules{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.jx-admin-detail .jx-account-modules label{display:flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap}
+.jx-account-modules input{margin:0;flex:none}
+.jx-account-password{display:flex;gap:8px;margin-top:8px}
+.jx-account-password button{white-space:nowrap}
+.jx-account-enrollment{margin-top:16px}
+.jx-account-enrollment summary{color:#245eea;cursor:pointer;padding:4px 0}
+.jx-admin-detail .jx-account-enrollment label{margin-top:12px}
+.jx-account-form footer{border-top:1px solid #e6edf8;padding-top:18px}
+.jx-account-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px}
+.jx-account-form button{min-height:38px}
+@media(max-width:540px){.jx-account-form .jx-account-grid{grid-template-columns:1fr;gap:16px}.jx-account-modules{grid-template-columns:repeat(2,1fr)}}
+.jx-security-info{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}.jx-security-info>div{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;min-height:54px;border-top:1px solid #e6edf8;gap:16px}.jx-security-info strong{font-weight:400;overflow-wrap:anywhere}.jx-security-info button{justify-self:end}
+.jx-security-row{display:grid;grid-template-columns:1fr 1fr 150px;align-items:center;gap:20px;min-height:58px;border-top:1px solid #e6edf8}.jx-security-row button{justify-self:end;min-width:116px}.jx-security-form{max-width:600px;display:grid;grid-template-columns:1fr 1fr;gap:16px 20px;align-items:start}.jx-security-form label{display:grid;gap:8px;align-content:start;margin:0;min-width:0}.jx-security-form input{width:100%;height:38px;min-width:0}.jx-security-form .jx-account-actions{grid-column:1/-1;margin:4px 0 0}.jx-recovery-codes{display:grid;grid-template-columns:1fr 1fr;gap:12px;overflow-wrap:anywhere}.jx-recovery-codes code{padding:10px;background:#f2f6fc;font-size:12px}.jx-link-card{width:min(640px,calc(100vw - 32px));padding:28px;background:white;border:1px solid #dce4f2;border-radius:12px}.jx-admin-login .jx-link-card form{width:100%;padding:0;border:0}.jx-admin-login .jx-link-card button{width:auto}.jx-admin button:disabled{cursor:not-allowed}.jx-admin-header button{white-space:nowrap}
+@media(max-width:700px){.jx-security-info,.jx-security-form,.jx-recovery-codes{grid-template-columns:1fr}.jx-security-row{grid-template-columns:1fr auto;gap:8px}.jx-security-row>span:nth-child(2){grid-row:2}.jx-security-row button{grid-column:2;grid-row:1/3}.jx-security-info>div{grid-template-columns:90px minmax(0,1fr)}.jx-admin-header>div{gap:8px;flex-wrap:wrap}}
+.jx-maintenance-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.jx-maintenance-cards h2{margin:14px 0 0;line-height:1.6}.jx-maintenance-list{display:grid;grid-template-columns:200px minmax(0,1fr);margin:0}.jx-maintenance-list dt,.jx-maintenance-list dd{margin:0;border-top:1px solid #e6edf8;padding:12px 0;overflow-wrap:anywhere}@media(max-width:900px){.jx-maintenance-cards{grid-template-columns:1fr 1fr}}@media(max-width:540px){.jx-maintenance-cards{grid-template-columns:1fr}.jx-maintenance-list{grid-template-columns:120px minmax(0,1fr)}}
+
+/* Keep horizontal scrolling inside navigation and data tables, not the entire page. */
+.jx-admin aside{min-width:0}
+.jx-admin-panel:has(>table){overflow-x:auto}
+@media(max-width:700px){
+  .jx-admin-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;align-content:start}
+  .jx-admin-header{height:auto;min-height:64px;flex-wrap:wrap}
+  .jx-admin-header>a{white-space:nowrap}
+  .jx-admin-header>div{min-width:0;flex:1 1 240px;margin-left:0;justify-content:flex-end}
+  .jx-admin-header>div>span{flex:1 1 100%;overflow-wrap:anywhere;text-align:right}
+  .jx-admin aside{gap:10px}
+  .jx-admin aside nav{min-width:0;max-width:100%;overflow-x:auto}
+  .jx-admin aside nav button{flex:none}
+  .jx-admin aside>a{display:block;margin:0 12px 4px}
+  .jx-admin-filters{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  .jx-admin-filters label{display:grid;grid-template-columns:64px minmax(0,1fr)}
+  .jx-admin-filters input,.jx-admin-filters select{width:100%;min-width:0}
+  .jx-admin-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .jx-admin-cards section{padding:14px}
+  .jx-admin-flow{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

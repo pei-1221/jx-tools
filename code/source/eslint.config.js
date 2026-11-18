@@ -12,7 +12,7 @@ export default [
     languageOptions: { globals: { URL: 'readonly', TextEncoder: 'readonly', document: 'readonly', indexedDB: 'readonly', performance: 'readonly' } },
   },
   {
-    files: ['src/**/*.ts', 'src/**/*.tsx', 'tests/**/*.ts'],
+    files: ['src/**/*.ts', 'src/**/*.tsx', 'tests/**/*.ts', 'server/**/*.ts'],
     languageOptions: { parserOptions: { project: './tsconfig.check.json', tsconfigRootDir: import.meta.dirname } },
     plugins: { 'react-hooks': hooks },
     rules: {

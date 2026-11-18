@@ -1,3 +1,4 @@
+import { startOperation, trackOperation } from './operations/client'
 import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Attendance } from './Attendance'
@@ -196,17 +197,24 @@ export function ImportCheck({
         )
       )
         return
-      const imported = await task('create', { file, tool })
-      if (project)
-        await store.commit((current) => attachImportedProject(current, imported, tool))
-      else
-        await store.open(
-          existing
-            ? attachImportedProject(existing, imported, tool)
-            : imported,
-          false
-        )
-      setTransferId('')
+      const finish = tool === 'attendance' ? startOperation('import') : undefined
+      try {
+        const imported = await task('create', { file, tool })
+        if (project)
+          await store.commit((current) => attachImportedProject(current, imported, tool))
+        else
+          await store.open(
+            existing
+              ? attachImportedProject(existing, imported, tool)
+              : imported,
+            false
+          )
+        setTransferId('')
+        finish?.('success')
+      } catch (error) {
+        finish?.(error instanceof Error && error.message === '操作已取消，原项目保持不变。' ? 'cancel' : 'failure')
+        throw error
+      }
     })
   }
 
@@ -796,7 +804,8 @@ export function ImportCheck({
                 )
               }
               onExport={async (sheets, draft, name) => {
-                await downloads.tables(sheets, attendanceExportName(name, project.modules.attendance.config.month, draft))
+                await trackOperation('export', () => downloads.tables(sheets, attendanceExportName(name, project.modules.attendance.config.month, draft)))
+                window.dispatchEvent(new Event('jx-exported'))
               }}
               onClean={() => move('cleaning', input.id)}
             />
