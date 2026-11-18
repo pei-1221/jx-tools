@@ -1,5 +1,7 @@
 # 考勤帮助实现与维护
 
+后续新增帮助编辑器的范围、云端接入条件和验证边界见 [ADMIN-EDITOR.md](ADMIN-EDITOR.md) 与 [ADMIN-ACCEPTANCE.md](ADMIN-ACCEPTANCE.md)。下文保留 PR #7 的原始交付记录，不代表编辑器已上线。
+
 更新：2026-11-17。main 基线 `5a94659`，帮助分支本轮起点 `7b71048`；独立分支 `work/attendance-help-sop-2026-11-17`，PR #7。保留草稿，不合并、不部署。
 
 ## 实现范围

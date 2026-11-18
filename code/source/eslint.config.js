@@ -3,7 +3,7 @@ import tseslint from 'typescript-eslint'
 import hooks from 'eslint-plugin-react-hooks'
 
 export default [
-  { ignores: ['dist/**', 'coverage/**', '.npm-cache/**', 'test-results/**'] },
+  { ignores: ['dist/**', 'dist-help-function/**', 'coverage/**', '.npm-cache/**', 'test-results/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
