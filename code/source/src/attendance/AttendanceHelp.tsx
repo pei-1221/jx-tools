@@ -56,7 +56,10 @@ export function AttendanceHelp() {
           <footer><button className="secondary" disabled={!index} onClick={() => choose(helpArticles[index - 1].id)}>上一节</button><button className="secondary" disabled={index === helpArticles.length - 1} onClick={() => choose(helpArticles[index + 1].id)}>下一节{helpArticles[index + 1] ? '：' + helpArticles[index + 1].title : ''}</button></footer>
         </article>
       </div>
-      {zoom && <div className="attendance-help-zoom" role="region" aria-label="截图放大"><button autoFocus className="secondary" onClick={() => setZoom(undefined)}>关闭放大</button><img src={zoom.src} alt={zoom.title} /></div>}
+      {zoom && <div className="attendance-help-zoom" role="region" aria-label="截图放大">
+        <div className="attendance-help-zoom-toolbar"><button type="button" autoFocus className="secondary attendance-help-close" aria-label="关闭放大" title="关闭放大" onClick={() => setZoom(undefined)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button></div>
+        <div className="attendance-help-zoom-image"><img src={zoom.src} alt={zoom.title} /></div>
+      </div>}
     </div>}
   </dialog>, window.document.body)
 }
