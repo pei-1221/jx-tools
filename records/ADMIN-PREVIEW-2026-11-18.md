@@ -13,6 +13,8 @@
 - `npm run security:audit` 通过既有隔离策略；原始审计仍有 10 个同源依赖链告警，不能表述为原始审计零漏洞。详情见依赖安全记录。
 - `scripts/prepare-admin-preview.mjs` 使用明确文件白名单生成 ZIP、逐文件 SHA-256 和来源提交/工作区状态，不包含本地测试账号脚本、密钥、node_modules 或 .git。
 - 未修改考勤取卡、天数、工时算法或帮助操作流程；帮助截图及已读记录不受本轮修改影响。
+- 代码提交 `e2abdb35e186ac495c9f5213fa8a5ca4d41d05ff` 的 [GitHub Quality #29](https://github.com/pei-1221/jx-tools/actions/runs/44323194758) 成功。
+- 实际内置 Chromium 打开 `http://127.0.0.1:5193/#/admin`，使用仅存在于本机内存的虚构账号完成密码和验证码登录，进入概览并读取合成反馈。截图：[同源后台反馈](../evidence-release-20261118/admin-same-origin.png)。此结果验证静态构建和 API 同源运行，不代表 CloudBase 真库或云端 HTTPS 验收。
 
 ## 控制台进度与待验证项
 
