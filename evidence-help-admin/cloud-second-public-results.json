@@ -1,0 +1,19 @@
+{
+  "checkedAt": "2026-11-18T05:09:46.902Z",
+  "version": "90520117-ff47-4ffc-951b-50553a0b50ba",
+  "categories": 8,
+  "documentSha256": "d906ea2d1d512b0c92b5a999decf7e42bdd0027da825adceb70e87ca7b8a8a89",
+  "articles": 29,
+  "steps": 92,
+  "readStatus": 200,
+  "writeStatus": 405,
+  "corsMatched": true,
+  "images": [
+    {
+      "signedStatus": 200,
+      "unsignedStatus": 403,
+      "bytes": 69992,
+      "signatureLifetimeSeconds": null
+    }
+  ]
+}

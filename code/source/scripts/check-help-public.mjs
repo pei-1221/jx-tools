@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import process from 'node:process'
 
@@ -50,6 +51,7 @@ phase = 'HTTP write rejection'
 const write = await request(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save', uid: 'forged', role: 'administrator' }) })
 assert.equal(write.status, 405)
 const result = { checkedAt: new Date().toISOString(), version: data.version, categories: data.document.categories.length,
+  documentSha256: createHash('sha256').update(JSON.stringify(data.document)).digest('hex'),
   articles: data.document.articles.length, steps: data.document.articles.reduce((n, a) => n + a.steps.length, 0),
   readStatus: response.status, writeStatus: write.status, corsMatched: true, images: checks }
 phase = 'evidence output'
