@@ -1,0 +1,19 @@
+[Unit]
+Description=JX unified admin API
+After=network.target
+[Service]
+Type=simple
+User=jx
+WorkingDirectory=/srv/jx/code/source
+EnvironmentFile=/etc/jx/admin.env
+ExecStart=/usr/bin/node server/start.ts
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/jx
+[Install]
+WantedBy=multi-user.target

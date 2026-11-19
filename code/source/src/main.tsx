@@ -1,3 +1,7 @@
+import { AttendanceHelp } from './attendance/AttendanceHelp'
+import { HelpAdmin } from './help-admin/HelpAdmin'
+import { Admin } from './admin/Admin'
+import { PublicOperations } from './operations/PublicOperations'
 import { createRoot } from 'react-dom/client'
 import { HashRouter, useLocation, useNavigate } from 'react-router-dom'
 import { ImportCheck } from './ImportCheck'
@@ -15,12 +19,18 @@ function App() {
   const home = pathname === '/'
   const mode = tool?.path ?? (home ? 'home' : undefined)
 
+  if (pathname === '/admin') return <Admin />
+
   return (
     <div className="app-frame">
+      <AttendanceHelp />
+      <PublicOperations />
       <TopNavigation key={pathname} currentTool={tool?.path} />
       <main className={'workspace' + (tool ? '' : ' site-workspace')}>
-        {!mode && <InformationPage path={pathname} />}
-        <ImportCheck mode={mode} onContinue={(tool) => navigate('/' + tool)} />
+        {pathname === '/help-admin' ? <HelpAdmin /> : <>
+          {!mode && <InformationPage path={pathname} />}
+          <ImportCheck mode={mode} onContinue={(tool) => navigate('/' + tool)} />
+        </>}
       </main>
     </div>
   )

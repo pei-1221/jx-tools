@@ -1,0 +1,5 @@
+ℹ tests 259
+ℹ pass 259
+ℹ fail 0
+Built CloudBase function in dist-help-function; no deployment performed.
+Compiled function: HTTP mutations and forged identity rejected.

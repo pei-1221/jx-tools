@@ -1,0 +1,64 @@
+import cloudbase from '@cloudbase/js-sdk'
+import { builtinImageIds } from './builtin'
+import { validateHelp, HELP_LIMITS, type PublishedHelp } from './model'
+const env = String(import.meta.env.VITE_HELP_ENV_ID ?? '')
+const functionName = String(import.meta.env.VITE_HELP_FUNCTION ?? 'jx-help-content')
+// A loopback-only development adapter enables repeatable tests without cloud credentials.
+export const developmentApi = import.meta.env.DEV && import.meta.env.VITE_HELP_DEV_API === 'http://127.0.0.1:5181' ? 'http://127.0.0.1:5181' : ''
+export const adminConfigured = (!!env || !!developmentApi) && location.protocol !== 'file:'
+let app: ReturnType<typeof cloudbase.init> | undefined
+function sdk() { if (!adminConfigured) throw Error('管理员服务尚未配置'); return app ??= cloudbase.init({ env, region: 'ap-shanghai', persistence: 'session' }) }
+let testSession = ''
+async function testRequest(action: string, params: Record<string, unknown>) {
+  const response = await fetch(developmentApi, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${testSession}` }, body: JSON.stringify({ action, ...params }), signal: AbortSignal.timeout(15000) })
+  return await response.json() as { ok: boolean; data?: unknown; error?: string }
+}
+export async function adminCall<T>(action: string, params: Record<string, unknown> = {}): Promise<T> {
+  const result: unknown = developmentApi ? await testRequest(action, params) : (await sdk().callFunction({ name: functionName, data: { action, ...params } })).result
+  if (!result || typeof result !== 'object' || !('ok' in result) || result.ok !== true || !('data' in result)) throw Error(result && typeof result === 'object' && 'error' in result && typeof result.error === 'string' ? result.error : '服务请求失败，请重试')
+  return result.data as T
+}
+export async function login(username: string, password: string) {
+  if (developmentApi) { const result = await testRequest('login', { username, password }); if (!result.ok || typeof result.data !== 'string') throw Error('测试账号不正确'); testSession = result.data; return }
+  const result = await sdk().auth({ persistence: 'session' }).signInWithPassword({ username, password })
+  if (result.error) throw Error('登录失败，请核对账号、密码和云开发安全域名')
+}
+export async function logout() { if (developmentApi) { testSession = ''; return }; if (app) await app.auth().signOut() }
+export async function hasSession() { if (!adminConfigured) return false; if (developmentApi) return !!testSession; const result = await sdk().auth({ persistence: 'session' }).getSession(); return !result.error && !!result.data.session }
+export async function loadPublished(): Promise<PublishedHelp | null> {
+  const url = String(import.meta.env.VITE_HELP_PUBLIC_URL ?? '')
+  if (location.protocol === 'file:' || !url) return null
+  const endpoint = new URL(url)
+  if (endpoint.protocol !== 'https:' && !(import.meta.env.DEV && endpoint.origin === developmentApi)) return null
+  const response = await fetch(endpoint, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) })
+  if (!response.ok || !response.body) return null
+  const reader = response.body.getReader(); let size = 0; const chunks: Uint8Array[] = []
+  try { while (true) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > 1_500_000) throw Error('帮助响应过大'); chunks.push(value) } } finally { await reader.cancel() }
+  const bytes = new Uint8Array(size); let offset = 0
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length }
+  const value = JSON.parse(new TextDecoder().decode(bytes)) as PublishedHelp
+  const document = validateHelp(value.document, builtinImageIds)
+  if (typeof value.version !== 'string' || !/^[a-f0-9-]{36}$/.test(value.version)) throw Error('帮助版本无效')
+  const images: Record<string, string> = {}
+  for (const [id, src] of Object.entries(value.images ?? {})) {
+    // Signed image URLs must be HTTPS CloudBase/COS endpoints, never arbitrary trackers.
+    if (typeof src !== 'string' || !/^asset:[a-f0-9-]{36}$/.test(id)) continue
+    if (developmentApi && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(src)) { images[id] = src; continue }
+    const parsed = new URL(src)
+    if (parsed.protocol === 'https:' && /\.(?:tcb\.qcloud\.la|tencentcos\.cn|myqcloud\.com)$/.test(parsed.hostname) && !parsed.username && !parsed.password) images[id] = src
+  }
+  return { version: value.version, document, images }
+}
+export async function prepareImage(file: File): Promise<string> {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) throw Error('请选择 10 MiB 以内的 PNG、JPEG 或 WebP 图片')
+  const bitmap = await createImageBitmap(file)
+  try {
+    const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+    const context = canvas.getContext('2d'); if (!context) throw Error('浏览器不支持图片处理')
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    const result = canvas.toDataURL('image/png').split(',')[1]
+    if (result.length * 3 / 4 > HELP_LIMITS.imageBytes) throw Error('转换后的图片超过 1 MiB，请适当裁剪或缩小图片')
+    return result
+  } finally { bitmap.close() }
+}

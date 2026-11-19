@@ -1,6 +1,7 @@
 node_modules/
 .npm-cache/
 dist/
+code/source/jx-help-preview-*/
 coverage/
 evidence/
 *.log
@@ -24,3 +25,8 @@ exports/
 evidence-help/
 merge-receipt.json
 removal-release.json
+
+runtime/
+*.sqlite
+*.sqlite-*
+node_modules

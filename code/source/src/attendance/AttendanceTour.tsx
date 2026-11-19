@@ -14,6 +14,7 @@ function visible(selector: string): HTMLElement | undefined {
     node.getClientRects().length > 0 && !node.closest('[hidden]') && getComputedStyle(node).visibility !== 'hidden')
 }
 function currentPage(): TourPage | undefined {
+  if (document.querySelector('.attendance-help[open]')) return undefined
   const modal = document.querySelector('dialog[open]')
   if (modal && !modal.matches('.hours-drawer')) return undefined
   if (modal) return visible('.records-panel') ? 'record' : 'detail'
@@ -185,11 +186,11 @@ function TourOverlay({ tour, onIndex, onClose }: {
       <div className="attendance-tour-focus" style={b} />
     </>}
     {layout?.below && <div className="attendance-tour-arrow" style={{ top: layout.top - 6, left: Math.max(layout.left + 22, Math.min(layout.left + 420, layout.box.left + layout.box.width / 2)) }} />}
-    <div ref={card} className="attendance-tour-card" role="dialog" aria-label="考勤操作指引"
+    <div ref={card} className="attendance-tour-card" role="dialog" aria-label="考勤新手指引"
       aria-labelledby="attendance-tour-title" aria-describedby="attendance-tour-text" tabIndex={-1}
       style={{ top: layout?.top ?? 12, left: layout?.left ?? 12, visibility: layout ? 'visible' : 'hidden' }}>
-      <div className="attendance-tour-top"><span>{tour.index + 1} / {tour.steps.length}</span>
-        <button type="button" aria-label="关闭考勤指引" onClick={onClose}>×</button></div>
+      <div className="attendance-tour-top"><span>新手指引 · {tour.index + 1} / {tour.steps.length}</span>
+        <button type="button" aria-label="关闭新手指引" onClick={onClose}>×</button></div>
       <h2 id="attendance-tour-title">{step.title}</h2>
       <p id="attendance-tour-text">{step.text}</p>
       <div className="attendance-tour-actions">
