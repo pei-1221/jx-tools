@@ -2,15 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { builtinHelp, imageSource } from '../help-admin/builtin'
-import { loadPublished } from '../help-admin/client'
-import type { PublishedHelp } from '../help-admin/model'
+import { refreshPublishedHelp, usePublishedHelp } from '../help-admin/published-help'
 import './attendance-help.css'
 
 /** 从工具内打开指定帮助内容。 */
-export function openAttendanceHelp() { window.dispatchEvent(new Event('jx-attendance-help')) }
+export function openAttendanceHelp(articleId?: string) { window.dispatchEvent(new CustomEvent('jx-attendance-help', { detail: articleId })) }
 /** 展示新手按步骤查阅的考勤帮助。 */
 export function AttendanceHelp() {
-  const [published, setPublished] = useState<PublishedHelp | null>(null)
+  const published = usePublishedHelp()
   const document = published?.document ?? builtinHelp
   const helpChapters = document.categories.map(/* 转换 categories 中的每一项，取出标题。 */ c => c.title)
   const helpArticles = document.categories.flatMap(/* 展开 categories 中的每一项，转换各项数据。 */ (c, chapter) => document.articles.filter(/* 保留满足“分类标识等于标识”的记录。 */ a => a.categoryId === c.id).map(/* 给属于该分类的问题补上对应章节，方便按章浏览。 */ a => ({ ...a, chapter })))
@@ -29,7 +28,16 @@ export function AttendanceHelp() {
   const index = helpArticles.indexOf(article)
   useEffect(/* 同步组件与外部状态，注册事件监听。 */ () => {
     /** 根据打开请求定位帮助内容。 */
-    const show = () => { origin.current = window.document.activeElement instanceof HTMLElement ? window.document.activeElement : null; setOpen(true); void loadPublished().then(setPublished).catch(/* 远端帮助读取失败时继续保留内置帮助。 */ () => { /* Keep the bundled/current readable copy when offline. */ }) }
+    const show = (event: Event) => {
+      origin.current = window.document.activeElement instanceof HTMLElement ? window.document.activeElement : null
+      const articleId = (event as CustomEvent<string>).detail
+      if (articleId) {
+        setActive(articleId)
+        setQuery('')
+      }
+      setOpen(true)
+      void refreshPublishedHelp()
+    }
     window.addEventListener('jx-attendance-help', show)
     return /* 退出当前作用域时，解绑事件监听。 */ () => window.removeEventListener('jx-attendance-help', show)
   }, [])

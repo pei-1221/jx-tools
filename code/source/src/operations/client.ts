@@ -3,15 +3,10 @@ export const moduleNames: Record<string,string> = { attendance:'考勤核对', c
 let online = false
 let device = ''
 let flow = ''
-let currentStage = 'visit'
 /** 读取本机明确保存的统计授权。 */
 export function usageConsent() { try { return localStorage.getItem('jx-usage-consent') === 'yes' } catch { return false } }
 /** 记录授权变更，撤回时移除本机设备标识。 */
 export function setUsageConsent(enabled:boolean) { try { localStorage.setItem('jx-usage-consent',enabled?'yes':'no'); if (!enabled) { localStorage.removeItem('jx-usage-device'); device='' } else { void initializeOperations() } } catch { /* Local storage denial must never block tools. */ } }
-/** 取得当前反馈或统计对应的模块、阶段及版本。 */
-export function context() { return { module: 'attendance', stage: currentStage, version: release } }
-/** 通知页面打开反馈表单。 */
-export function openFeedback(module = 'attendance') { window.dispatchEvent(new CustomEvent('jx-feedback', { detail: { ...context(), module, stage:module==='attendance'?currentStage:'visit' } })) }
 /** 以同源凭据发起接口请求；写操作可带防伪令牌，服务错误转为带状态码的异常。 */
 export async function api<T>(path: string, body?: unknown, csrf?: string): Promise<T> {
   let response: Response
@@ -48,7 +43,6 @@ function emit(stage:string, outcome:string, operation:string, started:number, fl
 }
 /** 为一次操作建立统计标识。 */
 export function startOperation(stage:string) {
-  currentStage = stage
   if (!online || !device || !usageConsent()) return /* 没有授权或设备标识时返回空回调，避免采集操作。 */ () => undefined
   if (stage === 'import') flow = crypto.randomUUID()
   const id = crypto.randomUUID(), start = performance.now()

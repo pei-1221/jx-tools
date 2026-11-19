@@ -1,5 +1,4 @@
 import { openAttendanceHelp } from './attendance/AttendanceHelp'
-import { openFeedback } from './operations/client'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router-dom'
@@ -115,7 +114,7 @@ export function TopNavigation({ currentTool }: { currentTool?: Tool }) {
         </Disclosure>
         <NavLink to="/services">增值服务</NavLink>
         <NavLink to="/help">帮助中心</NavLink>
-        <NavLink to="/support" onClick={/* 工具页保留当前操作并打开反馈表单，其余页面沿链接进入支持页。 */ event => { if (currentTool) { event.preventDefault(); openFeedback(currentTool) } }}>支持与反馈</NavLink>
+        <NavLink to="/support" target={currentTool ? "_blank" : undefined} rel="noopener">支持与反馈</NavLink>
       </nav>
       {current && (
         <span className="top-context">
