@@ -4,6 +4,7 @@ type AttendanceSelection =
 
 type Shift = { start: number; end: number; grace: number }
 
+/** 按考勤依据判定所属状态。 */
 export function classifyAttendance(selection: AttendanceSelection, shift: Shift) {
   if (selection.status === 'unconfirmed-conflict') {
     return { status: 'unconfirmed-conflict' } as const
@@ -21,11 +22,12 @@ export function classifyAttendance(selection: AttendanceSelection, shift: Shift)
   } as const
 }
 
+/** 把月考勤结果整理为导出数据。 */
 export function exportMonthlyAttendance<T>(
   selections: readonly AttendanceSelection[],
   write: (selections: readonly AttendanceSelection[]) => T,
 ): { status: 'blocked'; reason: string } | { status: 'exported'; value: T } {
-  if (selections.some(({ status }) => status === 'unconfirmed-conflict')) {
+  if (selections.some(/* 检查是否存在满足“状态等于“unconfirmed-conflict””的记录。 */ ({ status }) => status === 'unconfirmed-conflict')) {
     return { status: 'blocked', reason: '请先确认所有取卡冲突，再导出正式月报。' }
   }
 
@@ -39,22 +41,25 @@ export type AttendanceSettings = Shift & {
   inFrom: number; inTo: number; outFrom: number; outTo: number
 }
 
+/** 将时钟时间换算为分钟。 */
 export function clockMinutes(value: string) {
   if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new Error('时间须为有效的 HH:mm。')
   const [hour, minute] = value.split(':').map(Number)
   return hour * 60 + minute
 }
 
+/** 检查日期输入能否用于考勤判定。 */
 function validDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const date = new Date(value + 'T00:00:00Z')
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
+/** 按员工和日期组装考勤日记录。 */
 export function buildAttendanceDays(
   rows: (string | number | boolean | null)[][], month: string, workdays: string[],
 ): AttendanceDay[] {
-  if (!workdays.length || workdays.some(date => !validDate(date) || date.slice(0, 7) !== month)) {
+  if (!workdays.length || workdays.some(/* 排班日期必须存在并属于所选月份，避免把其他月份计入月报。 */ date => !validDate(date) || date.slice(0, 7) !== month)) {
     throw new Error('请填写所选月份内的有效工作日。')
   }
   const employeeColumn = rows[0]?.indexOf('员工号') ?? -1
@@ -63,7 +68,7 @@ export function buildAttendanceDays(
 
   const employees = new Map<string, Map<string, Punch[]>>()
   for (const [index, row] of rows.slice(1).entries()) {
-    if (row.every(value => value === null || value === '')) continue
+    if (row.every(/* 检查每项是否满足“值等于null或值等于“””的记录。 */ value => value === null || value === '')) continue
     const employee = String(row[employeeColumn] ?? '').trim()
     const stamp = String(row[timeColumn] ?? '').trim()
     const match = /^(\d{4}-\d{2}-\d{2})[ T]((?:[01]\d|2[0-3]):[0-5]\d)(?::([0-5]\d))?$/.exec(stamp)
@@ -74,19 +79,21 @@ export function buildAttendanceDays(
     employees.set(employee, days)
     const punches = days.get(date) ?? []
     const seconds = clockMinutes(time) * 60 + Number(second)
-    if (!punches.some(punch => punch.seconds === seconds)) {
+    if (!punches.some(/* 检查是否存在满足“seconds等于seconds”的记录。 */ punch => punch.seconds === seconds)) {
       punches.push({ time: `${time}:${second}`, seconds, sourceRow: index + 2 })
     }
     days.set(date, punches)
   }
   if (!employees.size) throw new Error('所选月份没有员工打卡记录。')
-  return [...employees].flatMap(([employee, days]) => [...new Set(workdays)].sort().map(date => ({
-    employee, date, punches: (days.get(date) ?? []).sort((a, b) => a.seconds - b.seconds),
+  return [...employees].flatMap(/* 展开 [...employees] 中的每一项，转换各项数据。 */ ([employee, days]) => [...new Set(workdays)].sort().map(/* 为每个工作日生成员工记录，无卡日期也保留以识别缺卡。 */ date => ({
+    employee, date, punches: (days.get(date) ?? []).sort(/* 比较两项以确定顺序，计算 seconds 与 seconds 的差。 */ (a, b) => a.seconds - b.seconds),
   })))
 }
 
+/** 按规则从候选记录中选取上下班打卡。 */
 export function selectAttendanceCards(day: AttendanceDay, shift: AttendanceSettings, choice?: CardSide) {
-  const eligible = (from: number, to: number) => day.punches.filter(punch => {
+  /** 判断候选卡点是否处于有效范围。 */
+  const eligible = (from: number, to: number) => day.punches.filter(/* 只从含边界的有效取卡窗口中筛出候选打卡。 */ punch => {
     const minute = Math.floor(punch.seconds / 60)
     return minute >= from && minute <= to
   })

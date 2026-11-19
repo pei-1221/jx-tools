@@ -12,7 +12,7 @@
     "admin:test": "node --test tests/admin-*.test.ts",
     "dev": "vite --host 127.0.0.1 --strictPort",
     "lint": "eslint . --max-warnings=0",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/complete-licenses.mjs",
     "preview": "vite preview --host 127.0.0.1 --strictPort",
     "ci": "node scripts/harden-glob.mjs --check && npm run lint && npm run typecheck && npm test && npm run build && npm run build:help-function && node scripts/check-help-function.mjs",
     "build:help-function": "node scripts/build-help-function.mjs",

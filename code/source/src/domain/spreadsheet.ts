@@ -9,6 +9,7 @@ import { checkZipBudget } from './zip-budget.ts'
 
 export type Cell = string | number | boolean | null
 
+/** 校验文件大小与实际格式，再在本地解析 CSV、XLS 或 XLSX；ZIP 载入前还须通过解压预算检查。 */
 export function importWorkbook(
   bytes: Uint8Array,
   name: string,
@@ -26,7 +27,7 @@ export function importWorkbook(
   const xlsx = extension === 'xlsx' && bytes[0] === 0x50 && bytes[1] === 0x4b
   const xls =
     extension === 'xls' &&
-    [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((value, index) => bytes[index] === value)
+    [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every(/* 检查每项是否满足“bytes[index]等于值”的记录。 */ (value, index) => bytes[index] === value)
   if (!xlsx && !xls) throw new Error('请选择有效的 CSV、XLSX 或 XLS 文件。')
   if (xlsx) checkZipBudget(bytes)
   return validateWorkbook(read(Uint8Array.from(bytes), {
@@ -40,6 +41,7 @@ export function importWorkbook(
   }))
 }
 
+/** 逐表检查行列、文本和累计单元格预算，超限时中止整个工作簿导入。 */
 function validateWorkbook(workbook: WorkBook): WorkBook {
   if (workbook.SheetNames.length > limits.sheets) throw new Error('工作表数量超过 13 张上限。')
   let cells = 0
@@ -62,6 +64,7 @@ function validateWorkbook(workbook: WorkBook): WorkBook {
   return workbook
 }
 
+/** 保留空行、空值和原始单元格类型读取所选工作表，表名无效时中止。 */
 export function readWorksheet(workbook: WorkBook, name: string): Cell[][] {
   const sheet = workbook.Sheets[name]
   if (!sheet) throw new Error('找不到该工作表。')
@@ -70,6 +73,7 @@ export function readWorksheet(workbook: WorkBook, name: string): Cell[][] {
 
 type DateDisplay = { value: number; text: string }
 
+/** 判断日期值是否包含可用的日历日期。 */
 function hasCalendarDate(format: string): boolean {
   if (!SSF.is_date(format)) return false
   // Ignore literals, escaped characters and locale markers. m without h/s is a month.
@@ -89,6 +93,7 @@ export type DateDisplayLookup = (
 
 // SheetJS collapses some localized built-ins into the US short-date format.
 // Recover the original XLSX style ID for the Chinese long date used by WPS.
+/** 找出需要还原中文日期显示的单元格。 */
 function chineseDateCells(workbook: WorkBook, sheetName: string): Set<string> {
   const metadata = workbook as WorkBook & {
     Directory?: { workbooks: string[] }
@@ -98,10 +103,10 @@ function chineseDateCells(workbook: WorkBook, sheetName: string): Set<string> {
   const formats = metadata.Styles?.CellXf
   const workbookPath = metadata.Directory?.workbooks?.[0]?.replace(/^\//, '')
   const sheets = workbook.Workbook?.Sheets as { name?: string; id?: string }[] | undefined
-  const relationshipId = sheets?.find((entry) => entry.name === sheetName)?.id
+  const relationshipId = sheets?.find(/* 查找首个满足“名称等于工作表名称”的记录。 */ (entry) => entry.name === sheetName)?.id
   const dates = new Set<string>()
   if (
-    !formats?.some(({ numFmtId }) => numFmtId === 31) ||
+    !formats?.some(/* 检查是否存在满足“numFmtId等于31”的记录。 */ ({ numFmtId }) => numFmtId === 31) ||
     metadata.Styles?.NumberFmt?.[31] ||
     !workbookPath ||
     !relationshipId
@@ -110,17 +115,19 @@ function chineseDateCells(workbook: WorkBook, sheetName: string): Set<string> {
   }
 
   const decoder = new TextDecoder()
+  /** 读取工作簿内部 XML 内容。 */
   const readXml = (path: string) => {
     const bytes = metadata.files?.[path]?.content
     return bytes ? decoder.decode(bytes) : ''
   }
+  /** 取得指定 XML 属性。 */
   const attribute = (tag: string, name: string) =>
     tag.match(new RegExp('\\s' + name + '\\s*=\\s*(["\x27])(.*?)\\1'))?.[2]
   const slash = workbookPath.lastIndexOf('/')
   const directory = workbookPath.slice(0, slash + 1)
   const relationships = readXml(directory + '_rels/' + workbookPath.slice(slash + 1) + '.rels')
   const relationship = [...relationships.matchAll(/<(?:[\w.-]+:)?Relationship\b[^>]*>/g)]
-    .find(([tag]) => attribute(tag, 'Id') === relationshipId)?.[0]
+    .find(/* 查找首个满足“attribute(tag, 'Id')等于relationshipId”的记录。 */ ([tag]) => attribute(tag, 'Id') === relationshipId)?.[0]
   const target = relationship && attribute(relationship, 'Target')
   if (!target || attribute(relationship, 'TargetMode') === 'External') return dates
   const base = 'https://workbook.invalid/' + directory
@@ -136,6 +143,7 @@ function chineseDateCells(workbook: WorkBook, sheetName: string): Set<string> {
 }
 
 /** Presentation lookup only. The numeric worksheet rows remain the calculation input. */
+/** 按工作表索引原始日期记录。 */
 export function worksheetDateEntries(
   bytes: Uint8Array,
   name: string,
@@ -183,10 +191,11 @@ export function worksheetDateEntries(
   return dates
 }
 
+/** 还原指定工作表的日期显示信息。 */
 export function worksheetDateDisplay(bytes: Uint8Array, name: string, sheetName: string): DateDisplayLookup | undefined {
   const dates = worksheetDateEntries(bytes, name, sheetName)
   if (!dates) return undefined
-  return (sourceRow, column, cell) => {
+  return /* 返回可按原始行列查询日期显示值的读取函数。 */ (sourceRow, column, cell) => {
     const display = dates.get(column)?.get(sourceRow)
     return display && display.value === cell ? display.text : undefined
   }
@@ -194,13 +203,15 @@ export function worksheetDateDisplay(bytes: Uint8Array, name: string, sheetName:
 
 export type TableFormat = 'xlsx' | 'csv'
 
+/** 识别可能被表格软件解释为公式的文本。 */
 function formulaLikeText(value: string): boolean {
   const trimmed = value.trimStart()
   const prefix = value.slice(0, value.length - trimmed.length)
-  return Array.from(prefix).some(char => char.charCodeAt(0) < 32) ||
+  return Array.from(prefix).some(/* 检测普通可见前缀之前的控制字符，以识别需按文本导出的内容。 */ char => char.charCodeAt(0) < 32) ||
     trimmed.charCodeAt(0) < 32 || /^[=+\-@＝＋－＠]/u.test(trimmed)
 }
 
+/** 将二维数据导出为单个工作表。 */
 export function exportWorksheet(
   rows: Cell[][],
   name: string,
@@ -230,15 +241,16 @@ export type ExportTable = {
   report?: ReportLayout
   merges?: { s: { r: number; c: number }; e: { r: number; c: number } }[]
 }
+/** 将多个工作表整理为可下载的工作簿。 */
 export function exportTables(tables: ExportTable[]): Uint8Array {
   const workbook = utils.book_new()
   for (const table of tables) {
     const sheet = utils.aoa_to_sheet(table.rows)
-    sheet['!cols'] = table.columnWidths ? table.columnWidths.map(wch => ({ wch })) : (table.rows[0] ?? []).map((_, i) => ({ wch: i < 3 ? 16 : 12 }))
+    sheet['!cols'] = table.columnWidths ? table.columnWidths.map(/* 转换 columnWidths 中的每一项，组装包含wch的记录。 */ wch => ({ wch })) : (table.rows[0] ?? []).map(/* 未提供列宽时给身份字段和普通指标设置默认宽度。 */ (_, i) => ({ wch: i < 3 ? 16 : 12 }))
     if (table.merges) sheet['!merges'] = table.merges
     if (table.report && table.report.kind !== 'instructions') sheet['!autofilter'] = { ref: utils.encode_range({ s: { r: 2, c: 0 }, e: { r: table.report.sections[0].endRow - (table.rows[table.report.sections[0].endRow - 1]?.[0] === '总计' ? 2 : 1), c: table.report.columns - 1 } }) }
     utils.book_append_sheet(workbook, sheet, table.name)
   }
   const bytes = new Uint8Array(write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)
-  return formatTemplates(formatReports(bytes, tables), tables.map((table) => table.template))
+  return formatTemplates(formatReports(bytes, tables), tables.map(/* 转换 tables 中的每一项，取出template。 */ (table) => table.template))
 }

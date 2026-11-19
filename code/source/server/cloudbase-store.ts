@@ -14,6 +14,7 @@ export type CloudTransaction = { collection(name: string): Pick<CloudCollection,
 export type CloudDatabase = { collection(name: string): CloudCollection; startTransaction(): Promise<CloudTransaction> }
 type Envelope = { id: string; kind: string; cipher: string; created: number }
 const indexed = new Set(['account', 'session', 'security-token', 'email-change', 'enrollment', 'mail', 'module', 'maintenance'])
+/** 将记录种类和业务编号组合成固定长度的文档键。 */
 const key = (kind: string, id: string) => createHash('sha256').update(kind + ':' + id).digest('hex')
 
 /** Dedicated private collection; never shares the help CMS collection or browser SDK access. */
@@ -23,15 +24,18 @@ export class CloudBaseStore implements RecordStore {
   private readonly vault: Vault
   private readonly db: CloudDatabase
   private readonly collection: string
+  /** 限定后台集合命名空间并初始化加密器。 */
   constructor(db: CloudDatabase, secret: string, collection = 'jx_admin_records') {
     if (!/^jx_admin_[a-z0-9_]+$/.test(collection)) throw new Error('后台须使用独立的 jx_admin_ 集合')
     this.vault = new Vault(secret)
     this.db = db
     this.collection = collection
   }
+  /** 优先从当前事务取得目标文档引用。 */
   private doc(kind: string, id: string) {
     return (this.context.getStore() ?? this.db).collection(this.collection).doc(key(kind, id))
   }
+  /** 兼容普通和事务两种文档响应，仅将确实不存在的记录当作空值。 */
   private async read<T>(kind: string, id: string): Promise<T | undefined> {
     let result: { data?: unknown }
     try { result = await this.doc(kind, id).get() }
@@ -45,12 +49,14 @@ export class CloudBaseStore implements RecordStore {
     const row = (Array.isArray(result.data) ? result.data[0] : result.data) as T | undefined
     return row ?? undefined
   }
+  /** 校验记录种类和编号后，以相同上下文解密。 */
   async get<T>(kind: string, id: string): Promise<T | undefined> {
     const row = await this.read<Envelope>(kind, id)
     if (!row) return undefined
     if (row.id !== id || row.kind !== kind) throw new Error('数据库记录身份不匹配')
     return this.vault.open<T>(row.cipher, kind + ':' + id)
   }
+  /** 索引类顺序读取，其他类型分页读取；索引不一致或超容量就报错。 */
   async entries<T>(kind: string): Promise<{ id: string; value: T }[]> {
     if (indexed.has(kind)) {
       const index = await this.read<{ ids: string[] }>('_index', kind)
@@ -77,7 +83,9 @@ export class CloudBaseStore implements RecordStore {
     }
     return rows
   }
-  async list<T>(kind: string) { return (await this.entries<T>(kind)).map(row => row.value) }
+  /** 读取这一种类的全部业务值，省去记录编号。 */
+  async list<T>(kind: string) { return (await this.entries<T>(kind)).map(/* 从带编号的记录中提取已解密的值。 */ row => row.value) }
+  /** 维护索引版本并加密写入，限制索引容量与单条文档大小。 */
   private async write(kind: string, id: string, data: unknown) {
     const existing = await this.read<Envelope>(kind, id)
     if (indexed.has(kind)) {
@@ -97,26 +105,30 @@ export class CloudBaseStore implements RecordStore {
     await this.doc(kind, id).set({ kind, id, cipher, created: existing?.created ?? Date.now(),
       ...(typeof expires === 'number' && Number.isFinite(expires) ? { expiresAt: new Date(expires) } : {}) })
   }
+  /** 复用已有事务，独立调用则创建事务保存数据。 */
   async put(kind: string, id: string, data: unknown) {
     if (this.context.getStore()) return this.write(kind, id, data)
-    await this.transaction(() => this.write(kind, id, data))
+    await this.transaction(/* 在新事务内同步更新索引与正文。 */ () => this.write(kind, id, data))
   }
+  /** 仅在目标文档不存在时写入，并返回是否新增成功。 */
   async insert(kind: string, id: string, data: unknown) {
-    return this.transaction(async () => {
+    return this.transaction(/* 在一次事务内检查目标文档再插入，已有记录维持原值。 */ async () => {
       if (await this.read(kind, id)) return false
       await this.write(kind, id, data)
       return true
     })
   }
+  /** 同时删除实际文档及其索引成员。 */
   async delete(kind: string, id: string) {
-    await this.transaction(async () => {
+    await this.transaction(/* 在当前事务重写有关索引后删除目标文档。 */ async () => {
       if (indexed.has(kind)) {
         const index = await this.read<{ ids: string[] }>('_index', kind) ?? { ids: [] }
-        await this.doc('_index', kind).set({ ids: index.ids.filter(value => value !== id) })
+        await this.doc('_index', kind).set({ ids: index.ids.filter(/* 保留除目标编号以外的索引成员。 */ value => value !== id) })
       }
       await this.doc(kind, id).remove()
     })
   }
+  /** 嵌套调用共用事务，仅对明确的数据库事务冲突有限重试。 */
   async transaction<T>(fn: () => Promise<T>): Promise<T> {
     if (this.context.getStore()) return fn()
     // Callbacks contain database work only. Never retry unknown/ambiguous commit failures.
@@ -127,15 +139,17 @@ export class CloudBaseStore implements RecordStore {
         await transaction.commit()
         return result
       } catch (error) {
-        await transaction.rollback().catch(() => undefined)
+        await transaction.rollback().catch(/* 保留原始事务错误，避免回滚异常覆盖失败原因。 */ () => undefined)
         if (attempt >= 2 || !error || typeof error !== 'object' || !('code' in error) || error.code !== 'DATABASE_TRANSACTION_CONFLICT') throw error
         await delay(20 + Math.floor(Math.random() * 40) * (attempt + 1))
       }
     }
   }
+  /** 保存带时间、操作者、动作及目标的审计事件。 */
   async audit(actor: string, action: string, target: string) {
     const id = randomUUID()
     await this.put('audit', id, { id, at: new Date().toISOString(), actor, action, target })
   }
+  /** 读取账号索引探测数据库连接状态。 */
   async health() { await this.doc('_index', 'account').get() }
 }

@@ -12,10 +12,11 @@ import './style.css'
 import './attendance/review.css'
 import './site-shell.css'
 
+/** 解析页面路由并装载相应工具或后台。 */
 function App() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const tool = tools.find((item) => pathname === '/' + item.path)
+  const tool = tools.find(/* 查找首个满足“pathname等于'/' + item.path”的记录。 */ (item) => pathname === '/' + item.path)
   const home = pathname === '/'
   const mode = tool?.path ?? (home ? 'home' : undefined)
 
@@ -29,7 +30,7 @@ function App() {
       <main className={'workspace' + (tool ? '' : ' site-workspace')}>
         {pathname === '/help-admin' ? <HelpAdmin /> : <>
           {!mode && <InformationPage path={pathname} />}
-          <ImportCheck mode={mode} onContinue={(tool) => navigate('/' + tool)} />
+          <ImportCheck mode={mode} onContinue={/* 用户确认输入后按工具标识进入对应模块。 */ (tool) => navigate('/' + tool)} />
         </>}
       </main>
     </div>

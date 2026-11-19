@@ -6,13 +6,12 @@ import type { TourMemory, TourPage, TourStep } from './tour-steps'
 import './attendance-tour.css'
 
 let sessionMemory: TourMemory | undefined
-export function reopenAttendanceTour() {
-  window.dispatchEvent(new Event('jx-attendance-tour'))
-}
+/** 判断目标元素当前是否可用于引导定位。 */
 function visible(selector: string): HTMLElement | undefined {
-  return [...document.querySelectorAll<HTMLElement>(selector)].find(node =>
+  return [...document.querySelectorAll<HTMLElement>(selector)].find(/* 选取实际可见的页面节点作为引导定位目标。 */ node =>
     node.getClientRects().length > 0 && !node.closest('[hidden]') && getComputedStyle(node).visibility !== 'hidden')
 }
+/** 识别当前页面以选取适用步骤。 */
 function currentPage(): TourPage | undefined {
   if (document.querySelector('.attendance-help[open]')) return undefined
   const modal = document.querySelector('dialog[open]')
@@ -32,6 +31,7 @@ function currentPage(): TourPage | undefined {
   }
 }
 type ActiveTour = { page: TourPage; steps: TourStep[]; index: number }
+/** 协调指引进度、目标元素和已读状态。 */
 export function AttendanceTour({ ready, existing }: { ready: boolean; existing: boolean }) {
   const [active, setActive] = useState<ActiveTour>()
   const memory = useRef<TourMemory | undefined>(undefined)
@@ -39,7 +39,7 @@ export function AttendanceTour({ ready, existing }: { ready: boolean; existing: 
   const replay = useRef(false)
   const { search } = useLocation()
   const navigate = useNavigate()
-  useEffect(() => {
+  useEffect(/* 挂载时同步当前路由、引导阅读记录与打开事件。 */ () => {
     if (!ready) return
     if (!memory.current) {
       let raw: string | null = null
@@ -51,22 +51,24 @@ export function AttendanceTour({ ready, existing }: { ready: boolean; existing: 
       memory.current = sessionMemory ?? readTourMemory(raw, legacy)
       sessionMemory = memory.current
     }
+    /** 保存当前指引记忆。 */
     function save() {
       sessionMemory = memory.current
       try { localStorage.setItem(tourStorageKey, JSON.stringify(memory.current)) } catch { /* Never block work. */ }
     }
     save()
     let frame = 0
+    /** 路由和页面入口变化后重新决定是否展示对应阶段的引导。 */
     function sync() {
       frame = 0
       const page = currentPage()
       if (page === previousPage.current && !replay.current) {
-        if (page) setActive(previous => {
+        if (page) setActive(/* 保留同一引导已读到的位置，切换阶段时按新阶段初始化。 */ previous => {
           if (!previous) return previous
-          const steps = attendanceTours[page].filter(s => visible(s.target))
-          if (steps.map(s => s.title).join('|') === previous.steps.map(s => s.title).join('|')) return previous
+          const steps = attendanceTours[page].filter(/* 保留满足“visible(s.target)”的记录。 */ s => visible(s.target))
+          if (steps.map(/* 转换 steps 中的每一项，取出标题。 */ s => s.title).join('|') === previous.steps.map(/* 转换 steps 中的每一项，取出标题。 */ s => s.title).join('|')) return previous
           if (!steps.length) return undefined
-          const index = steps.findIndex(s => s.title === previous.steps[previous.index].title)
+          const index = steps.findIndex(/* 定位首个满足“标题等于标题”的记录位置。 */ s => s.title === previous.steps[previous.index].title)
           return { page, steps, index: index < 0 ? Math.min(previous.index, steps.length - 1) : index }
         })
         return
@@ -77,13 +79,15 @@ export function AttendanceTour({ ready, existing }: { ready: boolean; existing: 
       replay.current = false
       const state = memory.current!
       if (!manual && (state.legacy || state.seen.includes(page))) { setActive(undefined); return }
-      const steps = attendanceTours[page].filter(s => visible(s.target))
+      const steps = attendanceTours[page].filter(/* 保留满足“visible(s.target)”的记录。 */ s => visible(s.target))
       if (!steps.length) { setActive(undefined); return }
       if (!state.seen.includes(page)) state.seen.push(page)
       save()
       setActive({ page, steps, index: 0 })
     }
+    /** 推迟同步直到页面可定位目标。 */
     const schedule = () => { if (!frame) frame = requestAnimationFrame(sync) }
+    /** 从头启动指引。 */
     const restart = () => { replay.current = true; schedule() }
     const observer = new MutationObserver(schedule)
     observer.observe(document.querySelector('.app-frame') ?? document.body, {
@@ -96,17 +100,18 @@ export function AttendanceTour({ ready, existing }: { ready: boolean; existing: 
       void navigate('/attendance', { replace: true })
     }
     schedule()
-    return () => {
+    return /* 卸载时移除页面监听，防止同一次打开重复触发引导。 */ () => {
       observer.disconnect()
       cancelAnimationFrame(frame)
       window.removeEventListener('jx-attendance-tour', restart)
     }
   }, [ready, existing, search, navigate])
   return active && <TourOverlay key={active.page} tour={active}
-    onIndex={index => setActive({ ...active, index })} onClose={() => setActive(undefined)} />
+    onIndex={/* 保留本次引导上下文，切换正在阅读的步骤。 */ index => setActive({ ...active, index })} onClose={/* 关闭当前引导层并释放页面交互。 */ () => setActive(undefined)} />
 }
 
 type Box = { top: number; left: number; width: number; height: number }
+/** 把当前步骤定位到实际控件，并提供可关闭、可翻页的引导。 */
 function TourOverlay({ tour, onIndex, onClose }: {
   tour: ActiveTour; onIndex: (index: number) => void; onClose: () => void
 }) {
@@ -115,16 +120,17 @@ function TourOverlay({ tour, onIndex, onClose }: {
   const [layout, setLayout] = useState<{ box: Box; top: number; left: number; below: boolean }>()
   const target = visible(step.target)
   const host = target?.closest('dialog[open]') ?? document.body
-  useEffect(() => {
+  useEffect(/* 同步组件与外部状态，将焦点移到目标控件。 */ () => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
     card.current?.focus({ preventScroll: true })
-    return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }) }
+    return /* 退出当前作用域时，将焦点移到目标控件。 */ () => { if (previous?.isConnected) previous.focus({ preventScroll: true }) }
   }, [])
-  useEffect(() => {
+  useEffect(/* 在页面尺寸和目标位置变化时更新浮层，维护键盘操作范围。 */ () => {
     const element = visible(step.target)
     if (!element) return
     element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
     let frame = 0
+    /** 测量控件位置以放置引导层。 */
     const measure = () => {
       frame = 0
       if (!element.isConnected || !element.getClientRects().length) return
@@ -147,6 +153,7 @@ function TourOverlay({ tour, onIndex, onClose }: {
       setLayout({ box, top: Math.max(10, Math.min(top, height - ch - 10)),
         left: Math.max(10, Math.min(left, width - cw - 10)), below })
     }
+    /** 安排重新测量以跟随页面变化。 */
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure) }
     measure()
     const resize = new ResizeObserver(schedule)
@@ -154,19 +161,20 @@ function TourOverlay({ tour, onIndex, onClose }: {
     if (card.current) resize.observe(card.current)
     window.addEventListener('resize', schedule)
     document.addEventListener('scroll', schedule, true)
-    return () => {
+    return /* 关闭浮层时清理定位、键盘等监听并恢复页面交互。 */ () => {
       resize.disconnect(); cancelAnimationFrame(frame)
       window.removeEventListener('resize', schedule)
       document.removeEventListener('scroll', schedule, true)
     }
   }, [step])
-  useEffect(() => {
+  useEffect(/* 同步组件与外部状态，注册事件监听。 */ () => {
+    /** 处理指引中的键盘操作。 */
     const keyboard = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose() }
       if (event.key === 'Tab') {
-        const controls = [card.current, visible(step.target)].flatMap(root => root ?
+        const controls = [card.current, visible(step.target)].flatMap(/* 汇集引导面板和可见目标中的交互元素，以便限制焦点范围。 */ root => root ?
           [...(root.matches('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, a[href]') ? [root] : []), ...root.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, a[href]')] : [])
-          .filter(node => node.getClientRects().length > 0)
+          .filter(/* 保留满足“长度大于0”的记录。 */ node => node.getClientRects().length > 0)
         if (!controls.length) return
         const i = controls.indexOf(document.activeElement as HTMLElement)
         event.preventDefault()
@@ -174,10 +182,10 @@ function TourOverlay({ tour, onIndex, onClose }: {
       }
     }
     document.addEventListener('keydown', keyboard, true)
-    return () => document.removeEventListener('keydown', keyboard, true)
+    return /* 退出当前作用域时，解绑事件监听。 */ () => document.removeEventListener('keydown', keyboard, true)
   }, [onClose, step])
   const b = layout?.box
-  return createPortal(<div className="attendance-tour-layer" onClick={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}>
+  return createPortal(<div className="attendance-tour-layer" onClick={/* 按下指针时，阻止当前事件继续冒泡。 */ event => event.stopPropagation()} onPointerDown={/* 点击时，阻止当前事件继续冒泡。 */ event => event.stopPropagation()}>
     {b && <>
       <div className="attendance-tour-shade" style={{ top: 0, left: 0, width: '100%', height: b.top }} />
       <div className="attendance-tour-shade" style={{ top: b.top + b.height, left: 0, width: '100%', bottom: 0 }} />
@@ -195,8 +203,8 @@ function TourOverlay({ tour, onIndex, onClose }: {
       <p id="attendance-tour-text">{step.text}</p>
       <div className="attendance-tour-actions">
         <button type="button" className="attendance-tour-skip" onClick={onClose}>跳过指引</button>
-        <div>{tour.index > 0 && <button type="button" className="secondary" onClick={() => onIndex(tour.index - 1)}>上一步</button>}
-          <button type="button" onClick={() => tour.index < tour.steps.length - 1 ? onIndex(tour.index + 1) : onClose()}>
+        <div>{tour.index > 0 && <button type="button" className="secondary" onClick={/* 点击时，通知调用方执行 onIndex。 */ () => onIndex(tour.index - 1)}>上一步</button>}
+          <button type="button" onClick={/* 点击时，按索引小于tour.steps.length - 1选择对应结果。 */ () => tour.index < tour.steps.length - 1 ? onIndex(tour.index + 1) : onClose()}>
             {tour.index < tour.steps.length - 1 ? '下一步 →' : step.action ? '开始操作' : '完成指引'}
           </button></div>
       </div>

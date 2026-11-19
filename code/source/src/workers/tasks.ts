@@ -33,6 +33,7 @@ export type Outputs = {
 }
 export type Request = { [K in keyof Inputs]: { kind: K; input: Inputs[K] } }[keyof Inputs]
 
+/** 按任务类型执行数据读取、处理或文件导出。 */
 export async function executeTask(job: Request): Promise<Outputs[keyof Outputs]> {
   switch (job.kind) {
     case 'create': {

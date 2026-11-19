@@ -1,0 +1,22 @@
+[
+  {
+    "mode": "missing",
+    "displayed": "如何导入考勤文件？",
+    "visibleImages": 5
+  },
+  {
+    "mode": "valid",
+    "displayed": "候选签名图片",
+    "visibleImages": 1
+  },
+  {
+    "mode": "denied",
+    "displayed": "候选签名图片",
+    "visibleImages": 1
+  },
+  {
+    "mode": "missing",
+    "displayed": "候选签名图片",
+    "visibleImages": 1
+  }
+]

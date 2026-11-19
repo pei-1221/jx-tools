@@ -6,9 +6,12 @@ import type { Cell } from '../domain/spreadsheet'
 import type { AuditIssue } from './audit'
 import type { CleaningReviews } from './reviews'
 
+/** 格式化核对表中的单元格。 */
 const cellText = (value: Cell) => value === null || value === '' ? '空白' : String(value)
+/** 标注问题对应的源数据行。 */
 const sourceLine = ({ issue }: AuditIssue) => issue.row || '输入行 ' + (issue.inputRow + 1)
 
+/** 组织检查结果、处理操作与确认状态。 */
 export function CleaningReviewStage({
   pending,
   reviewed,
@@ -46,7 +49,7 @@ export function CleaningReviewStage({
   const [error, setError] = useState('')
   const dialogRef = useRef<HTMLDialogElement>(null)
   const dialogOpen = !!dialog
-  useEffect(() => {
+  useEffect(/* 同步组件与外部状态，打开模态窗口。 */ () => {
     if (dialogOpen && !dialogRef.current?.open) dialogRef.current?.showModal()
   }, [dialogOpen])
 
@@ -63,6 +66,7 @@ export function CleaningReviewStage({
   const rows = viewReviewed ? reviewed : batch ?? pending
   const tableKey = viewReviewed ? 'reviewed' : 'pending-' + selectedColumn
 
+  /** 执行当前选定的核对操作。 */
   async function execute(action: () => Promise<void>) {
     setError('')
     try {
@@ -83,11 +87,11 @@ export function CleaningReviewStage({
           </div>
           <div className="button-row">
             {historyActions}
-            <button type="button" className="secondary" aria-pressed={!viewReviewed} onClick={() => setViewReviewed(false)}>
+            <button type="button" className="secondary" aria-pressed={!viewReviewed} onClick={/* 点击时，更新viewReviewed为假。 */ () => setViewReviewed(false)}>
               待核对 {pending.length.toLocaleString()} 处
             </button>
             <button type="button" className="secondary" aria-pressed={viewReviewed} disabled={!reviewedCount}
-              onClick={() => setViewReviewed(true)}>
+              onClick={/* 点击时，更新viewReviewed为真。 */ () => setViewReviewed(true)}>
               已核对 {reviewedCount.toLocaleString()} 处
             </button>
           </div>
@@ -97,15 +101,15 @@ export function CleaningReviewStage({
             <label>
               <strong>按列核对</strong>
               <select aria-label="选择异常列" value={selectedColumn} disabled={locked}
-                onChange={(event) => setColumn(event.currentTarget.value)}>
+                onChange={/* 输入或选择改变时，更新列。 */ (event) => setColumn(event.currentTarget.value)}>
                 <option value="">全部列</option>
-                {[...columns].sort(([a], [b]) => a - b).map(([field, items]) => (
+                {[...columns].sort(/* 比较两项以确定顺序，计算 a 与 b 的差。 */ ([a], [b]) => a - b).map(/* 按列展示异常组，便于对同一字段集中核对。 */ ([field, items]) => (
                   <option key={field} value={field}>{headers[field]} · {items.length.toLocaleString()} 处</option>
                 ))}
               </select>
             </label>
             <button type="button" className="secondary" disabled={locked || !batch}
-              onClick={() => { if (batch) { setError(''); setDialog({ type: 'batch', items: batch }) } }}>
+              onClick={/* 点击时，更新错误信息为“”，更新dialog。 */ () => { if (batch) { setError(''); setDialog({ type: 'batch', items: batch }) } }}>
               批量确认保留原值
             </button>
           </div>
@@ -113,8 +117,8 @@ export function CleaningReviewStage({
         {rows.length > 0 && (
           <DataPreview key={tableKey} caption={rows.length > 20 || (!viewReviewed && !!batch)} rows={[
             ['来源行', '字段', '原值', '异常原因', '操作'],
-            ...rows.map((item) => [sourceLine(item), headers[item.issue.column], cellText(item.issue.original), item.issue.message, '']),
-          ]} renderCell={(row, field, cell) => {
+            ...rows.map(/* 把问题定位到真实源行、字段、原值和异常原因。 */ (item) => [sourceLine(item), headers[item.issue.column], cellText(item.issue.original), item.issue.message, '']),
+          ]} renderCell={/* 按核对表的列类型显示文本或当前行的操作控件。 */ (row, field, cell) => {
             const item = rows[row - 1]
             if (field === 2 && !viewReviewed) return <strong className="jx-clean-review-original">{cell}</strong>
             if (field !== 4) return String(cell ?? '')
@@ -123,20 +127,20 @@ export function CleaningReviewStage({
               return (
                 <div className="button-row">
                   <button type="button" className="secondary" disabled={locked}
-                    onClick={() => void execute(() => onRestore(item.key))}>恢复待核对</button>
+                    onClick={/* 点击时，执行当前选定的核对操作。 */ () => void execute(/* 通知调用方执行 onRestore。 */ () => onRestore(item.key))}>恢复待核对</button>
                   {batchId && <button type="button" className="secondary" disabled={locked}
-                    onClick={() => void execute(() => onRestore(item.key, batchId))}>撤回本批核对</button>}
+                    onClick={/* 点击时，执行当前选定的核对操作。 */ () => void execute(/* 通知调用方执行 onRestore。 */ () => onRestore(item.key, batchId))}>撤回本批核对</button>}
                 </div>
               )
             }
             return (
               <div className="button-row">
                 <button type="button" className="secondary" disabled={locked}
-                  onClick={() => { setError(''); setDialog({ type: 'correct', item, value: String(item.issue.original ?? '') }) }}>
+                  onClick={/* 点击时，更新错误信息为“”，更新dialog。 */ () => { setError(''); setDialog({ type: 'correct', item, value: String(item.issue.original ?? '') }) }}>
                   修正值
                 </button>
                 <button type="button" className="secondary" disabled={locked}
-                  onClick={() => void execute(() => onKeep([item], null))}>确认保留原值</button>
+                  onClick={/* 点击时，执行当前选定的核对操作。 */ () => void execute(/* 通知调用方执行 onKeep。 */ () => onKeep([item], null))}>确认保留原值</button>
               </div>
             )
           }} />
@@ -160,8 +164,8 @@ export function CleaningReviewStage({
         <button type="button" disabled={locked || pending.length > 0} onClick={onContinue}>进入推荐清洗 →</button>
       </footer>
       <dialog ref={dialogRef} className="jx-clean-correction" aria-labelledby="clean-review-dialog-title"
-        onCancel={(event) => { if (locked) event.preventDefault() }}
-        onClose={() => { setDialog(undefined); setError('') }}>
+        onCancel={/* 保存期间阻止关闭核对窗口。 */ (event) => { if (locked) event.preventDefault() }}
+        onClose={/* 窗口关闭后，更新dialog，更新错误信息为“”。 */ () => { setDialog(undefined); setError('') }}>
         {dialog?.type === 'correct' && (
           <CorrectionForm
             titleId="clean-review-dialog-title"
@@ -169,15 +173,15 @@ export function CleaningReviewStage({
             value={dialog.value}
             error={error}
             locked={locked}
-            onChange={(value) => { setError(''); setDialog({ ...dialog, value }) }}
-            onCancel={() => dialogRef.current?.close()}
-            onSubmit={() => void execute(() => onCorrect(dialog.item, dialog.value))}
+            onChange={/* 输入或选择改变时，更新错误信息为“”，更新dialog。 */ (value) => { setError(''); setDialog({ ...dialog, value }) }}
+            onCancel={/* 取消时，关闭当前资源。 */ () => dialogRef.current?.close()}
+            onSubmit={/* 提交表单时，执行当前选定的核对操作。 */ () => void execute(/* 通知调用方执行 onCorrect。 */ () => onCorrect(dialog.item, dialog.value))}
           />
         )}
         {dialog?.type === 'batch' && (
-          <form onSubmit={(event) => {
+          <form onSubmit={/* 提交表单时，执行当前选定的核对操作。 */ (event) => {
             event.preventDefault()
-            if (!locked) void execute(() => onKeep(dialog.items, crypto.randomUUID()))
+            if (!locked) void execute(/* 通知调用方执行 onKeep。 */ () => onKeep(dialog.items, crypto.randomUUID()))
           }}>
             <h3 id="clean-review-dialog-title">批量确认保留原值</h3>
             <p className="jx-clean-tip">
@@ -185,7 +189,7 @@ export function CleaningReviewStage({
             </p>
             {error && <p className="jx-clean-error" role="alert">{error}</p>}
             <div className="button-row">
-              <button type="button" className="secondary" disabled={locked} onClick={() => dialogRef.current?.close()}>取消</button>
+              <button type="button" className="secondary" disabled={locked} onClick={/* 点击时，关闭当前资源。 */ () => dialogRef.current?.close()}>取消</button>
               <button type="submit" disabled={locked}>确认 {dialog.items.length.toLocaleString()} 处</button>
             </div>
           </form>

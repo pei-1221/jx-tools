@@ -11,10 +11,12 @@ const pageSize = 50
 const filters = ['全部记录', '只看变更', '只看异常', '已核对'] as const
 type Filter = (typeof filters)[number]
 
+/** 把单元格数据转成对比展示文字。 */
 function cellText(value: Cell | undefined) {
   return value === null || value === undefined || value === '' ? '空白' : String(value)
 }
 
+/** 并排呈现清洗前后差异、已核对项和还原操作。 */
 export function CleaningComparison({
   input,
   fileName,
@@ -56,7 +58,7 @@ export function CleaningComparison({
   const [batchSelection, setBatchSelection] = useState<CleaningIssue[]>()
   const [activeBatch, setActiveBatch] = useState<string>()
   const batchSourceRows = batchSelection?.length && batchSelection.length <= 5
-    ? [...new Set(batchSelection.map((issue) => issue.row || '#' + issue.inputRow))]
+    ? [...new Set(batchSelection.map(/* 转换 batchSelection 中的每一项，计算 行或'#' + issue.inputRow。 */ (issue) => issue.row || '#' + issue.inputRow))]
     : undefined
   const [editing, setEditing] = useState<
     { issue: CleaningIssue; value: string; error: string } | undefined
@@ -64,11 +66,12 @@ export function CleaningComparison({
   const [filter, setFilter] = useState<Filter>('全部记录')
   const [page, setPage] = useState(0)
   const editedSteps = useMemo(
-    () => steps.filter((step, index) => JSON.stringify(step) !== JSON.stringify(savedSteps[index])),
+    /** 按依赖缓存计算结果，筛选数据。 */
+    () => steps.filter(/* 按步骤顺序对照已保存配置，找出本次编辑过的规则。 */ (step, index) => JSON.stringify(step) !== JSON.stringify(savedSteps[index])),
     [steps, savedSteps]
   )
-  const removedSteps = savedSteps.filter((step) => !steps.some((next) => next.id === step.id))
-  const affectedColumns = new Set(editedSteps.flatMap((step) => step.columns))
+  const removedSteps = savedSteps.filter(/* 单独列出在此次流程中被移除的旧步骤。 */ (step) => !steps.some(/* 核对旧步骤是否仍存在于本次流程。 */ (next) => next.id === step.id))
+  const affectedColumns = new Set(editedSteps.flatMap(/* 展开 editedSteps 中的每一项，取出步骤的列。 */ (step) => step.columns))
   const { allRows, changedRows, issueRows, reviewedRows, reviewed, unchangedCount } = preview
   const columnsWithIssues = new Map<number, CleaningIssue[]>()
   for (const row of issueRows) {
@@ -91,23 +94,26 @@ export function CleaningComparison({
     ? activeBatch
     : batchGroups.keys().next().value
   const batchGroup = selectedBatch ? batchGroups.get(selectedBatch) : undefined
+  /** 取得对比表中的列名。 */
   const columnLabel = (field: number) => String(preview.afterHeaders[field] || '第 ' + (field + 1) + ' 列')
   const visibleRows = {
     '全部记录': allRows,
     '只看变更': changedRows,
-    '只看异常': selectedIssues && column !== undefined ? issueRows.filter((row) => row.issues?.has(column)) : issueRows,
+    '只看异常': selectedIssues && column !== undefined ? issueRows.filter(/* 保留满足“行的问题包含列”的记录。 */ (row) => row.issues?.has(column)) : issueRows,
     '已核对': reviewedRows,
   }[filter]
   const totalPages = Math.max(1, Math.ceil(visibleRows.length / pageSize))
   const currentPage = Math.min(page, totalPages - 1)
   const pageRows = visibleRows.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
-  const correctionCount = steps.reduce((total, step) => {
-    const saved = savedSteps.find((item) => item.id === step.id)?.corrections ?? []
+  const correctionCount = steps.reduce(/* 对照各步骤上次保存的修正，合计新增或变更的人工修正数。 */ (total, step) => {
+    const saved = savedSteps.find(/* 查找首个满足“标识等于步骤的标识”的记录。 */ (item) => item.id === step.id)?.corrections ?? []
     return (
       total +
       (step.corrections ?? []).filter(
+        /** 仅计算上一次保存后新增或修改的人工修正。 */
         (item) =>
           !saved.some(
+            /** 检查是否存在满足“inputRow等于inputRow且列等于列且值等于值”的记录。 */
             (previous) =>
               previous.inputRow === item.inputRow &&
               previous.column === item.column &&
@@ -117,16 +123,17 @@ export function CleaningComparison({
     )
   }, 0)
 
-  useEffect(() => {
+  useEffect(/* 在预览或筛选条件变化时同步对比表的当前展示状态。 */ () => {
     heading.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
   }, [])
 
   const isEditing = !!editing
-  useEffect(() => {
+  useEffect(/* 同步组件与外部状态，打开模态窗口。 */ () => {
     if (isEditing && !dialog.current?.open) dialog.current?.showModal()
   }, [isEditing])
 
+  /** 更新差异列表的筛选条件。 */
   function selectFilter(next: Filter) {
     setFilter(next)
     setColumn(undefined)
@@ -134,6 +141,7 @@ export function CleaningComparison({
     resetScroll()
   }
 
+  /** 针对选定差异恢复原值。 */
   async function restore(key: string, batch?: string) {
     try {
       await onRestoreReview(key, batch)
@@ -143,6 +151,7 @@ export function CleaningComparison({
     }
   }
 
+  /** 保留当前问题的核对决定。 */
   async function keepIssue(issue: CleaningIssue) {
     try {
       await onReview([issue], null)
@@ -152,6 +161,7 @@ export function CleaningComparison({
     }
   }
 
+  /** 确认当前批次的处理结果。 */
   async function confirmBatch() {
     if (!batchSelection) return
     try {
@@ -167,17 +177,20 @@ export function CleaningComparison({
     }
   }
 
+  /** 切换视图时重置滚动位置。 */
   function resetScroll() {
     if (before.current) before.current.scrollTop = 0
     if (after.current) after.current.scrollTop = 0
   }
 
+  /** 同步两侧对比表的位置。 */
   function syncScroll(event: UIEvent<HTMLDivElement>, isResult: boolean) {
     const other = (isResult ? before : after).current
     const { scrollTop } = event.currentTarget
     if (other && Math.abs(other.scrollTop - scrollTop) >= 1) other.scrollTop = scrollTop
   }
 
+  /** 生成可用的还原操作。 */
   function renderRestoreActions(row: CleaningReviewPreview['allRows'][number]) {
     const issues = [...(row.reviewed?.values() ?? [])].flat()
     if (!issues.length) return null
@@ -192,7 +205,7 @@ export function CleaningComparison({
           aria-label={rowLabel + '，' + columnLabel(issue.column)}
           title={columnLabel(issue.column) + ' · ' + issue.message}
           disabled={locked}
-          onClick={() => void restore(entry.key)}
+          onClick={/* 点击时，针对选定差异恢复原值。 */ () => void restore(entry.key)}
         >
           恢复待核对
         </button>
@@ -204,20 +217,21 @@ export function CleaningComparison({
         aria-label={rowLabel}
         value=""
         disabled={locked}
-        onChange={(event) => {
+        onChange={/* 根据用户选中的异常恢复对应核对记录。 */ (event) => {
           const issue = issues[Number(event.currentTarget.value)]
           const entry = issue && reviewed.get(issue)
           if (entry) void restore(entry.key)
         }}
       >
         <option value="">选择要恢复的异常</option>
-        {issues.map((issue, index) => (
+        {issues.map(/* 转换 问题 中的每一项，生成下拉选项。 */ (issue, index) => (
           <option key={index} value={index}>{columnLabel(issue.column)} · {issue.message}</option>
         ))}
       </select>
     )
   }
 
+  /** 渲染指定一侧的对比表。 */
   function renderTable(isResult: boolean) {
     const columns = isResult ? preview.afterHeaders : preview.beforeHeaders
     const showReviewActions = isResult && filter === '已核对'
@@ -251,12 +265,12 @@ export function CleaningComparison({
           aria-label={title + '数据表'}
           tabIndex={0}
           ref={isResult ? after : before}
-          onScroll={(event) => syncScroll(event, isResult)}
+          onScroll={/* 滚动时，同步两侧对比表的位置。 */ (event) => syncScroll(event, isResult)}
         >
           <table style={{ minWidth: 68 + columns.length * 105 + (showReviewActions ? 110 : 0) }}>
             <colgroup>
               <col className="jx-clean-row-number" />
-              {columns.map((_, index) => (
+              {columns.map(/* 转换 列 中的每一项，生成col 组件。 */ (_, index) => (
                 <col key={index} />
               ))}
               {showReviewActions && <col className="jx-clean-review-action-column" />}
@@ -264,7 +278,7 @@ export function CleaningComparison({
             <thead>
               <tr>
                 <th scope="col">来源行</th>
-                {columns.map((name, index) => (
+                {columns.map(/* 转换 列 中的每一项，生成列标题。 */ (name, index) => (
                   <th
                     key={index}
                     scope="col"
@@ -278,7 +292,7 @@ export function CleaningComparison({
               </tr>
             </thead>
             <tbody>
-              {pageRows.map((row) => {
+              {pageRows.map(/* 转换 pageRows 中的每一项，生成可用的还原操作。 */ (row) => {
                 const record = isResult ? row.result : row.cells
                 return (
                   <tr key={row.inputIndex} data-input-row={row.inputIndex}>
@@ -291,7 +305,7 @@ export function CleaningComparison({
                         {row.issues ? ' · 此行也有异常，见异常明细' : ''}
                       </td>
                     ) : (
-                      columns.map((_, column) => {
+                      columns.map(/* 逐列并排显示处理前后内容及该单元格的异常和核对状态。 */ (_, column) => {
                         const cell = record[column]
                         const issues = isResult ? row.issues?.get(column) : undefined
                         const issue = filter === '已核对' ? undefined : issues?.[0]
@@ -303,6 +317,7 @@ export function CleaningComparison({
                         const text = dateText ?? cellText(cell)
                         const details = (isResult && filter === '已核对' ? row.reviewed?.get(column) : issues)
                           ?.map(
+                            /** 给单元格提示列出触发步骤、检查信息及该步骤的输入原值。 */
                             (item) =>
                               '步骤 ' +
                               item.step +
@@ -334,7 +349,7 @@ export function CleaningComparison({
                                   className="jx-clean-edit-cell"
                                   disabled={locked}
                                   aria-label={`修改异常：来源行 ${row.sourceRow || row.inputIndex + 1}，${String(columns[column] || '第 ' + (column + 1) + ' 列')}`}
-                                  onClick={() => {
+                                  onClick={/* 点击时，更新editing。 */ () => {
                                     setEditing({
                                       issue,
                                       value: String(issue.original ?? ''),
@@ -352,7 +367,7 @@ export function CleaningComparison({
                                   className="jx-clean-keep-cell"
                                   disabled={locked}
                                   aria-label={`保留原值：来源行 ${row.sourceRow || row.inputIndex + 1}，${columnLabel(column)}`}
-                                  onClick={() => void keepIssue(issue)}
+                                  onClick={/* 点击时，保留当前问题的核对决定。 */ () => void keepIssue(issue)}
                                 >
                                   保留原值
                                 </button>
@@ -403,8 +418,8 @@ export function CleaningComparison({
   ] as const
   const stepSummary =
     [
-      ...editedSteps.map((step) => stepLabel(step) + (step.format ? ' → ' + step.format : '')),
-      ...removedSteps.map((step) => '移除' + operationLabel(step.operation)),
+      ...editedSteps.map(/* 转换 editedSteps 中的每一项，合并 stepLabel(step) 和 (step.format ? ' → ' + step.format : '')。 */ (step) => stepLabel(step) + (step.format ? ' → ' + step.format : '')),
+      ...removedSteps.map(/* 转换 removedSteps 中的每一项，合并 “移除” 和 operationLabel(step.operation)。 */ (step) => '移除' + operationLabel(step.operation)),
     ].join(' / ') || '步骤未调整'
 
   return (
@@ -425,7 +440,7 @@ export function CleaningComparison({
         <span title={stepSummary}>本次调整 · {stepSummary}</span>
       </div>
       <div className="card jx-clean-metrics">
-        {metrics.map(([label, count]) => (
+        {metrics.map(/* 显示原始、变更、异常等当前预览指标。 */ ([label, count]) => (
           <div key={label}>
             <span>{label}</span>
             <strong>
@@ -436,13 +451,13 @@ export function CleaningComparison({
       </div>
       <div className="jx-clean-compare-toolbar">
         <div className="jx-clean-compare-filters" aria-label="筛选预览">
-          {filters.map((label, index) => (
+          {filters.map(/* 转换 filters 中的每一项，生成操作按钮。 */ (label, index) => (
             <button
               key={label}
               type="button"
               className="secondary"
               aria-pressed={filter === label}
-              onClick={() => selectFilter(label)}
+              onClick={/* 点击时，更新差异列表的筛选条件。 */ () => selectFilter(label)}
             >
               {label} <b>{[allRows.length, changedRows.length, issueRows.length, reviewed.size][index].toLocaleString()}</b>
             </button>
@@ -465,7 +480,7 @@ export function CleaningComparison({
               aria-label="选择异常列"
               value={selectedIssues ? column : ''}
               disabled={locked}
-              onChange={(event) => {
+              onChange={/* 输入或选择改变时，更新列，更新页码为0。 */ (event) => {
                 const value = event.currentTarget.value
                 setColumn(value === '' ? undefined : Number(value))
                 setPage(0)
@@ -473,7 +488,7 @@ export function CleaningComparison({
               }}
             >
               <option value="">选择异常列</option>
-              {[...columnsWithIssues].sort(([a], [b]) => a - b).map(([field, issues]) => (
+              {[...columnsWithIssues].sort(/* 比较两项以确定顺序，计算 a 与 b 的差。 */ ([a], [b]) => a - b).map(/* 按字段分组列出待核实的异常项。 */ ([field, issues]) => (
                 <option value={field} key={field}>
                   {columnLabel(field)} · {issues.length.toLocaleString()} 处待核对
                 </option>
@@ -484,7 +499,7 @@ export function CleaningComparison({
           <button
             type="button"
             disabled={locked || !selectedIssues}
-            onClick={() => {
+            onClick={/* 点击时，更新batchSelection，打开模态窗口。 */ () => {
               setBatchSelection(selectedIssues)
               batchDialog.current?.showModal()
             }}
@@ -503,9 +518,9 @@ export function CleaningComparison({
             <select
               aria-label="选择核对批次"
               value={selectedBatch}
-              onChange={(event) => setActiveBatch(event.currentTarget.value)}
+              onChange={/* 输入或选择改变时，更新activeBatch。 */ (event) => setActiveBatch(event.currentTarget.value)}
             >
-              {[...batchGroups].map(([batch, group], index) => (
+              {[...batchGroups].map(/* 转换 [...batchGroups] 中的每一项，生成下拉选项。 */ ([batch, group], index) => (
                 <option key={batch} value={batch}>
                   {columnLabel(group.column)} · 批次 {index + 1} · {group.count.toLocaleString()} 处
                 </option>
@@ -514,7 +529,7 @@ export function CleaningComparison({
           )}
           <strong>✓ {columnLabel(batchGroup.column)}列本批已核对 {batchGroup.count.toLocaleString()} 处</strong>
           <span>原值已保留</span>
-          <button type="button" className="secondary" disabled={locked} onClick={() => void restore('', selectedBatch)}>
+          <button type="button" className="secondary" disabled={locked} onClick={/* 点击时，针对选定差异恢复原值。 */ () => void restore('', selectedBatch)}>
             撤回本批核对
           </button>
         </div>
@@ -529,7 +544,7 @@ export function CleaningComparison({
             <button
               className="secondary"
               disabled={currentPage === 0}
-              onClick={() => {
+              onClick={/* 点击时，更新页码，切换视图时重置滚动位置。 */ () => {
                 setPage(currentPage - 1)
                 resetScroll()
               }}
@@ -539,7 +554,7 @@ export function CleaningComparison({
             <button
               className="secondary"
               disabled={currentPage + 1 === totalPages}
-              onClick={() => {
+              onClick={/* 点击时，更新页码，切换视图时重置滚动位置。 */ () => {
                 setPage(currentPage + 1)
                 resetScroll()
               }}
@@ -590,8 +605,8 @@ export function CleaningComparison({
         ref={dialog}
         className="jx-clean-correction"
         aria-labelledby="clean-correction-title"
-        onCancel={(event) => { if (locked) event.preventDefault() }}
-        onClose={() => setEditing(undefined)}
+        onCancel={/* 写入期间阻止关闭修正窗口。 */ (event) => { if (locked) event.preventDefault() }}
+        onClose={/* 窗口关闭后，更新editing。 */ () => setEditing(undefined)}
       >
         {editing && (
           <CorrectionForm
@@ -600,9 +615,9 @@ export function CleaningComparison({
             value={editing.value}
             error={editing.error}
             locked={locked}
-            onChange={(value) => setEditing({ ...editing, value, error: '' })}
-            onCancel={() => dialog.current?.close()}
-            onSubmit={() => {
+            onChange={/* 输入或选择改变时，更新editing。 */ (value) => setEditing({ ...editing, value, error: '' })}
+            onCancel={/* 取消时，关闭当前资源。 */ () => dialog.current?.close()}
+            onSubmit={/* 提交表单时，通知调用方执行 onCorrect，关闭当前资源。 */ () => {
               try {
                 onCorrect(editing.issue, editing.value)
                 dialog.current?.close()
@@ -620,8 +635,8 @@ export function CleaningComparison({
         ref={batchDialog}
         className="jx-clean-correction"
         aria-labelledby="clean-batch-review-title"
-        onCancel={(event) => { if (locked) event.preventDefault() }}
-        onClose={() => setBatchSelection(undefined)}
+        onCancel={/* 批量处理期间阻止关闭确认窗口。 */ (event) => { if (locked) event.preventDefault() }}
+        onClose={/* 窗口关闭后，更新batchSelection。 */ () => setBatchSelection(undefined)}
       >
         {batchSelection && (
           <>
@@ -632,10 +647,10 @@ export function CleaningComparison({
             </p>
             <p className="jx-clean-tip">确认后，这批异常移入「已核对」，原值保留。后续检出的异常仍会提示。</p>
             <div className="button-row">
-              <button type="button" className="secondary" disabled={locked} onClick={() => batchDialog.current?.close()}>
+              <button type="button" className="secondary" disabled={locked} onClick={/* 点击时，关闭当前资源。 */ () => batchDialog.current?.close()}>
                 取消
               </button>
-              <button type="button" disabled={locked} onClick={() => void confirmBatch()}>
+              <button type="button" disabled={locked} onClick={/* 点击时，确认当前批次的处理结果。 */ () => void confirmBatch()}>
                 确认 {batchSelection.length.toLocaleString()} 处
               </button>
             </div>

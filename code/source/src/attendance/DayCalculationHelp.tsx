@@ -5,15 +5,17 @@ import './day-calculation-help.css'
 
 import { dayMetricColumns, hourMetricColumns } from '../domain/attendance-workbench/report-metrics'
 
+/** 按当前报表展示天数或工时的字段口径。 */
 export function DayCalculationHelp({ kind = 'days' }: { kind?: 'days' | 'hours' }) {
   const metrics = (kind === 'days' ? dayMetricColumns : hourMetricColumns).slice(3)
   const title = kind === 'days' ? '天数计算说明' : '工时计算说明'
   const dialog = useRef<HTMLDialogElement>(null)
+  /** 关闭计算说明。 */
   const close = () => dialog.current?.close()
   return (
     <>
       <button type="button" className="secondary" aria-haspopup="dialog"
-        onClick={() => dialog.current?.showModal()}>
+        onClick={/* 点击时，打开模态窗口。 */ () => dialog.current?.showModal()}>
         计算说明
       </button>
       <dialog ref={dialog} className={'attendance-days-help' + (kind === 'hours' ? ' attendance-hours-help' : ' attendance-day-scenarios')} aria-labelledby={kind + "-calculation-help-title"} role="dialog">
@@ -26,7 +28,7 @@ export function DayCalculationHelp({ kind = 'days' }: { kind?: 'days' | 'hours' 
             {kind === 'hours' && <p className="hours-help-example-context">示例按09:00—18:00、午休12:00—13:00编写，实际以当前规则和登记为准。</p>}
             <table>
               <thead><tr><th scope="col">指标</th><th scope="col">计算方式</th></tr></thead>
-              <tbody>{metrics.map(metric => (
+              <tbody>{metrics.map(/* 逐项展示天数指标的统计单位和口径。 */ metric => (
                 <tr key={metric.key}><th scope="row" className={'metric-heading ' + (metric.anomaly ? 'metric-anomaly' : metric.tier ? 'metric-tier-' + metric.tier + ' metric-help-level-' + metric.tier : '')}>{metric.label}</th><td>{kind === 'hours' ? <>
                   {metric.key === 'rest' ? <strong>{hourCalculationCopy[metric.key]?.text ?? metric.help}</strong> : hourCalculationCopy[metric.key]?.text ?? metric.help}
                   {hourCalculationCopy[metric.key]?.example && <span className="hours-help-example">例：{hourCalculationCopy[metric.key].example}</span>}

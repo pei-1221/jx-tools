@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { TableFormat } from './domain/spreadsheet'
 
+/** 展示表格导出操作及进行状态。 */
 export function TableExport({
   label,
   disabled,
@@ -17,12 +18,12 @@ export function TableExport({
         aria-label="导出文件格式"
         value={format}
         disabled={disabled}
-        onChange={(event) => setFormat(event.target.value as TableFormat)}
+        onChange={/* 输入或选择改变时，更新format。 */ (event) => setFormat(event.target.value as TableFormat)}
       >
         <option value="xlsx">XLSX</option>
         <option value="csv">CSV</option>
       </select>
-      <button type="button" disabled={disabled} onClick={() => onExport(format)}>
+      <button type="button" disabled={disabled} onClick={/* 点击时，通知调用方执行 onExport。 */ () => onExport(format)}>
         {label} {format.toUpperCase()}
       </button>
     </div>

@@ -1,20 +1,23 @@
 import type { AttendanceWorkspace, SourcePunch } from './types.ts'
 import { validDate } from './time.ts'
 
+/** 校验保存的卡点是否具备来源、员工和有效的当日秒数，供项目恢复与审计检查复用。 */
 function validPunch(value: unknown): value is SourcePunch {
   if (!value || typeof value !== 'object') return false
   const p = value as SourcePunch
-  return ['id', 'employee', 'date', 'cell', 'raw'].every((key) =>
+  return ['id', 'employee', 'date', 'cell', 'raw'].every(/* 验证来源卡所需的文本字段，防止恢复缺少原始定位信息的选择。 */ (key) =>
     typeof p[key as keyof SourcePunch] === 'string') && !!p.id && !!p.employee &&
     validDate(p.date) && Number.isInteger(p.seconds) && p.seconds >= 0 && p.seconds < 86400 &&
     (p.manual === undefined || typeof p.manual === 'boolean')
 }
 
+/** 按来源、员工日期、时刻及人工标识逐项检查，两条记录须代表同一次打卡。 */
 export function samePunch(a: SourcePunch, b: SourcePunch): boolean {
   return a.id === b.id && a.employee === b.employee && a.date === b.date &&
     a.seconds === b.seconds && a.cell === b.cell && a.raw === b.raw && !!a.manual === !!b.manual
 }
 
+/** 校验人工取卡及审计记录的模式、去重、员工日期和前后快照，异常数据会阻止恢复。 */
 export function validatePunchOverrides(w: AttendanceWorkspace): void {
   const seen = new Set<string>()
   if ((w.punchOverrides !== undefined && !Array.isArray(w.punchOverrides)) ||
@@ -35,7 +38,7 @@ export function validatePunchOverrides(w: AttendanceWorkspace): void {
   for (const entry of w.punchAudit ?? []) {
     if (typeof entry.at !== 'string' || !Number.isFinite(Date.parse(entry.at)) ||
         !['选卡', '恢复自动'].includes(entry.action) ||
-        ![entry.before, entry.after].every((p) => p === null || (validPunch(p) &&
+        ![entry.before, entry.after].every(/* 审计快照可为空；保存的快照必须与该审计记录的员工和日期一致。 */ (p) => p === null || (validPunch(p) &&
           p.employee === entry.employee && p.date === entry.date))) throw Error('手工取卡审核记录无效。')
   }
 }

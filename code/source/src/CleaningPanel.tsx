@@ -6,6 +6,7 @@ import { emptyCleaningDraft, manualCorrectionVersion } from './domain/project'
 import type { CleaningDraft, CleaningState, DataVersion } from './domain/project'
 import type { Cell, TableFormat } from './domain/spreadsheet'
 
+/** 连接清洗配置、预览和项目结果保存。 */
 export function CleaningPanel({
   input,
   state,
@@ -37,14 +38,14 @@ export function CleaningPanel({
   const returnCancel = useRef<HTMLButtonElement>(null)
   const returnConfirm = useRef<HTMLButtonElement>(null)
   const showReturn = returnOpen && !!result
-  useLayoutEffect(() => {
+  useLayoutEffect(/* 返回确认弹窗打开时将背景设为不可操作，同时把焦点移到取消按钮。 */ () => {
     if (!showReturn) return
     const app = document.getElementById('root')
     const trigger = returnTrigger.current
     const wasInert = app?.inert ?? false
     if (app) app.inert = true
     returnCancel.current?.focus({ preventScroll: true })
-    return () => {
+    return /* 退出当前作用域时，将焦点移到目标控件。 */ () => {
       if (app) app.inert = wasInert
       if (trigger?.isConnected) trigger.focus({ preventScroll: true })
     }
@@ -52,10 +53,11 @@ export function CleaningPanel({
   const hasManualPreview = previewed && !!edits.length &&
     state.config.trimColumn === -1 && !state.config.deduplicate
   const preview = useMemo(
+    /** 按依赖缓存计算结果，按hasManualPreview选择对应结果。 */
     () => hasManualPreview ? manualCorrectionVersion(input, edits, reason) : undefined,
     [hasManualPreview, input, edits, reason]
   )
-  const editRows = useMemo(() => {
+  const editRows = useMemo(/* 按依赖缓存计算结果，返回数据行。 */ () => {
     if (!edits.length) return input.rows
     const rows = [...input.rows]
     for (const edit of edits) {
@@ -71,23 +73,25 @@ export function CleaningPanel({
     : (preview ? '预览修改' : '编辑单元格')
   const fieldsDisabled = busy || !!preview || !!result
   const canEdit = editing && !fieldsDisabled
-  const changeRows = edits.map(({ row, column, value }) => [
+  const changeRows = edits.map(/* 把手工修改展开为原始行号、列名、旧值、新值，便于用户核对。 */ ({ row, column, value }) => [
     input.sourceRows[row - 1] || row + 1,
     String(input.rows[0][column] ?? '') || '第 ' + (column + 1) + ' 列',
     input.rows[row][column] ?? null,
     value,
   ])
 
+  /** 根据当前规则生成待核对的清洗预览。 */
   function makePreview() {
     if (!reason.trim()) {
       setError('请填写人工修正说明。')
       return
     }
-    onDraft((current) => ({ ...current, previewed: true }))
+    onDraft(/* 响应 onDraft，组装包含previewed的记录。 */ (current) => ({ ...current, previewed: true }))
     setEditing(false)
     setError('')
   }
 
+  /** 确认预览后将清洗结果应用到项目。 */
   async function applyPreview(data: DataVersion) {
     try {
       await onApply(data, state)
@@ -108,7 +112,7 @@ export function CleaningPanel({
         <TableExport
           label="导出当前工作表为"
           disabled={busy || !!preview || !!edits.length || !displayed.length}
-          onExport={(format) => onExport(displayed, format)}
+          onExport={/* 确认导出时，通知调用方执行 onExport。 */ (format) => onExport(displayed, format)}
         />
       </div>
       <ol className="cleaning-steps">
@@ -131,7 +135,7 @@ export function CleaningPanel({
                 type="checkbox"
                 checked={editing}
                 disabled={fieldsDisabled}
-                onChange={(event) => setEditing(event.target.checked)}
+                onChange={/* 输入或选择改变时，更新editing。 */ (event) => setEditing(event.target.checked)}
               />
               编辑数据单元格
             </label>
@@ -141,9 +145,9 @@ export function CleaningPanel({
               <input
                 value={result?.operation?.reason ?? reason}
                 disabled={fieldsDisabled}
-                onChange={(event) => {
+                onChange={/* 输入或选择改变时，通知调用方执行 onDraft。 */ (event) => {
                   const reason = event.target.value
-                  onDraft((current) => ({ ...current, reason, previewed: false }))
+                  onDraft(/* 响应 onDraft，组装包含原因、previewed的记录。 */ (current) => ({ ...current, reason, previewed: false }))
                 }}
                 placeholder="例如：对照凭证修正金额"
               />
@@ -156,7 +160,7 @@ export function CleaningPanel({
             <button
               type="button"
               disabled={busy || !preview}
-              onClick={() => { if (preview) void applyPreview(preview) }}
+              onClick={/* 点击时，确认预览后将清洗结果应用到项目。 */ () => { if (preview) void applyPreview(preview) }}
             >
               确认保存
             </button>
@@ -169,7 +173,7 @@ export function CleaningPanel({
               type="button"
               aria-haspopup="dialog"
               disabled={!result}
-              onClick={() => setReturnOpen(true)}
+              onClick={/* 点击时，更新returnOpen为真。 */ () => setReturnOpen(true)}
             >
               返回清洗
             </button>
@@ -192,7 +196,7 @@ export function CleaningPanel({
                 className="secondary manual-preview-back"
                 type="button"
                 disabled={busy}
-                onClick={() => onDraft((current) => ({ ...current, previewed: false }))}
+                onClick={/* 点击时，通知调用方执行 onDraft。 */ () => onDraft(/* 响应 onDraft，组装包含previewed的记录。 */ (current) => ({ ...current, previewed: false }))}
               >
                 返回调整
               </button>
@@ -212,9 +216,10 @@ export function CleaningPanel({
             rows={canEdit && input.footerRows ? displayed.slice(0, -input.footerRows) : displayed}
             onEdit={
               canEdit
-                ? (row, column, value) => {
-                    onDraft((current) => {
+                ? /* 通知调用方执行 onDraft。 */ (row, column, value) => {
+                    onDraft(/* 响应 onDraft，组装包含previewed、edits的记录。 */ (current) => {
                       const other = current.edits.filter(
+                        /** 保留满足“行不等于行或列不等于列”的记录。 */
                         (edit) => edit.row !== row || edit.column !== column
                       )
                       return {
@@ -240,7 +245,7 @@ export function CleaningPanel({
             aria-modal="true"
             aria-labelledby="manual-return-title"
             aria-describedby="manual-return-message"
-            onKeyDown={(event) => {
+            onKeyDown={/* 按键时，更新returnOpen为假，将焦点移到目标控件。 */ (event) => {
               if (event.key === 'Escape') {
                 event.preventDefault()
                 setReturnOpen(false)
@@ -257,10 +262,10 @@ export function CleaningPanel({
               ? '正在保存修改，保存完成后即可返回清洗。'
               : '修改已保存。返回后，将使用修改后的数据继续清洗。'}</p>
             <div className="button-row">
-              <button ref={returnCancel} className="secondary" type="button" onClick={() => setReturnOpen(false)}>
+              <button ref={returnCancel} className="secondary" type="button" onClick={/* 点击时，更新returnOpen为假。 */ () => setReturnOpen(false)}>
                 取消
               </button>
-              <button ref={returnConfirm} type="button" disabled={busy} onClick={() => {
+              <button ref={returnConfirm} type="button" disabled={busy} onClick={/* 点击时，更新returnOpen为假，通知调用方执行 onReturnToCleaning。 */ () => {
                 setReturnOpen(false)
                 onReturnToCleaning()
               }}>

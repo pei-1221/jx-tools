@@ -27,19 +27,21 @@ const groups = [
   },
 ]
 
+/** 在类型字段旁解释各记录类型的适用场景。 */
 export function RecordTypeHelp() {
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const titleId = useId()
+  /** 关闭类型说明。 */
   const close = () => dialog.current?.close()
   return <>
     <button ref={trigger} type="button" className="record-type-help-trigger" aria-haspopup="dialog"
-      onClick={() => dialog.current?.showModal()}>ⓘ 使用说明</button>
+      onClick={/* 点击时，打开模态窗口。 */ () => dialog.current?.showModal()}>ⓘ 使用说明</button>
     {createPortal(
       <dialog ref={dialog} className="record-type-help-dialog" aria-labelledby={titleId}
-        onClose={event => { event.stopPropagation(); trigger.current?.focus({ preventScroll: true }) }}
-        onCancel={event => event.stopPropagation()}
-        onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
+        onClose={/* 窗口关闭后，将焦点移到目标控件。 */ event => { event.stopPropagation(); trigger.current?.focus({ preventScroll: true }) }}
+        onCancel={/* 取消时，阻止当前事件继续冒泡。 */ event => event.stopPropagation()}
+        onPointerDown={/* 按下指针时，阻止当前事件继续冒泡。 */ event => event.stopPropagation()} onClick={/* 点击时，阻止当前事件继续冒泡。 */ event => event.stopPropagation()}>
         <div className="record-type-help-frame">
           <header>
             <h2 id={titleId}>类型使用说明</h2>
@@ -49,9 +51,9 @@ export function RecordTypeHelp() {
             <table>
               <colgroup><col className="record-type-help-name" /><col /><col className="record-type-help-example" /></colgroup>
               <thead><tr><th scope="col">类型</th><th scope="col">什么时候选</th><th scope="col">填写示例</th></tr></thead>
-              {groups.map(group => <tbody key={group.title}>
+              {groups.map(/* 转换 groups 中的每一项，生成tbody 组件。 */ group => <tbody key={group.title}>
                 <tr className="record-type-help-group"><th colSpan={3} scope="rowgroup">{group.title}</th></tr>
-                {group.rows.map(([type, use, example]) => <tr key={type}>
+                {group.rows.map(/* 将每种补充记录的用途和实例对应到同一行。 */ ([type, use, example]) => <tr key={type}>
                   <th scope="row">{type}</th><td>{use}</td><td>{example}</td>
                 </tr>)}
               </tbody>)}

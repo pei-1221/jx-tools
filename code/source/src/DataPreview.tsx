@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Cell } from './domain/spreadsheet'
 
+/** 按传入表头和数据行显示表格预览。 */
 export function DataPreview({
   rows,
   caption = true,
@@ -32,7 +33,7 @@ export function DataPreview({
         <table>
           <thead>
             <tr>
-              {rows[0]?.map((cell, column) => (
+              {rows[0]?.map(/* 转换 rows[0] 中的每一项，生成列标题。 */ (cell, column) => (
                 <th key={column} scope="col">
                   {String(cell ?? '') || '无标题'}
                 </th>
@@ -40,9 +41,9 @@ export function DataPreview({
             </tr>
           </thead>
           <tbody>
-            {rows.slice(start, start + pageSize).map((row, offset) => (
+            {rows.slice(start, start + pageSize).map(/* 按页显示数据，保留整张表中的原始位置供定位。 */ (row, offset) => (
               <tr key={start + offset}>
-                {(rows[0] ?? []).map((_, column) => {
+                {(rows[0] ?? []).map(/* 按表头顺序渲染该行单元格，交由已注册的格式化逻辑显示。 */ (_, column) => {
                   const cell = row[column] ?? null
                   return (
                     <td key={column}>
@@ -50,7 +51,7 @@ export function DataPreview({
                         <input
                           aria-label={`第 ${start + offset + 1} 行第 ${column + 1} 列`}
                           value={String(cell ?? '')}
-                          onChange={(event) =>
+                          onChange={/* 输入或选择改变时，通知调用方执行 onEdit。 */ (event) =>
                             onEdit(start + offset, column, event.target.value)
                           }
                         />
@@ -73,7 +74,7 @@ export function DataPreview({
             className="secondary"
             type="button"
             disabled={currentPage === 0}
-            onClick={() => setPage(currentPage - 1)}
+            onClick={/* 点击时，更新页码。 */ () => setPage(currentPage - 1)}
           >
             上一页
           </button>
@@ -81,7 +82,7 @@ export function DataPreview({
             className="secondary"
             type="button"
             disabled={currentPage === lastPage}
-            onClick={() => setPage(currentPage + 1)}
+            onClick={/* 点击时，更新页码。 */ () => setPage(currentPage + 1)}
           >
             下一页
           </button>

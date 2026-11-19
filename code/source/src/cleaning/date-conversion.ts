@@ -3,9 +3,11 @@ import { validDate } from '../domain/dates.ts'
 import type { Cell } from '../domain/spreadsheet.ts'
 import type { CleaningStep } from './types.ts'
 
+/** 为日期组成部分补足位数。 */
 const pad = (value: number) => String(value).padStart(2, '0')
 
 /** Explicit column operation; never infer a century, date order or timezone. */
+/** 识别支持的日期输入并统一输出格式。 */
 export function normalizeCleaningDate(cell: Cell, step: CleaningStep, date1904: boolean): Cell {
   if (cell === null || cell === '') return cell
   let year: number,
@@ -14,8 +16,8 @@ export function normalizeCleaningDate(cell: Cell, step: CleaningStep, date1904: 
     time = ''
   const text = String(cell)
     .trim()
-    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-    .replace(/[／．－：]/g, (c) => ({ '／': '/', '．': '.', '－': '-', '：': ':' })[c]!)
+    .replace(/[０-９]/g, /* 将全角数字还原为半角后再解析中文日期。 */ (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[／．－：]/g, /* 为当前匹配生成替换内容，读取({ '／': '/', '．': '.', '－': '-', '：': ':' })[c]。 */ (c) => ({ '／': '/', '．': '.', '－': '-', '：': ':' })[c]!)
   const compact = /^(\d{4})(\d{2})(\d{2})$/.exec(text)
   if (compact && step.dateInput !== 'excel') {
     ;[, year, month, day] = compact.map(Number)

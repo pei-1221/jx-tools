@@ -12,6 +12,7 @@ type CleaningHistoryEntry = {
   replayed: boolean
 }
 
+/** 按历史版本重建各步骤的结果关系。 */
 export function replayStepVersions(targetId: string, entries: ReadonlyMap<string, CleaningHistoryEntry>) {
   const batches: number[][] = []
   let entry = entries.get(targetId)
@@ -22,20 +23,21 @@ export function replayStepVersions(targetId: string, entries: ReadonlyMap<string
   return batches.reverse().flat()
 }
 
+/** 按项目来源整理清洗版本历史。 */
 export function cleaningVersionHistory(versions: Array<{ data: DataVersion; number: number }>) {
   const lastByInput = new Map<string, { signatures: string[]; stepVersions: number[] }>()
   const entries = new Map<string, CleaningHistoryEntry>()
-  return versions.map(({ data, number }) => {
+  return versions.map(/* 为每个保存的数据版本生成历史标签和流程说明。 */ ({ data, number }) => {
     const config = (data.kind === 'cleaning' ? data.operation?.config : undefined) as {
       pipeline?: unknown
       replayVersionId?: unknown
       replayPrefixLength?: unknown
     } | undefined
     const pipeline = config?.pipeline
-    const steps: CleaningStep[] = Array.isArray(pipeline) && pipeline.every((step) =>
+    const steps: CleaningStep[] = Array.isArray(pipeline) && pipeline.every(/* 检查历史步骤是否保留有效标识、操作类型和配置。 */ (step) =>
       step && typeof step.id === 'string' && cleaningOperations.includes(step.operation) && Array.isArray(step.columns)
     ) ? pipeline : []
-    const signatures = steps.map((step) => JSON.stringify(step))
+    const signatures = steps.map(/* 转换 steps 中的每一项，序列化数据。 */ (step) => JSON.stringify(step))
     const previous = data.parentId ? lastByInput.get(data.parentId) : undefined
     const replayed = typeof config?.replayVersionId === 'string' && entries.has(config.replayVersionId)
     const replayVersions = replayed ? replayStepVersions(config.replayVersionId as string, entries) : []
@@ -49,7 +51,7 @@ export function cleaningVersionHistory(versions: Array<{ data: DataVersion; numb
     }
     if (shared === signatures.length) shared = 0
     const priorVersions = replayed ? replayVersions : previous?.stepVersions
-    const stepVersions = signatures.map((_, index) => index < shared ? priorVersions![index] : number)
+    const stepVersions = signatures.map(/* 转换 signatures 中的每一项，按索引小于shared选择对应结果。 */ (_, index) => index < shared ? priorVersions![index] : number)
     if (data.parentId && steps.length) lastByInput.set(data.parentId, { signatures, stepVersions })
 
     const savedSteps = steps.slice(shared)

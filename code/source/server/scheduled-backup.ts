@@ -15,7 +15,7 @@ try {
   const target=join(root,`jx-${type}-${tag}.sqlite`)
   execFileSync(process.execPath,[fileURLToPath(new URL('./backup.ts',import.meta.url)),'backup',resolve(source),target],{stdio:'pipe'})
   // Rotate only managed filenames after a successful new consistent snapshot.
-  const files=readdirSync(root).filter(f=>new RegExp('^jx-'+type+'-\\d{4}-[0-9TZ-]+\\.sqlite$').test(f)).sort().reverse()
+  const files=readdirSync(root).filter(/* 按当前周期的受管文件名筛选备份，供保留份数轮转。 */ f=>new RegExp('^jx-'+type+'-\\d{4}-[0-9TZ-]+\\.sqlite$').test(f)).sort().reverse()
   for(const f of files.slice(type==='daily'?7:4))unlinkSync(join(root,f))
   if(type==='daily')store.put('maintenance','backup',{at:Date.now(),size:statSync(target).size,integrity:true,offsiteVerified:false})
  }

@@ -13,6 +13,7 @@ import type {
 } from '../domain/attendance-workbench/types'
 
 /** Native modal supplies focus trapping, Escape and focus restoration. */
+/** 显示指定员工的逐日工时和选定日期的核对信息。 */
 export function HoursDrawer({
   open,
   onClose,
@@ -47,6 +48,7 @@ export function HoursDrawer({
   const dialog = useRef<HTMLDialogElement>(null)
   const pointerStartedOutside = useRef(false)
   const auditPane = useRef<HTMLDivElement>(null)
+  /** 判断操作位置是否落在指定区域外。 */
   function isOutside({ clientX, clientY }: Pick<MouseEvent, 'clientX' | 'clientY'>) {
     const bounds = dialog.current?.getBoundingClientRect()
     return !!bounds && (
@@ -54,7 +56,7 @@ export function HoursDrawer({
       clientY < bounds.top || clientY >= bounds.bottom
     )
   }
-  useEffect(() => {
+  useEffect(/* 同步组件与外部状态，关闭当前资源，打开模态窗口。 */ () => {
     const node = dialog.current
     if (!open) {
       if (node?.open) node.close()
@@ -63,22 +65,23 @@ export function HoursDrawer({
     if (!node?.open) node?.showModal()
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    return () => {
+    return /* 退出当前作用域时，更新overflow。 */ () => {
       document.body.style.overflow = previousOverflow
     }
   }, [open])
-  useEffect(() => {
+  useEffect(/* 打开抽屉或切换员工日期时将打卡核对区滚回顶部。 */ () => {
     if (open && auditPane.current) auditPane.current.scrollTop = 0
   }, [open, selected.employee, selected.date])
-  const employee = source.employees.find((e) => e.id === selected.employee)!
+  const employee = source.employees.find(/* 查找首个满足“标识等于选中项的员工”的记录。 */ (e) => e.id === selected.employee)!
   const reports = makeAttendanceReports(source, results, month, workspace)
-  const employeeMetrics = reports.hourMetrics.rows.find(row => row.id === employee.id)!
+  const employeeMetrics = reports.hourMetrics.rows.find(/* 查找首个满足“行的标识等于员工的标识”的记录。 */ row => row.id === employee.id)!
   const employeeDays = results.filter(
+    /** 保留满足“当天结果的员工等于选中项的员工”的记录。 */
     (day) => day.employee === selected.employee
   )
   const fullRows = [
     reports.detailRows[0],
-    ...reports.detailRows.slice(1).filter((r) => r[0] === selected.employee),
+    ...reports.detailRows.slice(1).filter(/* 保留满足“r[0]等于选中项的员工”的记录。 */ (r) => r[0] === selected.employee),
   ]
   const rows = compactDailyHours(fullRows, employeeDays)
   return (
@@ -87,10 +90,10 @@ export function HoursDrawer({
       className="hours-drawer"
       aria-labelledby="hours-drawer-title"
       onClose={onClose}
-      onPointerDown={(event) => {
+      onPointerDown={/* 按下指针时，判断操作位置是否落在指定区域外。 */ (event) => {
         pointerStartedOutside.current = isOutside(event)
       }}
-      onClick={(event) => {
+      onClick={/* 点击时，判断操作位置是否落在指定区域外，通知调用方执行 onClose。 */ (event) => {
         if (pointerStartedOutside.current && isOutside(event)) onClose()
         pointerStartedOutside.current = false
       }}
@@ -103,7 +106,7 @@ export function HoursDrawer({
             {' · 应出勤 ' +
               employeeMetrics.expected +
               'h · 认可工时 ' +
-              hours(employeeDays.reduce((s, d) => s + d.recognizedSeconds, 0)) +
+              hours(employeeDays.reduce(/* 累计 employeeDays 中的每一项，合并 s 和 recognizedSeconds。 */ (s, d) => s + d.recognizedSeconds, 0)) +
               'h'}
           </p>
         </div>
@@ -124,7 +127,7 @@ export function HoursDrawer({
             key={selected.employee}
             rows={rows}
             pageSize={31}
-            renderCell={(row, column, cell) =>
+            renderCell={/* 按列等于0选择对应结果。 */ (row, column, cell) =>
               column === 0 ? (
                 <button
                   className={
@@ -133,9 +136,10 @@ export function HoursDrawer({
                   }
                   aria-current={selected.date === cell ? 'date' : undefined}
                   disabled={busy}
-                  onClick={() =>
+                  onClick={/* 点击时，通知调用方执行 onSelect。 */ () =>
                     onSelect(
                       results.find(
+                        /** 查找首个满足“员工等于选中项的员工且日期等于cell”的记录。 */
                         (d) =>
                           d.employee === selected.employee && d.date === cell
                       )!
@@ -147,7 +151,7 @@ export function HoursDrawer({
               ) : String(rows[0][column]).includes('状态') ? (
                 <SessionBadge
                   session={
-                    employeeDays.find((day) => day.date === rows[row][0])!
+                    employeeDays.find(/* 查找首个满足“当天结果的日期等于rows[row][0]”的记录。 */ (day) => day.date === rows[row][0])!
                       .sessions[column === 3 ? 1 : 0]
                   }
                   workspace={workspace}
@@ -178,6 +182,7 @@ export function HoursDrawer({
             receipt={receipt}
             onNext={
               results.some(
+                /** 寻找另一项待核对结果供连续审核。 */
                 (day) =>
                   day.pending &&
                   (day.employee !== selected.employee ||
@@ -193,14 +198,14 @@ export function HoursDrawer({
           >
             <summary>当前日期的完整明细与来源</summary>
             <dl>
-              {reports.detailRows[0].map((heading, column) => (
+              {reports.detailRows[0].map(/* 按当前明细表表头逐列展示员工的工时依据。 */ (heading, column) => (
                 <div key={column}>
                   <dt>{String(heading)}</dt>
                   <dd>
                     {String(
                       fullRows
                         .slice(1)
-                        .find((row) => row[3] === selected.date)?.[column] ?? ''
+                        .find(/* 查找首个满足“row[3]等于选中项的日期”的记录。 */ (row) => row[3] === selected.date)?.[column] ?? ''
                     ) || '—'}
                   </dd>
                 </div>

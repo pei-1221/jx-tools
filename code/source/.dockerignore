@@ -8,5 +8,6 @@
 !deploy/admin-cloudbase.Dockerfile
 !dist/
 !dist/index.html
+!dist/SERVER-THIRD-PARTY-LICENSES.txt
 !dist/assets/
 !dist/assets/*

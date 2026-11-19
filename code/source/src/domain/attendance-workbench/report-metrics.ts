@@ -8,6 +8,7 @@ import type { Interval } from './time.ts'
 import type { Cell } from '../spreadsheet.ts'
 
 export type MetricColumn = { key: string; label: string; tier?: 1 | 2 | 3; parent?: string; anomaly?: boolean; defaultVisible?: boolean; help: string }
+/** 定义报表字段及其层级信息。 */
 const col = (key: string, label: string, help: string, extra: Partial<MetricColumn> = {}): MetricColumn => ({ key, label, help, ...extra })
 const identity = [col('id', '工号', '源表员工工号。'), col('name', '姓名', '源表员工姓名。'), col('department', '部门', '源表员工部门。')]
 export const hourMetricColumns: MetricColumn[] = [
@@ -22,7 +23,7 @@ export const hourMetricColumns: MetricColumn[] = [
   col('weekdayBusiness', '工作日因公外出认可(h)', '规则日历工作日认可的因公外出工时。', { tier: 3, parent: 'business' }),
   col('restBusiness', '休息日因公外出认可(h)', '规则日历休息日，经确认安排后认可的因公外出工时。', { tier: 3, parent: 'business' }),
   col('leave', '休假合计(h)', '一般请假、年假、调休、病假、事假、其他假六项之和。', { tier: 1 }),
-  ...leaveTypes.map((type, i) => col('leave' + i, (type === '请假' ? '一般请假' : type) + '(h)', '按已登记' + type + '与该员工有效工作时段的交集计算，排除午休。已确认改变个人安排的记录沿用现有审核口径。', { tier: 2, parent: 'leave' })),
+  ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，定义报表字段及其层级信息。 */ (type, i) => col('leave' + i, (type === '请假' ? '一般请假' : type) + '(h)', '按已登记' + type + '与该员工有效工作时段的交集计算，排除午休。已确认改变个人安排的记录沿用现有审核口径。', { tier: 2, parent: 'leave' })),
   col('rest', '安排休息(h)', '仅统计规则工作时段内人工确认的休息，周末等日历休息不计入；按规则排除午休。', { tier: 1 }),
   col('absence', '登记旷工(h)', '人工登记旷工覆盖的有效工作时长；缺卡不自动认定为旷工。', { tier: 1, anomaly: true }),
   col('unknown', '未确认(h)', '因缺卡、无效取卡或依据变更等尚不能确认的应工作时段，扣除已登记安排；不直接用应出勤减认可倒算。', { tier: 1, anomaly: true }),
@@ -38,7 +39,7 @@ export const dayMetricColumns: MetricColumn[] = [
   col('punchDays', '打卡出勤天数', '出勤天数中除因公外出外的已确认出勤半天，包含已批准部分休息后的有效出勤。', { tier: 2, parent: 'attendance' }),
   col('business', '因公外出天数', '因公外出完整覆盖半天计0.5天，已包含在出勤天数中。', { tier: 2, parent: 'attendance' }),
   col('leave', '休假合计天数', '一般请假、年假、调休、病假、事假、其他假六项之和。', { tier: 1 }),
-  ...leaveTypes.map((type, i) => col('leave' + i, (type === '请假' ? '一般请假' : type) + '天数', type + '记录完整覆盖一个半天计0.5天；混合或部分覆盖暂不强行归类。', { tier: 2, parent: 'leave' })),
+  ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，定义报表字段及其层级信息。 */ (type, i) => col('leave' + i, (type === '请假' ? '一般请假' : type) + '天数', type + '记录完整覆盖一个半天计0.5天；混合或部分覆盖暂不强行归类。', { tier: 2, parent: 'leave' })),
   col('rest', '休息天数', '日历休息或人工安排休息，整半天无需出勤计0.5天。与工时表安排休息范围不同，不能直接乘日工时。', { tier: 1 }),
   col('absence', '登记旷工天数', '人工登记旷工完整覆盖半天计0.5天；缺卡不自动认定旷工。', { tier: 1, anomaly: true }),
   col('unknown', '待确认天数', '尚无法明确归类的半天数×0.5，归类前不再计入出勤、休假等其他分类。', { tier: 1, anomaly: true }),
@@ -46,20 +47,23 @@ export const dayMetricColumns: MetricColumn[] = [
   col('earlyCount', '早退次数', '按员工和日期统计；当天有已认定早退记1次，同一天多个时段早退只计1次。当天同时迟到、早退则各计1次，不参与天数分类相加。', { tier: 1, anomaly: true }),
   col('pending', '待核对天数', '当日存在待核对事项记1天；同一天多个问题去重。与待确认可能重合，不参与分类相加。', { tier: 2, anomaly: true }),
 ]
+/** 根据展开状态计算当前可见列。 */
 export function visibleMetricColumns(columns: MetricColumn[], expanded: boolean, opened: string[]): MetricColumn[] {
-  return columns.filter(c => !c.tier || c.tier === 1 || c.defaultVisible || (expanded && (c.tier === 2 || opened.includes(c.parent ?? ''))))
+  return columns.filter(/* 保留一级字段和默认可见字段，展开后按层级显示子列。 */ c => !c.tier || c.tier === 1 || c.defaultVisible || (expanded && (c.tier === 2 || opened.includes(c.parent ?? ''))))
 }
 export type MetricValues = Record<string, number | string>
 export type MetricReport = { columns: MetricColumn[]; rows: MetricValues[]; total: MetricValues }
-const span = (d: DayResult, types: readonly string[]): Interval[] => d.notes.filter(n => types.includes(n.type)).map(n => [seconds(n.start), seconds(n.end)])
+/** 按补充记录类型提取起止时间组成的区间。 */
+const span = (d: DayResult, types: readonly string[]): Interval[] => d.notes.filter(/* 保留满足“types包含类型”的记录。 */ n => types.includes(n.type)).map(/* 把符合指定类型的补充登记换算为可求交集的时间区间。 */ n => [seconds(n.start), seconds(n.end)])
+/** 把单日时段结果归入小时指标。 */
 export function dayHourMetrics(d: DayResult, w: AttendanceWorkspace) {
   const calendarRest = isRestDate(d.date, w.rules)
   const duty = workSegments(w.rules)
   const expected = calendarRest ? 0 : length(duty)
-  const rest = calendarRest ? 0 : length(duty.flatMap(s => span(d, ['休息日确认']).map(n => intersect(s, n))))
-  const unknown = shiftSegments(w).reduce((sum, s, i) => {
-    if (!d.sessions[i].issues.some(issue => issue !== '半天天数待确认')) return sum
-    return sum + length(d.workingIntervals.flatMap(a => subtract(intersect(a, s), span(d, absenceTypes))))
+  const rest = calendarRest ? 0 : length(duty.flatMap(/* 展开 duty 中的每一项，转换各项数据。 */ s => span(d, ['休息日确认']).map(/* 只计算落入当前班段的已确认休息时间。 */ n => intersect(s, n))))
+  const unknown = shiftSegments(w).reduce(/* 逐班段累加仍缺少充分依据的工时。 */ (sum, s, i) => {
+    if (!d.sessions[i].issues.some(/* 检查是否存在满足“issue不等于“半天天数待确认””的记录。 */ issue => issue !== '半天天数待确认')) return sum
+    return sum + length(d.workingIntervals.flatMap(/* 展开 workingIntervals 中的每一项，从原时段中扣除指定区间。 */ a => subtract(intersect(a, s), span(d, absenceTypes))))
   }, 0)
   const absence = d.absenceSeconds - d.leaveSeconds
   const accounted = d.recognizedSeconds + d.leaveSeconds + absence + rest + unknown
@@ -79,69 +83,76 @@ export function dayHourMetrics(d: DayResult, w: AttendanceWorkspace) {
   }
   if (!calendarRest && remaining < 0) reasons.push('分类重叠或计算差额' + hours(-remaining) + 'h')
   if (d.recognizedSeconds !== d.workedSeconds + d.businessSeconds) reasons.push('认可与打卡及外出之和不一致：计算结果异常')
-  if (d.leaveSeconds !== leaveTypes.reduce((sum, type) => sum + d.leaveByTypeSeconds[type], 0)) reasons.push('休假合计与分类之和不一致：计算结果异常')
+  if (d.leaveSeconds !== leaveTypes.reduce(/* 累计 leaveTypes 中的每一项，合并 sum 和 d.leaveByTypeSeconds[type]。 */ (sum, type) => sum + d.leaveByTypeSeconds[type], 0)) reasons.push('休假合计与分类之和不一致：计算结果异常')
   return { expected, rest, unknown, absence, difference, reasons, calendarRest }
 }
+/** 按员工及日期汇总工时与天数指标。 */
 export function makeMetricReports(source: AttendanceSource, results: DayResult[], month: string, w: AttendanceWorkspace): { hourMetrics: MetricReport; dayMetrics: MetricReport } {
-  const expectedDays = monthDates(month).filter(d => !isRestDate(d, w.rules)).length
+  const expectedDays = monthDates(month).filter(/* 保留满足“不满足“isRestDate(d, w.rules)””的记录。 */ d => !isRestDate(d, w.rules)).length
   const expectedHours = expectedDays * length(workSegments(w.rules))
   const hourRaw: MetricValues[] = []
   const dayRows: MetricValues[] = []
   for (const employee of source.employees) {
-    const days = results.filter(d => d.employee === employee.id)
+    const days = results.filter(/* 保留满足“员工等于员工的标识”的记录。 */ d => d.employee === employee.id)
     const raw: MetricValues = { id: employee.id, name: employee.name, department: employee.department, expected: expectedHours }
-    hourMetricColumns.filter(c => !['id', 'name', 'department', 'expected', 'explanation'].includes(c.key)).forEach(c => { raw[c.key] = 0 })
+    hourMetricColumns.filter(/* 保留满足“不满足“检查是否包含指定值””的记录。 */ c => !['id', 'name', 'department', 'expected', 'explanation'].includes(c.key)).forEach(/* 按指标定义初始化数值列，身份和说明列另行处理。 */ c => { raw[c.key] = 0 })
     const reasons: string[] = []
     for (const d of days) {
       const m = dayHourMetrics(d, w)
+      /** 将本条数据累加到对应指标。 */
       const add = (key: string, value: number) => { raw[key] = Number(raw[key]) + value }
       add('recognized', d.recognizedSeconds); add('worked', d.workedSeconds); add('business', d.businessSeconds)
       add(m.calendarRest ? 'restWorked' : 'weekdayWorked', d.workedSeconds)
       add(m.calendarRest ? 'restBusiness' : 'weekdayBusiness', d.businessSeconds)
       add('leave', d.leaveSeconds); add('absence', m.absence); add('rest', m.rest); add('unknown', m.unknown)
       add('late', d.lateSeconds); add('early', d.earlySeconds); add('overtime', d.overtimeSeconds)
-      leaveTypes.forEach((type, i) => add('leave' + i, d.leaveByTypeSeconds[type]))
+      leaveTypes.forEach(/* 处理 leaveTypes 中的每一项，将本条数据累加到对应指标。 */ (type, i) => add('leave' + i, d.leaveByTypeSeconds[type]))
       if (m.reasons.length) reasons.push(d.date.slice(5) + '：' + m.reasons.join('、'))
     }
-    const difference = ['recognized', 'leave', 'rest', 'absence', 'unknown'].reduce((sum, k) => sum + Number(raw[k]), 0) - expectedHours
+    const difference = ['recognized', 'leave', 'rest', 'absence', 'unknown'].reduce(/* 按工时分类求和并对照应出勤，得到核对差额。 */ (sum, k) => sum + Number(raw[k]), 0) - expectedHours
     const lead = difference ? (difference > 0 ? '多' : '少') + hours(Math.abs(difference)) + 'h' : ''
     if (Number(raw.rest)) reasons.push('安排休息' + hours(Number(raw.rest)) + 'h')
     if (Number(raw.absence)) reasons.push('登记旷工' + hours(Number(raw.absence)) + 'h')
     if (Number(raw.unknown)) reasons.push('未确认' + hours(Number(raw.unknown)) + 'h')
-    if (days.some(d => d.pending)) reasons.push('仍有待核对事项')
+    if (days.some(/* 检查是否至少有一笔记录尚待人工核对。 */ d => d.pending)) reasons.push('仍有待核对事项')
     if (days.length !== monthDates(month).length) reasons.push('日期结果不完整')
     raw.explanation = [lead, ...reasons].filter(Boolean).join('；') || '—'
     hourRaw.push(raw)
     const counts = dayCountRows(days, w)
     const dr: MetricValues = { id: employee.id, name: employee.name, department: employee.department, expected: expectedDays,
-      attendance: counts[1], punchDays: counts[1] - counts[9], business: counts[9], leave: counts[2], rest: counts[11], absence: counts[10], unknown: counts[12] / 2, pending: days.filter(d => d.pending).length,
-      lateCount: new Set(days.filter(d => d.lateSeconds > 0).map(d => d.date)).size,
-      earlyCount: new Set(days.filter(d => d.earlySeconds > 0).map(d => d.date)).size }
-    leaveTypes.forEach((_, i) => { dr['leave' + i] = counts[3 + i] })
+      attendance: counts[1], punchDays: counts[1] - counts[9], business: counts[9], leave: counts[2], rest: counts[11], absence: counts[10], unknown: counts[12] / 2, pending: days.filter(/* 只列仍需人工核对的记录。 */ d => d.pending).length,
+      lateCount: new Set(days.filter(/* 保留满足“lateSeconds大于0”的记录。 */ d => d.lateSeconds > 0).map(/* 提取发生迟到的日期以便按天去重。 */ d => d.date)).size,
+      earlyCount: new Set(days.filter(/* 保留满足“earlySeconds大于0”的记录。 */ d => d.earlySeconds > 0).map(/* 提取发生早退的日期以便按天去重。 */ d => d.date)).size }
+    leaveTypes.forEach(/* 处理 leaveTypes 中的每一项，更新dr['leave' + i]。 */ (_, i) => { dr['leave' + i] = counts[3 + i] })
     dr.explanation = dayAnomalies(dr, monthDates(month).length)
     dayRows.push(dr)
   }
-  const sumRows = (columns: MetricColumn[], rows: MetricValues[]): MetricValues => Object.fromEntries(columns.map(c => [c.key, c.key === 'id' ? '总计' : rows.some(r => typeof r[c.key] === 'number') ? rows.reduce((s, r) => s + Number(r[c.key] ?? 0), 0) : '']))
+  /** 对选定行的相同字段求和。 */
+  const sumRows = (columns: MetricColumn[], rows: MetricValues[]): MetricValues => Object.fromEntries(columns.map(/* 按指标逐列建立全员总计，区分数值列与员工信息列。 */ c => [c.key, c.key === 'id' ? '总计' : rows.some(/* 检查是否存在满足“typeof r[c.key]等于“number””的记录。 */ r => typeof r[c.key] === 'number') ? rows.reduce(/* 累计 数据行 中的每一项，合并 s 和 Number(r[c.key] ?? 0)。 */ (s, r) => s + Number(r[c.key] ?? 0), 0) : '']))
   const hourTotal = sumRows(hourMetricColumns, hourRaw)
-  const totalDifference = ['recognized', 'leave', 'rest', 'absence', 'unknown'].reduce((sum, key) => sum + Number(hourTotal[key]), 0) - Number(hourTotal.expected)
-  hourTotal.explanation = hourRaw.every(r => r.explanation === '—') ? '—' : '合计' + (totalDifference ? (totalDifference > 0 ? '多' : '少') + hours(Math.abs(totalDifference)) + 'h' : '无净差额') + '；' + hourRaw.filter(r => r.explanation !== '—').length + '人有说明，详见员工行'
-  const convert = (row: MetricValues): MetricValues => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'number' ? hours(v) : v]))
+  const totalDifference = ['recognized', 'leave', 'rest', 'absence', 'unknown'].reduce(/* 重新计算总计行的工时核对差额。 */ (sum, key) => sum + Number(hourTotal[key]), 0) - Number(hourTotal.expected)
+  hourTotal.explanation = hourRaw.every(/* 检查每项是否满足“explanation等于“—””的记录。 */ r => r.explanation === '—') ? '—' : '合计' + (totalDifference ? (totalDifference > 0 ? '多' : '少') + hours(Math.abs(totalDifference)) + 'h' : '无净差额') + '；' + hourRaw.filter(/* 保留满足“explanation不等于“—””的记录。 */ r => r.explanation !== '—').length + '人有说明，详见员工行'
+  /** 转换内部累计值为展示单位。 */
+  const convert = (row: MetricValues): MetricValues => Object.fromEntries(Object.entries(row).map(/* 只将数值指标从秒换算为小时，保留标识与说明。 */ ([k, v]) => [k, typeof v === 'number' ? hours(v) : v]))
   const dayTotal = sumRows(dayMetricColumns, dayRows)
   dayTotal.explanation = dayAnomalies(dayTotal, monthDates(month).length * dayRows.length)
   return { hourMetrics: { columns: hourMetricColumns, rows: hourRaw.map(convert), total: convert(hourTotal) }, dayMetrics: { columns: dayMetricColumns, rows: dayRows, total: dayTotal } }
 }
+/** 提取当天需要统计的异常。 */
 export function dayAnomalies(row: MetricValues, calendarDays: number): string {
-  const parts = [['absence', '登记旷工'], ['unknown', '待确认'], ['pending', '待核对']].flatMap(([key, label]) => Number(row[key]) ? [label + row[key] + '天'] : [])
-  const difference = ['attendance', 'leave', 'rest', 'absence', 'unknown'].reduce((sum, key) => sum + Number(row[key]), 0) - calendarDays
+  const parts = [['absence', '登记旷工'], ['unknown', '待确认'], ['pending', '待核对']].flatMap(/* 只展示有记录的天数分类，缩短逐日计算说明。 */ ([key, label]) => Number(row[key]) ? [label + row[key] + '天'] : [])
+  const difference = ['attendance', 'leave', 'rest', 'absence', 'unknown'].reduce(/* 将已归类天数同日历天数对账，产生核对差异。 */ (sum, key) => sum + Number(row[key]), 0) - calendarDays
   if (difference) parts.unshift('分类合计' + (difference > 0 ? '多' : '少') + Math.abs(difference) + '天')
   return parts.join('；') || '—'
 }
+/** 返回天数指标的计算口径。 */
 export function dayMetricExplanation(row: MetricValues): string {
   return fullMetricExplanation(row, false)
 }
+/** 返回完整指标的计算口径。 */
 export function fullMetricExplanation(row: MetricValues, hour: boolean): string {
   const unit = hour ? 'h' : '天', attendance = hour ? 'recognized' : 'attendance'
-  const leaves = leaveTypes.flatMap((t, i) => Number(row['leave' + i]) ? [(t === '请假' ? '一般请假' : t) + row['leave' + i] + unit] : [])
+  const leaves = leaveTypes.flatMap(/* 展开 leaveTypes 中的每一项，按Number(row['leave' + i])选择对应结果。 */ (t, i) => Number(row['leave' + i]) ? [(t === '请假' ? '一般请假' : t) + row['leave' + i] + unit] : [])
   const parts: string[] = []
   if (Number(row.expected)) parts.push('应出勤' + row.expected + unit)
   if (Number(row[attendance])) parts.push((hour ? '认可工时' : '实际出勤') + row[attendance] + unit + (Number(row.business) ? '（含因公外出' + row.business + unit + '）' : ''))
@@ -152,7 +163,8 @@ export function fullMetricExplanation(row: MetricValues, hour: boolean): string 
   }
   return parts.join('；') + (parts.length ? '。' : '—')
 }
+/** 将指标结构展开为可导出的二维表。 */
 export function metricMatrix(report: MetricReport): Cell[][] {
-  const hour = report.columns.some(c => c.key === 'recognized')
-  return [[...report.columns.map(c => c.label), '汇总说明'], ...[...report.rows, report.total].map(row => [...report.columns.map(c => row[c.key] ?? ''), fullMetricExplanation(row, hour)])]
+  const hour = report.columns.some(/* 检查是否存在满足“键等于“recognized””的记录。 */ c => c.key === 'recognized')
+  return [[...report.columns.map(/* 转换 列 中的每一项，取出标签。 */ c => c.label), '汇总说明'], ...[...report.rows, report.total].map(/* 按列顺序展开各员工及总计行，附上指标解释。 */ row => [...report.columns.map(/* 转换 列 中的每一项，计算 row[c.key] ?? ''。 */ c => row[c.key] ?? ''), fullMetricExplanation(row, hour)])]
 }

@@ -1,0 +1,96 @@
+[
+  {
+    "module": "attendance",
+    "width": 1440,
+    "imported": true,
+    "helpImage": true,
+    "scroll": 1440,
+    "font": "\"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", system-ui, sans-serif",
+    "svg": 9,
+    "webFonts": 0,
+    "fonts": [],
+    "errors": [],
+    "blocked": [
+      "/jx-help-preview"
+    ],
+    "assets": [
+      "/index.html",
+      "/assets/index-Bsv5VJ2G.js",
+      "/assets/index-D-Q8-NYK.css"
+    ]
+  },
+  {
+    "module": "cleaning",
+    "width": 1440,
+    "imported": true,
+    "helpImage": false,
+    "scroll": 1440,
+    "font": "\"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", system-ui, sans-serif",
+    "svg": 9,
+    "webFonts": 0,
+    "fonts": [],
+    "errors": [],
+    "blocked": [],
+    "assets": [
+      "/index.html",
+      "/assets/index-Bsv5VJ2G.js",
+      "/assets/index-D-Q8-NYK.css"
+    ]
+  },
+  {
+    "module": "statistics",
+    "width": 1440,
+    "imported": true,
+    "helpImage": false,
+    "scroll": 1440,
+    "font": "\"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", system-ui, sans-serif",
+    "svg": 9,
+    "webFonts": 0,
+    "fonts": [],
+    "errors": [],
+    "blocked": [],
+    "assets": [
+      "/index.html",
+      "/assets/index-Bsv5VJ2G.js",
+      "/assets/index-D-Q8-NYK.css"
+    ]
+  },
+  {
+    "module": "chart",
+    "width": 1440,
+    "imported": true,
+    "helpImage": false,
+    "scroll": 1440,
+    "font": "\"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", system-ui, sans-serif",
+    "svg": 9,
+    "webFonts": 0,
+    "fonts": [],
+    "errors": [],
+    "blocked": [],
+    "assets": [
+      "/index.html",
+      "/assets/index-Bsv5VJ2G.js",
+      "/assets/index-D-Q8-NYK.css"
+    ]
+  },
+  {
+    "module": "attendance",
+    "width": 390,
+    "imported": false,
+    "helpImage": true,
+    "scroll": 390,
+    "font": "\"Segoe UI\", \"Microsoft YaHei\", \"PingFang SC\", system-ui, sans-serif",
+    "svg": 9,
+    "webFonts": 0,
+    "fonts": [],
+    "errors": [],
+    "blocked": [
+      "/jx-help-preview"
+    ],
+    "assets": [
+      "/index.html",
+      "/assets/index-Bsv5VJ2G.js",
+      "/assets/index-D-Q8-NYK.css"
+    ]
+  }
+]

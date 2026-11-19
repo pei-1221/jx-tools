@@ -12,6 +12,7 @@ import type {
   SessionResult,
 } from '../domain/attendance-workbench/types'
 
+/** 按班段结果选择状态标记。 */
 export function SessionBadge({
   session,
   workspace,
@@ -40,6 +41,7 @@ export function SessionBadge({
   )
 }
 
+/** 展示各班段的上下班卡点和核对操作。 */
 export function SessionCards({
   day,
   workspace,
@@ -53,11 +55,11 @@ export function SessionCards({
   onEditPunch?: (node: number) => void
   busy?: boolean
 }) {
-  const manual = workspace.punchOverrides?.some((p) => p.employee === day.employee && p.date === day.date)
+  const manual = workspace.punchOverrides?.some(/* 检查是否存在满足“员工等于当天结果的员工且日期等于当天结果的日期”的记录。 */ (p) => p.employee === day.employee && p.date === day.date)
   const counts = manual ? countDay(day, workspace) : undefined
   return (
     <div className="session-cards">
-      {day.sessions.map((session, index) => (
+      {day.sessions.map(/* 转换 sessions 中的每一项，生成内容区。 */ (session, index) => (
         <section
           key={session.label}
           className={
@@ -69,17 +71,17 @@ export function SessionCards({
           <div className="session-card-heading">
             <strong>
               {session.label} ·{' '}
-              {session.scheduled.map((n) => showTime(n).slice(0, 5)).join('—')}
+              {session.scheduled.map(/* 转换 scheduled 中的每一项，截取所需范围。 */ (n) => showTime(n).slice(0, 5)).join('—')}
             </strong>
             <SessionBadge session={session} workspace={workspace} />
           </div>
           <div className="session-node-pair">
-            {['上班节点', '下班节点'].map((label, i) => (
+            {['上班节点', '下班节点'].map(/* 区分上下班节点，显示各自采用的真实卡点。 */ (label, i) => (
               <div key={label}>
                 <span>{label}</span>
                 {onEditPunch && <button type="button" className="punch-edit-button" disabled={busy}
                   aria-label={`${session.label}${i === 0 ? '上班卡' : '下班卡'}修改`}
-                  onClick={() => onEditPunch(workspace.rules.mode === 'two' ? (i === 0 ? 0 : 3) : index * 2 + i)}>修改</button>}
+                  onClick={/* 点击时，通知调用方执行 onEditPunch。 */ () => onEditPunch(workspace.rules.mode === 'two' ? (i === 0 ? 0 : 3) : index * 2 + i)}>修改</button>}
                 <b>
                   {session.selected[i]
                     ? showTime(session.selected[i]!.seconds).replace(/:00$/, '')

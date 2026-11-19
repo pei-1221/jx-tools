@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 
 /** Horizontal scrolling stays local, vertical scrolling stays on the page.
  * A non-interactive copy keeps column labels readable during page scrolling. */
+/** 同步报表滚动位置和辅助滚动控件。 */
 export function ReportScroll({
   className,
   children,
@@ -11,7 +12,7 @@ export function ReportScroll({
   children: ReactNode
 }) {
   const scroll = useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  useEffect(/* 将浮动表头与横向滚动位置同步，并响应表格列宽变化。 */ () => {
     const node = scroll.current
     const table = node?.querySelector('table')
     const head = table?.querySelector('thead')
@@ -25,6 +26,7 @@ export function ReportScroll({
     copy.append(copyHead)
     floating.append(copy)
     document.body.append(floating)
+    /** 根据当前报表尺寸与位置更新滚动状态。 */
     const update = () => {
       const bounds = node.getBoundingClientRect()
       const headerHeight = head.getBoundingClientRect().height
@@ -36,7 +38,7 @@ export function ReportScroll({
       copy.style.width = table.getBoundingClientRect().width + 'px'
       copy.style.transform = `translateX(${-node.scrollLeft}px)`
       const originals = head.querySelectorAll('th')
-      copyHead.querySelectorAll('th').forEach((cell, i) => {
+      copyHead.querySelectorAll('th').forEach(/* 把原列的实际宽度同步到浮动表头，避免滚动后表头错列。 */ (cell, i) => {
         cell.style.width = originals[i].getBoundingClientRect().width + 'px'
         cell.style.minWidth = cell.style.width
         cell.style.maxWidth = cell.style.width
@@ -55,7 +57,7 @@ export function ReportScroll({
     window.addEventListener('scroll', update, { passive: true })
     window.addEventListener('resize', update)
     update()
-    return () => {
+    return /* 卸载表格时移除滚动与尺寸变化监听。 */ () => {
       resize.disconnect()
       node.removeEventListener('scroll', update)
       window.removeEventListener('scroll', update)

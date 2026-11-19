@@ -12,6 +12,7 @@ import {
   useFirstVisitGuide,
 } from './project-ui/FirstVisitGuide'
 
+/** 展示首页工具入口与首次使用说明。 */
 export function HomePage({
   fileName,
   ready,
@@ -57,7 +58,7 @@ export function HomePage({
           title="新手引导"
           className="home-guide"
           steps={homeGuide}
-          onClose={() => {
+          onClose={/* 窗口关闭后，更新可见状态为假，将焦点移到目标控件。 */ () => {
             guide.setVisible(false)
             restoreButton.current?.focus()
           }}
@@ -77,7 +78,7 @@ export function HomePage({
       <section aria-labelledby="home-tools-title">
         <h2 id="home-tools-title">可用工具</h2>
         <div className="site-grid">
-          {tools.map((tool) => (
+          {tools.map(/* 转换 tools 中的每一项，生成Link 组件。 */ (tool) => (
             <Link
               key={tool.path}
               className="site-card home-tool"
@@ -99,6 +100,7 @@ export function HomePage({
   )
 }
 
+/** 根据当前路径选择对应的信息页。 */
 export function InformationPage({ path }: { path: string }) {
   switch (path) {
     case '/help':
@@ -110,7 +112,7 @@ export function InformationPage({ path }: { path: string }) {
               <summary>首页新手引导</summary>
               <GuideSteps steps={homeGuide} />
             </details>
-            {tools.map((tool) => (
+            {tools.map(/* 转换 tools 中的每一项，生成可展开的明细。 */ (tool) => (
               <details key={tool.path} open={tool.path === 'cleaning' ? true : undefined}>
                 <summary>{tool.label}</summary>
                 <GuideSteps steps={tool.guide} />
@@ -177,7 +179,7 @@ export function InformationPage({ path }: { path: string }) {
               <h2>提交反馈</h2>
               <p>报告使用问题或提出改进建议。</p>
             </div>
-            <button onClick={()=>openFeedback()}>提交反馈</button>
+            <button onClick={/* 点击时，通知页面打开反馈表单。 */ ()=>openFeedback()}>提交反馈</button>
           </div>
           <div className="site-card site-support">
             <div>

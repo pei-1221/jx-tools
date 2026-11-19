@@ -51,17 +51,18 @@ export type BulkPreview = {
   stateKey: string
   metadata: Cell[][]
 }
-export const workspaceKey = (w: AttendanceWorkspace) => JSON.stringify(w)
+export const workspaceKey = /* 记录预检所依赖的完整工作区快照，保存前检查是否已过期。 */ (w: AttendanceWorkspace) => JSON.stringify(w)
+/* 对考勤规则求摘要并写进模板，导入时拒绝其他规则版本。 */
 export async function bulkRulesKey(w: AttendanceWorkspace): Promise<string> {
   const bytes = await crypto.subtle.digest(
     'SHA-256',
     new TextEncoder().encode(JSON.stringify(w.rules))
   )
-  return Array.from(new Uint8Array(bytes), (n) =>
+  return Array.from(new Uint8Array(bytes), /* 摘要字节固定输出两位十六进制，避免身份串发生歧义。 */ (n) =>
     n.toString(16).padStart(2, '0')
   ).join('')
 }
-const text = (v: Cell | undefined) => String(v ?? '').trim()
+const text = /* 比较表头及标识时忽略边缘空白，保留工号前导零。 */ (v: Cell | undefined) => String(v ?? '').trim()
 const typeNames = [
   '确认出勤',
   '休息日确认',
@@ -69,6 +70,7 @@ const typeNames = [
   ...absenceTypes,
   '加班',
 ] as Supplement['type'][]
+/* 生成模板身份行，绑定项目、输入版本、月份和规则。 */
 function metadata(binding: BulkBinding, key: string): Cell[][] {
   return [
     ['JX批量补充模板', '2'],
@@ -88,6 +90,7 @@ function metadata(binding: BulkBinding, key: string): Cell[][] {
     [],
   ]
 }
+/* 按异常及当天原始证据生成填写模板、异常清单和填写示范。 */
 export async function bulkTemplate(
   binding: BulkBinding,
   source: AttendanceSource,
@@ -95,6 +98,7 @@ export async function bulkTemplate(
   w: AttendanceWorkspace
 ): Promise<ExportTable[]> {
   const abnormal = days.filter(
+    /* 选入需核对或涉及迟到早退的日期。 */
     (d) => d.pending || d.lateSeconds > 0 || d.earlySeconds > 0
   )
   const issues: Cell[][] = [
@@ -110,8 +114,9 @@ export async function bulkTemplate(
     ],
   ]
   for (const d of abnormal) {
-    const employee = source.employees.find((e) => e.id === d.employee)!
+    const employee = source.employees.find(/* 根据工号补全异常清单里显示的员工姓名。 */ (e) => e.id === d.employee)!
     const sessions = d.sessions.filter(
+      /* 仅展示异常或有迟到早退的班段。 */
       (s) => s.pending || s.lateSeconds > 0 || s.earlySeconds > 0
     )
     for (const s of sessions.length ? sessions : d.sessions.slice(0, 1)) {
@@ -123,13 +128,13 @@ export async function bulkTemplate(
         sessions.length ? s.label : '全天',
         [
           ...d.issues,
-          ...s.statuses.filter((x) => x === '迟到' || x === '早退'),
+          ...s.statuses.filter(/* 提取可以独立列出的迟到早退标签。 */ (x) => x === '迟到' || x === '早退'),
         ].join('；'),
         d.punches
-          .map((p) => showTime(p.seconds) + ' [' + p.cell + ']')
+          .map(/* 将打卡时间及源单元格并排列出，方便回查。 */ (p) => showTime(p.seconds) + ' [' + p.cell + ']')
           .join('；'),
         s.selected
-          .map((p) =>
+          .map(/* 缺失节点明确标记未取卡，已取卡保留坐标。 */ (p) =>
             p ? showTime(p.seconds) + ' [' + p.cell + ']' : '未取卡'
           )
           .join(' / '),
@@ -138,13 +143,14 @@ export async function bulkTemplate(
   }
   const info = metadata(binding, await bulkRulesKey(w))
   const targets = abnormal.map(
+    /* 预填异常日只读信息，让填写者直接录入核实结果。 */
     (d) =>
       [
         d.employee,
-        source.employees.find((e) => e.id === d.employee)!.name,
+        source.employees.find(/* 按员工编号查找该行的展示姓名。 */ (e) => e.id === d.employee)!.name,
         d.date,
         d.issues.join('；') || d.statuses.map(attendanceLabel).join('／'),
-        d.punches.map((p) => showTime(p.seconds)).join(' '),
+        d.punches.map(/* 将当日所有卡点整理成模板参考列。 */ (p) => showTime(p.seconds)).join(' '),
         '',
         '',
         '',
@@ -182,10 +188,12 @@ export async function bulkTemplate(
     },
   ]
 }
+/* 设置模板中参考列、类型下拉及填写区边界。 */
 function templateLayout() {
   return { headerRow: 10, referenceColumns: 5, entryRows: 2010,
     typeColumn: 'F', types: typeNames.map(attendanceLabel) }
 }
+/* 按人员、日期、类型和起止时间判重，理由措辞不影响同一事实。 */
 function sameFact(a: Supplement, b: Supplement) {
   return (
     a.employee === b.employee &&
@@ -195,9 +203,11 @@ function sameFact(a: Supplement, b: Supplement) {
     seconds(a.end) === seconds(b.end)
   )
 }
+/* 输出冲突登记的类型及时间范围，帮助定位。 */
 function describe(n: Supplement) {
   return `${attendanceLabel(n.type)} ${n.start}—${n.end}`
 }
+/* 验证模板身份、格式、重复及冲突，并预演保存后的结果，保持当前工作区不变。 */
 export async function inspectBulk(
   bytes: Uint8Array,
   name: string,
@@ -216,10 +226,10 @@ export async function inspectBulk(
     key = await bulkRulesKey(w)
   const expected = metadata(binding, key)
   const legacy = text(rows[0]?.[1]) === '1'
-  const headers = legacy ? bulkHeaders.filter((_, i) => i !== 3 && i !== 4) : bulkHeaders
+  const headers = legacy ? bulkHeaders.filter(/* 旧版模板缺少原卡和原异常两个参考列。 */ (_, i) => i !== 3 && i !== 4) : bulkHeaders
   const positions = legacy ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 5, 6, 7, 8]
-  const columnLetter = (column: number) => String.fromCharCode(65 + column)
-  const baseline = new Map(calculateWorkbench(source, binding.month, w).map((day) => [day.employee + '|' + day.date, day]))
+  const columnLetter = /* 把固定模板列号换成 Excel 列字母，以定位含公式的单元格。 */ (column: number) => String.fromCharCode(65 + column)
+  const baseline = new Map(calculateWorkbench(source, binding.month, w).map(/* 按员工及标准日期保存修订前的结果，供逐行预览对照。 */ (day) => [day.employee + '|' + day.date, day]))
   for (let row = 0; row < 10; row++)
     for (let col = 0; col < headers.length; col++)
       if (sheet[String.fromCharCode(65 + col) + (row + 1)]?.f)
@@ -232,34 +242,36 @@ export async function inspectBulk(
       throw Error(
         '模板版本、项目、月份、输入数据或规则不匹配，请重新导出模板。'
       )
-  if (!headers.every((h, i) => text(rows[9]?.[i]) === h))
+  if (!headers.every(/* 列名及位置需与相应模板版本相符。 */ (h, i) => text(rows[9]?.[i]) === h))
     throw Error('模板列名或位置已变更，请保留第10行的原始列名。')
   if (
-    rows.slice(10).filter((row) => positions.slice(3).some((col) => text(row[col])))
+    rows.slice(10).filter(/* 只将真正填写了业务信息的行计入批量上限。 */ (row) => positions.slice(3).some(/* 类型、时间或依据任一有值即视为填写。 */ (col) => text(row[col])))
       .length > 2000
   )
     throw Error('单次最多2000条补充记录，请拆分模板。')
-  const employees = new Map(source.employees.map((e) => [e.id, e]))
-  const result: BulkRow[] = rows.slice(10).map((cells, i) => {
-    const raw = positions.map((col) => cells[col])
-    const day = baseline.get(text(raw[0]) + '|' + text(raw[2]))
-    const currentProblem = day?.issues.join('；') || day?.statuses.map(attendanceLabel).join('／') || ''
-    const display: Cell[] = [raw[0] ?? '', raw[1] ?? '', raw[2] ?? '', currentProblem,
-      day?.punches.map((p) => showTime(p.seconds)).join(' ') ?? '', ...raw.slice(3)]
-    const row = i + 11,
-      item: BulkRow = { row, raw: display, status: '通过', errors: [], currentProblem }
+  const employees = new Map(source.employees.map(/* 用保留前导零的工号索引员工。 */ (e) => [e.id, e]))
+  const result: BulkRow[] = rows.slice(10).map(/* 把一条模板输入转换为可显示、可校验的预检结果。 */ (cells, i) => {
+    const raw = positions.map(/* 从新旧模板不同位置提取同一组登记字段。 */ (col) => cells[col])
+    const row = i + 11
+    const display: Cell[] = [raw[0] ?? '', raw[1] ?? '', raw[2] ?? '', '', '', ...raw.slice(3)]
     for (const col of [2, 4, 5]) {
       try {
         if (text(raw[col]))
-          item.raw[col < 3 ? col : col + 2] =
+          display[col < 3 ? col : col + 2] =
             col === 2
               ? dateText(raw[col], !!book.Workbook?.WBProps?.date1904)
               : timeText(raw[col])
       } catch {
-        /* Keep invalid input visible for correction. */
+        // 保留原单元格，供该行的校验提示及修正模板使用。
       }
     }
-    if (raw.slice(3, 7).every((v) => !text(v))) {
+    // 与单条登记共用日历日期，从而兼容两种 Excel 日期系统及文本日期。
+    const day = baseline.get(text(raw[0]) + '|' + text(display[2]))
+    const currentProblem = day?.issues.join('；') || day?.statuses.map(attendanceLabel).join('／') || ''
+    display[3] = currentProblem
+    display[4] = day?.punches.map(/* 输出参考列中的原始卡点时间，供填写者核实。 */ (p) => showTime(p.seconds)).join(' ') ?? ''
+    const item: BulkRow = { row, raw: display, status: '通过', errors: [], currentProblem }
+    if (raw.slice(3, 7).every(/* 仅有参考信息而没有补充登记内容的行直接跳过。 */ (v) => !text(v))) {
       item.status = '跳过'
       return item
     }
@@ -304,17 +316,18 @@ export async function inspectBulk(
     }
     return item
   })
-  const valid = result.filter((r) => r.note && r.status === '通过')
+  const valid = result.filter(/* 只对通过字段与排班校验的行进行事实判重。 */ (r) => r.note && r.status === '通过')
   for (let i = 0; i < valid.length; i++) {
     const r = valid[i],
       note = r.note!
-    const existing = w.supplements.find((n) => sameFact(n, note))
+    const existing = w.supplements.find(/* 查找已经保存的相同登记。 */ (n) => sameFact(n, note))
     const repeated = valid
       .slice(0, i)
-      .find((other) => sameFact(other.note!, note))
+      .find(/* 检查本批次前面是否已录入同一事实。 */ (other) => sameFact(other.note!, note))
     const original =
       note.type === '补卡'
         ? source.punches.find(
+            /* 补卡与原始表已有同一卡点时视为重复。 */
             (p) =>
               p.employee === note.employee &&
               p.date === note.date &&
@@ -332,10 +345,11 @@ export async function inspectBulk(
       )
     }
   }
-  const candidates = result.filter((r) => r.status === '通过')
+  const candidates = result.filter(/* 已通过基础检查的登记仍需与历史及本批核对重叠。 */ (r) => r.status === '通过')
   for (const r of candidates) {
     const n = r.note!
     for (const old of w.supplements.filter(
+      /* 冲突比较限定同一人同一天，避免跨员工误报。 */
       (old) => old.employee === n.employee && old.date === n.date
     )) {
       try {
@@ -365,13 +379,13 @@ export async function inspectBulk(
       }
     }
   for (const r of candidates) if (r.errors.length) r.status = '错误'
-  const additions = result.filter((r) => r.status === '通过').map((r) => r.note!)
+  const additions = result.filter(/* 模拟保存前排除重复和冲突行。 */ (r) => r.status === '通过').map(/* 抽取可以应用的补充登记参与整批复算。 */ (r) => r.note!)
   if (additions.length) {
     const nextDays = new Map(calculateWorkbench(source, binding.month, { ...w, supplements: [...w.supplements, ...additions] })
-      .map((day) => [day.employee + '|' + day.date, day]))
-    for (const row of result.filter((r) => r.status === '通过')) {
+      .map(/* 将预演后的结果按工号及日期关联回模板。 */ (day) => [day.employee + '|' + day.date, day]))
+    for (const row of result.filter(/* 仅对将会保存的行回填预演结果。 */ (r) => r.status === '通过')) {
       const day = nextDays.get(row.note!.employee + '|' + row.note!.date)!
-      row.selectedPunches = day.sessions.map(s => s.selected.map(p => p ? showTime(p.seconds).replace(/:00$/, '') : '缺卡').join('—')).join(' / ')
+      row.selectedPunches = day.sessions.map(/* 按班段连接本次预演采用的起止卡点。 */ s => s.selected.map(/* 保留缺卡提示，完整卡点显示实际时钟时间。 */ p => p ? showTime(p.seconds).replace(/:00$/, '') : '缺卡').join('—')).join(' / ')
       row.pending = day.pending
       row.resultText = day.pending ? day.issues.join('；') : `认可${hours(day.recognizedSeconds)}h`
       if (row.note!.type === '确认出勤' && !day.workingIntervals.length) {
@@ -389,6 +403,7 @@ export async function inspectBulk(
     metadata: expected,
   }
 }
+/* 识别预检过期和整批错误，仅按用户选定范围保存通过项。 */
 export function applyBulk(
   preview: BulkPreview,
   w: AttendanceWorkspace,
@@ -397,10 +412,10 @@ export function applyBulk(
 ): AttendanceWorkspace {
   if (preview.stateKey !== workspaceKey(w))
     throw Error('考勤数据或规则已变化，请重新选择模板并校验。')
-  if (!partial && preview.rows.some((r) => r.status === '错误'))
+  if (!partial && preview.rows.some(/* 存在错误时，默认整批拒绝。 */ (r) => r.status === '错误'))
     throw Error('存在错误，本次尚未保存。请先修正，或明确选择仅保存通过项。')
   let next = w
-  for (const row of preview.rows.filter((r) => r.status === '通过')) {
+  for (const row of preview.rows.filter(/* 用户允许部分保存时仍只写入通过项。 */ (r) => r.status === '通过')) {
     if (row.note!.type === '确认出勤') attendanceConfirmation(source, preview.binding.month, next, row.note!.employee, row.note!.date, row.note!.reason, row.note!.id, row.note!)
     next = saveSupplement(
       next,
@@ -412,13 +427,14 @@ export function applyBulk(
   if (next === w) throw Error('没有可新增的通过记录。')
   return next
 }
+/* 导出错误及重复说明，并生成可再次导入的修正模板。 */
 export function bulkErrorTables(preview: BulkPreview): ExportTable[] {
-  const errors = preview.rows.filter((r) => r.status === '错误'),
+  const errors = preview.rows.filter(/* 仅错误行需要重新填写。 */ (r) => r.status === '错误'),
     details: Cell[][] = [
       ['Excel行号', '工号', '日期', '类型', '状态', '错误明细'],
       ...preview.rows
-        .filter((r) => r.status === '错误' || r.status === '重复')
-        .map((r) => [
+        .filter(/* 错误及重复行都进入原因清单。 */ (r) => r.status === '错误' || r.status === '重复')
+        .map(/* 保留原 Excel 行号、工号、日期及错误原因。 */ (r) => [
           r.row,
           r.raw[0] ?? '',
           r.raw[2] ?? '',
@@ -439,7 +455,7 @@ export function bulkErrorTables(preview: BulkPreview): ExportTable[] {
       rows: [
         ...preview.metadata,
         bulkHeaders,
-        ...errors.map((r) => {
+        ...errors.map(/* 修正表回填已经解析成功的日期时间，其他字段保留原录入值。 */ (r) => {
           const raw = [...r.raw]
           if (r.note) {
             raw[2] = r.note.date

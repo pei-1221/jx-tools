@@ -10,7 +10,7 @@ if (action === 'backup') db.prepare('VACUUM INTO ?').run(target)
 else {
   db.close(); copyFileSync(source,target)
   const restored = new Store(target,process.env.JX_DATA_KEY)
-  try { restored.list('account'); restored.transaction(()=>{ for (const kind of ['session','otp','security-token','email-change','enrollment','mail']) restored.db.prepare('DELETE FROM records WHERE kind=?').run(kind); restored.audit('server','从备份恢复并撤销会话及一次性凭据','database'); restored.put('maintenance','restore',{at:Date.now()}) }) } finally {restored.close()}
+  try { restored.list('account'); restored.transaction(/* 恢复副本后清除旧会话、一次性凭据与待发邮件，登记恢复时间。 */ ()=>{ for (const kind of ['session','otp','security-token','email-change','enrollment','mail']) restored.db.prepare('DELETE FROM records WHERE kind=?').run(kind); restored.audit('server','从备份恢复并撤销会话及一次性凭据','database'); restored.put('maintenance','restore',{at:Date.now()}) }) } finally {restored.close()}
 }
 chmodSync(target,0o600)
 if (action === 'backup') db.close()

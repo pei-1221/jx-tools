@@ -5,6 +5,7 @@ import { operationLabel } from './catalog'
 import type { CleaningOperation } from './types'
 import type { CleaningInspection } from './inspection'
 
+/** 解释清洗工作台当前操作及下一步。 */
 export function CleaningGuide({
   inspection,
   formatDate,
@@ -43,9 +44,9 @@ export function CleaningGuide({
   const { rows, findings, flags, duplicateRows } = inspection
   const columns = rows[0] ?? []
   const visible = [[...columns, '检查提示'], ...rows.slice(1)]
-  const suggestions = findings.filter(({ changes }) => changes > 0)
+  const suggestions = findings.filter(/* 保留满足“changes大于0”的记录。 */ ({ changes }) => changes > 0)
   const [trim, duplicate, ...checks] = findings
-  const chosen = [duplicate, trim, ...checks].filter(({ step }) =>
+  const chosen = [duplicate, trim, ...checks].filter(/* 保留满足“选中项包含步骤的操作标识”的记录。 */ ({ step }) =>
     selected.includes(step.operation)
   )
   return (
@@ -71,13 +72,13 @@ export function CleaningGuide({
         </header>
         {suggestions.length > 0 ? (
           <div className="jx-guide-findings">
-            {suggestions.map(({ label, step, changes }) => (
+            {suggestions.map(/* 为每项建议显示对应的处理规则和预计变化数量。 */ ({ label, step, changes }) => (
               <div key={step.id} className="jx-guide-finding" data-selected={selected.includes(step.operation)}>
                 <strong>{label}</strong>
                 <span><b>{changes.toLocaleString()}</b> {step.operation === 'deduplicate' ? '行可去重' : '处可整理'}</span>
                 <label>
                   <input type="checkbox" checked={selected.includes(step.operation)} disabled={locked}
-                    onChange={() => onSelect(step.operation)} />
+                    onChange={/* 输入或选择改变时，通知调用方执行 onSelect。 */ () => onSelect(step.operation)} />
                   加入建议
                 </label>
               </div>
@@ -87,13 +88,13 @@ export function CleaningGuide({
         <details className="jx-guide-required">
           <summary>指定必填列{required.length > 0 && ' · 已选 ' + required.length + ' 列'}</summary>
           <div className="jx-clean-columns">
-            {columns.slice(0, findings[0].step.columns.length).map((label, column) => (
+            {columns.slice(0, findings[0].step.columns.length).map(/* 按当前表头提供必填字段选择。 */ (label, column) => (
               <label key={column}>
                 <input
                   type="checkbox"
                   checked={required.includes(column)}
                   disabled={locked}
-                  onChange={() => onRequired(column)}
+                  onChange={/* 输入或选择改变时，通知调用方执行 onRequired。 */ () => onRequired(column)}
                 />
                 {String(label || '第' + (column + 1) + '列')}
               </label>
@@ -111,7 +112,7 @@ export function CleaningGuide({
           </div>
           <DataPreview
             rows={visible}
-            renderCell={(row, column, cell) => {
+            renderCell={/* 把建议针对的原始单元格渲染为可核对的预览。 */ (row, column, cell) => {
               const cells = flags.get(row)
               if (column === columns.length) return (
                 <span className="jx-guide-tag">
@@ -130,7 +131,7 @@ export function CleaningGuide({
             </h3>
             {chosen.length ? (
               <ol>
-                {chosen.map(({ step, changes }) => (
+                {chosen.map(/* 展示用户已经选择的建议及预计变更数。 */ ({ step, changes }) => (
                   <li key={step.id}>
                     <div>
                       <strong>{operationLabel(step.operation)}</strong>
@@ -143,7 +144,7 @@ export function CleaningGuide({
                       className="secondary"
                       aria-label={'取消' + operationLabel(step.operation)}
                       disabled={locked}
-                      onClick={() => onSelect(step.operation)}
+                      onClick={/* 点击时，通知调用方执行 onSelect。 */ () => onSelect(step.operation)}
                     >
                       ×
                     </button>
@@ -156,7 +157,7 @@ export function CleaningGuide({
             <button
               ref={previewButton}
               disabled={locked || !canPreview}
-              onClick={() => onPreview()}
+              onClick={/* 点击时，通知调用方执行 onPreview。 */ () => onPreview()}
             >
               预览变更
             </button>

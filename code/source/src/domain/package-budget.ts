@@ -2,6 +2,7 @@ import type { ProjectSnapshot } from './project.ts'
 import { checkFileSize, checkTableShape, limits } from './resource-limits.ts'
 
 /** Import-only guard. Existing locally saved projects can always attempt a backup. */
+/** 检查项目包大小及其内部数据规模。 */
 export function checkPackageBudget(project: ProjectSnapshot) {
   checkFileSize(project.bytes.length)
   if (project.version === 1) return

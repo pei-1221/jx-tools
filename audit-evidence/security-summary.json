@@ -1,0 +1,78 @@
+{
+  "date": "2026-11-19",
+  "npmAudit": {
+    "main": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "dependencies": {
+        "prod": 90,
+        "dev": 208,
+        "optional": 45,
+        "peer": 0,
+        "peerOptional": 0,
+        "total": 297
+      }
+    },
+    "helpFunction": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "dependencies": {
+        "prod": 79,
+        "dev": 0,
+        "optional": 0,
+        "peer": 0,
+        "peerOptional": 0,
+        "total": 78
+      }
+    }
+  },
+  "semgrep": {
+    "version": "1.186.0",
+    "rules": 81,
+    "packs": [
+      "p/javascript",
+      "p/typescript",
+      "p/nodejs",
+      "p/react",
+      "p/dockerfile"
+    ],
+    "before": {
+      "targets": 181,
+      "findings": 1,
+      "errors": 0
+    },
+    "after": {
+      "targets": 182,
+      "findings": 0,
+      "errors": 0
+    },
+    "corrected": "server/vault.ts: 固定 AES-GCM 认证标签长度与 IV 长度，兼容现存 16 字节标签。"
+  },
+  "gitleaks": {
+    "version": "8.30.1",
+    "mode": "dir, redacted",
+    "scope": "自有代码、配置、测试、工作流及用户上传的静态包，无 Git 历史",
+    "findings": 0
+  },
+  "cloudRead": {
+    "method": "GET",
+    "route": "/jx-help-preview",
+    "status": 200,
+    "articles": 29,
+    "distinctUploadedImagesReferenced": 7,
+    "returnedImageEntries": 7,
+    "scope": "公开读取。未操作云资源，也未逐一访问签名链接。"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "input": {
+    "name": "jx-tools-web-2f99c1f-help.zip",
+    "sha256": "fbf13574476c8fa517c825481745bb6bea5c9426cdb7d32ea4b8019b76f31995",
+    "bytes": 6247189
+  },
+  "candidate": {
+    "name": "jx-tools-web-audited.zip",
+    "bytes": 6268426,
+    "sha256": "f4fca9db7dbe6f52a4c6aafe8590127418f64d87bc2f724c6d13fbdc7de6f237",
+    "entries": {
+      "index.html": {
+        "bytes": 398,
+        "sha256": "6246d93b3ab5db9c788dd2cda934c26a145a4beb0425f843e01750e160c2ab82"
+      },
+      "assets/THIRD-PARTY-LICENSES.txt": {
+        "bytes": 70165,
+        "sha256": "7d93de4d404cf6bdc40ac3f435150517a788ca52f4c5ddf9ef06bcbc835d2a29"
+      },
+      "assets/index-Bsv5VJ2G.js": {
+        "bytes": 9874506,
+        "sha256": "06683e97f9edbe7045f8151578b291080fba3e7d10737a926154fdf09d58e452"
+      },
+      "assets/index-D-Q8-NYK.css": {
+        "bytes": 123965,
+        "sha256": "745288eb3401abf6af46280b128532d62076d882b7155522c0f0f22a73513288"
+      }
+    }
+  }
+}

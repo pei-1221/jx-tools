@@ -14,9 +14,11 @@ import { attendanceLabel, leaveTypes, statusLabels } from './types.ts'
 import { sessionStatusText, sessionSymbol } from './sessions.ts'
 import { dayCountHeaders, dayCountRows } from './day-counts.ts'
 import { hours, monthDates, showTime } from './time.ts'
+/** 把状态集合整理为可读文本。 */
 export function statusText(day: DayResult, w: AttendanceWorkspace): string {
-  return day.statuses.map((s) => w.symbols[s]).join('/')
+  return day.statuses.map(/* 转换 statuses 中的每一项，读取w.symbols[s]。 */ (s) => w.symbols[s]).join('/')
 }
+/** 将逐日结果整理成考勤报表。 */
 export function makeAttendanceReports(
   source: AttendanceSource,
   results: DayResult[],
@@ -49,11 +51,11 @@ export function makeAttendanceReports(
       '补充说明',
       '因公外出小时',
       '认可工作合计小时',
-      ...leaveTypes.map((type) =>
+      ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，按类型等于“请假”选择对应结果。 */ (type) =>
         type === '请假' ? '一般请假小时' : type + '小时'
       ),
       '休息日天数',
-      ...sessionLabels.flatMap((label) => [
+      ...sessionLabels.flatMap(/* 为每个班段生成对应的打卡与状态展示列。 */ (label) => [
         label + '状态',
         label + '打卡确认小时',
         label + '因公外出小时',
@@ -62,8 +64,8 @@ export function makeAttendanceReports(
         label + '待核对',
       ]),
     ],
-    ...results.map((d) => {
-      const e = source.employees.find((e) => e.id === d.employee)!
+    ...results.map(/* 按员工和日期展开已算好的时长、原始卡与异常，形成逐日明细。 */ (d) => {
+      const e = source.employees.find(/* 查找首个满足“标识等于员工”的记录。 */ (e) => e.id === d.employee)!
       return [
         e.id,
         e.name,
@@ -78,15 +80,16 @@ export function makeAttendanceReports(
         Math.round((d.lateSeconds / 60) * 100) / 100,
         Math.round((d.earlySeconds / 60) * 100) / 100,
         d.pending ? '待核对' : '已计算',
-        ...d.selected.map((p) =>
+        ...d.selected.map(/* 记录采用卡的时间和来源单元格；缺卡节点保留空白。 */ (p) =>
           p ? showTime(p.seconds) + ' [' + p.cell + ']' : ''
         ),
         d.issues.join('；'),
         d.punches
-          .map((p) => showTime(p.seconds) + ' [' + p.cell + ']')
+          .map(/* 转换 punches 中的每一项，合并 showTime(p.seconds) + ' [' + p.cell 和 “]”。 */ (p) => showTime(p.seconds) + ' [' + p.cell + ']')
           .join('；'),
         d.notes
           .map(
+            /** 转换 补充记录 中的每一项，将考勤内部状态映射为展示名称。 */
             (n) =>
               attendanceLabel(n.type) +
               ' ' +
@@ -99,11 +102,11 @@ export function makeAttendanceReports(
           .join('；'),
         hours(d.businessSeconds),
         hours(d.recognizedSeconds),
-        ...leaveTypes.map((type) => hours(d.leaveByTypeSeconds[type])),
+        ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，把秒数换算为小时。 */ (type) => hours(d.leaveByTypeSeconds[type])),
         d.rest ? 1 : 0,
-        ...d.sessions.flatMap((session) => [
+        ...d.sessions.flatMap(/* 在日明细中逐班段展开采用的卡点及结果。 */ (session) => [
           sessionStatusText(session),
-          session.issues.some((issue) => issue !== '半天天数待确认') ? '待核对' : hours(session.workedSeconds),
+          session.issues.some(/* 检查是否存在满足“issue不等于“半天天数待确认””的记录。 */ (issue) => issue !== '半天天数待确认') ? '待核对' : hours(session.workedSeconds),
           hours(session.businessSeconds),
           hours(session.leaveSeconds),
           hours(session.recognizedSeconds),
@@ -112,9 +115,9 @@ export function makeAttendanceReports(
       ]
     }),
   ]
-  const summaries = source.employees.map((e) => {
-    const days = results.filter((d) => d.employee === e.id),
-      sum = (
+  const summaries = source.employees.map(/* 转换 来源的员工 中的每一项，把秒数换算为小时，累计所需数值字段。 */ (e) => {
+    const days = results.filter(/* 保留满足“员工等于标识”的记录。 */ (d) => d.employee === e.id),
+      sum = /* 按当前员工累计所选时长指标，保留原始秒数精度。 */ (
         key:
           | 'expectedSeconds'
           | 'workedSeconds'
@@ -123,7 +126,7 @@ export function makeAttendanceReports(
           | 'overtimeSeconds'
           | 'lateSeconds'
           | 'earlySeconds'
-      ) => days.reduce((a, d) => a + d[key], 0)
+      ) => days.reduce(/* 累计 各日期 中的每一项，合并 a 和 d[key]。 */ (a, d) => a + d[key], 0)
     return [
       e.id,
       e.name,
@@ -135,14 +138,14 @@ export function makeAttendanceReports(
       hours(sum('overtimeSeconds')),
       Math.round((sum('lateSeconds') / 60) * 100) / 100,
       Math.round((sum('earlySeconds') / 60) * 100) / 100,
-      days.filter((d) => d.pending).length,
-      days.some((d) => d.pending) ? '汇总未完整' : '已计算',
-      hours(days.reduce((s, d) => s + d.businessSeconds, 0)),
-      hours(days.reduce((s, d) => s + d.recognizedSeconds, 0)),
-      ...leaveTypes.map((type) =>
-        hours(days.reduce((s, d) => s + d.leaveByTypeSeconds[type], 0))
+      days.filter(/* 只列仍需人工核对的记录。 */ (d) => d.pending).length,
+      days.some(/* 检查是否至少有一笔记录尚待人工核对。 */ (d) => d.pending) ? '汇总未完整' : '已计算',
+      hours(days.reduce(/* 累计 各日期 中的每一项，合并 s 和 businessSeconds。 */ (s, d) => s + d.businessSeconds, 0)),
+      hours(days.reduce(/* 累计 各日期 中的每一项，合并 s 和 recognizedSeconds。 */ (s, d) => s + d.recognizedSeconds, 0)),
+      ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，把秒数换算为小时。 */ (type) =>
+        hours(days.reduce(/* 累计 各日期 中的每一项，合并 s 和 d.leaveByTypeSeconds[type]。 */ (s, d) => s + d.leaveByTypeSeconds[type], 0))
       ),
-      days.filter((d) => d.rest).length,
+      days.filter(/* 保留满足“休息”的记录。 */ (d) => d.rest).length,
       ...dayCountRows(days, w),
     ] as Cell[]
   })
@@ -150,7 +153,7 @@ export function makeAttendanceReports(
     '总计',
     '',
     '',
-    ...Array.from({ length: 8 }, (_, i) => {
+    ...Array.from({ length: 8 }, /* 从对应的明细指标生成每项汇总值。 */ (_, i) => {
       const key = (
         [
           'expectedSeconds',
@@ -163,21 +166,21 @@ export function makeAttendanceReports(
           'pending',
         ] as const
       )[i]
-      if (key === 'pending') return results.filter((d) => d.pending).length
-      let s = results.reduce((a, d) => a + d[key], 0)
+      if (key === 'pending') return results.filter(/* 只列仍需人工核对的记录。 */ (d) => d.pending).length
+      let s = results.reduce(/* 累计 results 中的每一项，合并 a 和 d[key]。 */ (a, d) => a + d[key], 0)
       if (key === 'absenceSeconds')
-        s -= results.reduce((a, d) => a + d.leaveSeconds, 0)
+        s -= results.reduce(/* 累计 results 中的每一项，合并 a 和 leaveSeconds。 */ (a, d) => a + d.leaveSeconds, 0)
       return key === 'lateSeconds' || key === 'earlySeconds'
         ? Math.round((s / 60) * 100) / 100
         : hours(s)
     }),
-    results.some((d) => d.pending) ? '汇总未完整' : '已计算',
-    hours(results.reduce((s, d) => s + d.businessSeconds, 0)),
-    hours(results.reduce((s, d) => s + d.recognizedSeconds, 0)),
-    ...leaveTypes.map((type) =>
-      hours(results.reduce((s, d) => s + d.leaveByTypeSeconds[type], 0))
+    results.some(/* 检查是否至少有一笔记录尚待人工核对。 */ (d) => d.pending) ? '汇总未完整' : '已计算',
+    hours(results.reduce(/* 累计 results 中的每一项，合并 s 和 businessSeconds。 */ (s, d) => s + d.businessSeconds, 0)),
+    hours(results.reduce(/* 累计 results 中的每一项，合并 s 和 recognizedSeconds。 */ (s, d) => s + d.recognizedSeconds, 0)),
+    ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，把秒数换算为小时。 */ (type) =>
+      hours(results.reduce(/* 累计 results 中的每一项，合并 s 和 d.leaveByTypeSeconds[type]。 */ (s, d) => s + d.leaveByTypeSeconds[type], 0))
     ),
-    results.filter((d) => d.rest).length,
+    results.filter(/* 保留满足“休息”的记录。 */ (d) => d.rest).length,
     ...dayCountRows(results, w),
   ]
   const summaryRows: Cell[][] = [
@@ -196,7 +199,7 @@ export function makeAttendanceReports(
       '完整性',
       '因公外出小时',
       '认可工作合计小时',
-      ...leaveTypes.map((type) =>
+      ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，按类型等于“请假”选择对应结果。 */ (type) =>
         type === '请假' ? '一般请假小时' : type + '小时'
       ),
       '休息日天数',
@@ -205,16 +208,16 @@ export function makeAttendanceReports(
     ...summaries,
     totals,
   ]
-  const byDay = new Map(results.map((d) => [d.employee + '|' + d.date, d]))
+  const byDay = new Map(results.map(/* 以工号和日期索引每日结果供月表查询。 */ (d) => [d.employee + '|' + d.date, d]))
   const monthlyRows: Cell[][] = [
     ['工号', '姓名', '部门', '时段', ...dates],
-    ...source.employees.flatMap((e) =>
-      sessionLabels.map((label, index) => [
+    ...source.employees.flatMap(/* 展开 来源的员工 中的每一项，转换各项数据。 */ (e) =>
+      sessionLabels.map(/* 按班段展开员工行，再按日期填入相应出勤符号。 */ (label, index) => [
         e.id,
         e.name,
         e.department,
         label,
-        ...dates.map((date) =>
+        ...dates.map(/* 转换 dates 中的每一项，选择班段显示所用的考勤符号。 */ (date) =>
           sessionSymbol(
             byDay.get(e.id + '|' + date)!.sessions[index],
             w.symbols
@@ -225,10 +228,10 @@ export function makeAttendanceReports(
   ]
   const dayRows: Cell[][] = [
     ['工号', '姓名', '部门', ...dayCountHeaders, '待核对天数'],
-    ...summaries.map((row) => [row[0], row[1], row[2], ...row.slice(-dayCountHeaders.length), row[10]]),
-    ['总计', '', '', ...dayCountRows(results, w), results.filter((d) => d.pending).length],
+    ...summaries.map(/* 从员工汇总中取得天数统计列和待核对天数。 */ (row) => [row[0], row[1], row[2], ...row.slice(-dayCountHeaders.length), row[10]]),
+    ['总计', '', '', ...dayCountRows(results, w), results.filter(/* 只列仍需人工核对的记录。 */ (d) => d.pending).length],
   ]
-  const draft = results.some((d) => d.pending) || dayCountRows(results, w).at(-1)! > 0
+  const draft = results.some(/* 检查是否至少有一笔记录尚待人工核对。 */ (d) => d.pending) || dayCountRows(results, w).at(-1)! > 0
   const metadata: Cell[][] = [
     [
       'JX 考勤报表',
@@ -254,7 +257,7 @@ export function makeAttendanceReports(
     ['规则快照', JSON.stringify(w.rules)],
     [
       '符号图例',
-      ...statusLabels.map((s) => w.symbols[s] + ' = ' + attendanceLabel(s)),
+      ...statusLabels.map(/* 转换 statusLabels 中的每一项，合并 w.symbols[s] + ' = ' 和 attendanceLabel(s)。 */ (s) => w.symbols[s] + ' = ' + attendanceLabel(s)),
     ],
     [
       '说明',
@@ -262,17 +265,18 @@ export function makeAttendanceReports(
     ],
   ]
   const metrics = makeMetricReports(source, results, month, w)
-  for (const row of summaryRows.slice(1, -1)) row[3] = metrics.hourMetrics.rows.find(r => r.id === row[0])!.expected
+  for (const row of summaryRows.slice(1, -1)) row[3] = metrics.hourMetrics.rows.find(/* 查找首个满足“标识等于row[0]”的记录。 */ r => r.id === row[0])!.expected
   summaryRows.at(-1)![3] = metrics.hourMetrics.total.expected
   const reportSheets = attendanceExportTables({ metadata, month, source, w, monthlyRows, summaryRows, detailRows, dayRows, metrics })
   return { detailRows, summaryRows, monthlyRows, reportSheets, dayRows, draft, ...metrics }
 }
+/** 根据状态选取展示样式。 */
 export function statusTone(statuses: DayStatus[]): string {
   return statuses.includes('待核对')
     ? 'pending'
     : statuses.includes('迟到') || statuses.includes('早退')
       ? 'exception'
-      : statuses.some((s) =>
+      : statuses.some(/* 检查是否存在满足“['请假', '年假', '病假', '调休', '事假', '其他假']包含s”的记录。 */ (s) =>
             ['请假', '年假', '病假', '调休', '事假', '其他假'].includes(s)
           )
         ? 'leave'

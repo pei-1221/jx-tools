@@ -9,6 +9,7 @@ import { hours } from '../domain/attendance-workbench/time'
 import { RuleCalendar } from './RuleCalendar'
 import { RuleSchedule } from './RuleSchedule'
 import { RuleAdvanced } from './RuleAdvanced'
+/** 组织班次、日历与高级规则的编辑和确认。 */
 export function RuleEditor({
   workspace,
   month,
@@ -27,7 +28,7 @@ export function RuleEditor({
   onBack: () => void
 }) {
   const r = workspace.rules,
-    patch = (p: Partial<Rules>) =>
+    patch = /* 只合并本次更改的考勤规则字段，保留其他工作区配置。 */ (p: Partial<Rules>) =>
       onChange({ ...workspace, rules: { ...r, ...p } })
   const [failure, setFailure] = useState(''),
     [calculating, setCalculating] = useState(false)
@@ -42,11 +43,11 @@ export function RuleEditor({
     <fieldset className="rule-layout" disabled={disabled || calculating}>
       <legend className="sr-only">确认考勤规则</legend>
       <div className="rule-left">
-        <RuleSchedule rules={r} onChange={(rules) => patch(rules)} />
+        <RuleSchedule rules={r} onChange={/* 把本字段的编辑合并到当前考勤规则，保留其他设置。 */ (rules) => patch(rules)} />
         <RuleCalendar
           rules={r}
           month={month}
-          onChange={(rules) => patch(rules)}
+          onChange={/* 把本字段的编辑合并到当前考勤规则，保留其他设置。 */ (rules) => patch(rules)}
         />
         <RuleAdvanced rules={r} onChange={patch} />
       </div>
@@ -57,7 +58,7 @@ export function RuleEditor({
             <button
               type="button"
               className="review-view-link"
-              onClick={() => patch(defaultWorkspace(r.mode === 'four').rules)}
+              onClick={/* 点击时，将局部修改合并到当前规则。 */ () => patch(defaultWorkspace(r.mode === 'four').rules)}
             >
               恢复默认
             </button>
@@ -123,7 +124,7 @@ export function RuleEditor({
               <button
                 type="button"
                 disabled={disabled || saving || calculating || !!error}
-                onClick={async () => {
+                onClick={/* 点击时，更新失败为“”，更新calculating为真。 */ async () => {
                   setFailure('')
                   setCalculating(true)
                   try {

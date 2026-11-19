@@ -7,6 +7,7 @@ export type DayChange = {
   name: string
   lines: string[]
 }
+/** 比较同一天保存前后的计算结果，生成变更摘要。 */
 export function describeDayChange(
   before: DayResult,
   after: DayResult,

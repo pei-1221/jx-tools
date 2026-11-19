@@ -12,29 +12,32 @@ export type CleaningPreview = {
   changedRows: number
   removedRows: number
 }
+/** 按配置顺序执行清洗并保留结果与来源关系。 */
 export function runCleaning(input: DataVersion, steps: CleaningStep[], verifyCorrections = false): CleaningPreview {
   const original = dataRows(input),
     width = original[0]?.length ?? 0
   if (!width) throw new Error('工作表为空，请选择包含表头的数据。')
   validateCleaningSteps(steps, width, original.length - 1)
-  let records = original.slice(1).map((row, index) => ({
-    cells: Array.from({ length: width }, (_, c) => row[c] ?? null),
+  let records = original.slice(1).map(/* 为每条数据行保留原始位置，后续删除和排序后仍能追溯。 */ (row, index) => ({
+    cells: Array.from({ length: width }, /* 按位置生成元素，计算 row[c] ?? null。 */ (_, c) => row[c] ?? null),
     source: input.sourceRows[index],
     original: index,
   }))
   const issues: CleaningIssue[] = [],
     marks = new Map<number, string>()
-  steps.forEach((step, stepIndex) => {
+  steps.forEach(/* 按用户安排的先后顺序执行步骤并记录该步引起的变化。 */ (step, stepIndex) => {
     if (step.operation === 'removeEmptyRows') {
       records = records.filter(
-        (record) => !record.cells.every((cell) => cell === null || cell === '')
+        /** 空行删除仅作用于所有单元格均为空的记录。 */
+        (record) => !record.cells.every(/* 检查每项是否满足“cell等于null或cell等于“””的记录。 */ (cell) => cell === null || cell === '')
       )
       return
     }
     if (step.operation === 'deduplicate' || step.operation === 'markDuplicates') {
       const seen = new Set<string>(),
         counts = new Map<string, number>()
-      const key = (cells: Cell[]) => JSON.stringify(step.columns.map((c) => cells[c]))
+      /** 计算当前操作匹配数据所用的分组键。 */
+      const key = (cells: Cell[]) => JSON.stringify(step.columns.map(/* 转换 步骤的列 中的每一项，读取cells[c]。 */ (c) => cells[c]))
       for (const record of records)
         counts.set(key(record.cells), (counts.get(key(record.cells)) ?? 0) + 1)
       if (step.operation === 'markDuplicates') {
@@ -43,7 +46,7 @@ export function runCleaning(input: DataVersion, steps: CleaningStep[], verifyCor
       } else {
         const reverse = step.keep === 'last'
         if (reverse) records.reverse()
-        records = records.filter((record) => {
+        records = records.filter(/* 根据所选列组合判断重复行，按当前保留方向取舍。 */ (record) => {
           const value = key(record.cells)
           if (seen.has(value)) return false
           seen.add(value)
@@ -54,13 +57,13 @@ export function runCleaning(input: DataVersion, steps: CleaningStep[], verifyCor
       return
     }
     const corrections = new Map(
-      step.corrections?.map((correction) => [
+      step.corrections?.map(/* 用原行和列号索引人工修正，避免排序后写错单元格。 */ (correction) => [
         correction.inputRow + ':' + correction.column,
         correction,
       ])
     )
     if ((verifyCorrections || step.operation === 'manualCorrection') && corrections.size) {
-      const recordsByRow = new Map(records.map((record) => [record.original + 1, record]))
+      const recordsByRow = new Map(records.map(/* 按原行号找到仍在处理链中的记录，用原值核对修正是否过期。 */ (record) => [record.original + 1, record]))
       for (const correction of corrections.values()) {
         const record = recordsByRow.get(correction.inputRow)
         if (!record || record.cells[correction.column] !== correction.original)
@@ -96,7 +99,7 @@ export function runCleaning(input: DataVersion, steps: CleaningStep[], verifyCor
   })
   const changes: CleaningChange[] = [],
     changed = new Set<number>(),
-    retained = new Set(records.map((record) => record.original))
+    retained = new Set(records.map(/* 转换 记录 中的每一项，取出original。 */ (record) => record.original))
   for (const record of records) {
     for (let column = 0; column < width; column++) {
       const before = original[record.original + 1][column] ?? null,
@@ -126,7 +129,7 @@ export function runCleaning(input: DataVersion, steps: CleaningStep[], verifyCor
       })
     }
   }
-  original.slice(1).forEach((_, index) => {
+  original.slice(1).forEach(/* 在所有原始行上核对删除、保留和变更情况。 */ (_, index) => {
     if (!retained.has(index)) {
       changed.add(index)
       changes.push({
@@ -139,18 +142,18 @@ export function runCleaning(input: DataVersion, steps: CleaningStep[], verifyCor
       })
     }
   })
-  const marked = steps.some((step) => step.operation === 'markDuplicates')
+  const marked = steps.some(/* 检查是否存在满足“步骤的操作标识等于“markDuplicates””的记录。 */ (step) => step.operation === 'markDuplicates')
   let markHeading = '重复标记'
   while (original[0]?.includes(markHeading)) markHeading += '（清洗）'
   return {
     rows: [
       [...(original[0] ?? []), ...(marked ? [markHeading] : [])],
-      ...records.map((record) => [
+      ...records.map(/* 按最终处理顺序生成结果行，并带回相应的来源信息。 */ (record) => [
         ...record.cells,
         ...(marked ? [marks.has(record.original) ? '重复' : ''] : []),
       ]),
     ],
-    sourceRows: records.map((record) => record.source),
+    sourceRows: records.map(/* 转换 记录 中的每一项，取出记录的来源。 */ (record) => record.source),
     issues,
     changes,
     changedRows: changed.size,

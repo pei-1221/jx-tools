@@ -36,13 +36,16 @@ export const operations: { id: CleaningOperation; label: string; group: number; 
   { id: 'required', label: '检查必填', group: 4, hint: '标记已选列中的空值' },
   { id: 'removeEmptyRows', label: '删除完全空白行', group: 4, hint: '仅删除整行为空的记录' },
 ]
+/** 把内部操作类型转为界面名称。 */
 export function operationLabel(operation: CleaningOperation) {
   if (operation === 'manualCorrection') return '人工修正'
-  return operations.find((item) => item.id === operation)!.label
+  return operations.find(/* 查找首个满足“标识等于操作标识”的记录。 */ (item) => item.id === operation)!.label
 }
+/** 为当前配置生成可读的步骤说明。 */
 export function stepLabel(step: CleaningStep) {
   return operationLabel(step.operation) + (step.checkOnly ? '（仅检查）' : '')
 }
+/** 按操作类型建立初始清洗步骤。 */
 export function newStep(operation: CleaningOperation, columns: number[]): CleaningStep {
   return {
     id: crypto.randomUUID(),

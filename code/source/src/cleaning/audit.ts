@@ -13,6 +13,7 @@ export type AuditIssue = {
   extraStep?: CleaningStep
 }
 
+/** 按清洗输入和结果整理可追溯的差异记录。 */
 export function cleaningAudit(
   input: DataVersion,
   current: DataVersion,
@@ -25,7 +26,7 @@ export function cleaningAudit(
 
   const currentRows = dataRows(current)
   const sourceRows = saved && [...indexPreviewRows(dataRows(input).length - 1, saved).keys()]
-  const savedPositions = new Map(sourceRows?.map((row, index) => [row, index + 1]))
+  const savedPositions = new Map(sourceRows?.map(/* 把原始表行号对应到保存版本中的位置，以便对账。 */ (row, index) => [row, index + 1]))
   const records = new Map<string, AuditIssue>()
   for (const issue of saved?.issues ?? []) {
     const position = savedPositions.get(issue.inputRow)
@@ -44,7 +45,7 @@ export function cleaningAudit(
     checkSteps.set(step, extraStep)
     records.set(key, { key, issue: { ...issue, inputRow }, extraStep })
   }
-  return [...records.values()].sort((a, b) =>
+  return [...records.values()].sort(/* 先按输入行号、再按列号排列问题。 */ (a, b) =>
     a.issue.inputRow - b.issue.inputRow || a.issue.column - b.issue.column
   )
 }

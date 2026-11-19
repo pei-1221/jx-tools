@@ -8,6 +8,7 @@ import { resultVersion } from '../src/domain/project.ts'
 import type { DataVersion } from '../src/domain/project.ts'
 import type { Cell } from '../src/domain/spreadsheet.ts'
 
+/** 用二维清洗样例创建带源行号的数据版本。 */
 function input(rows: Cell[][]): DataVersion {
   return {
     id: 'source',
@@ -15,12 +16,12 @@ function input(rows: Cell[][]): DataVersion {
     sheetName: 'Sheet1',
     kind: 'source',
     rows,
-    sourceRows: rows.slice(1).map((_, index) => (index + 1) * 10),
+    sourceRows: rows.slice(1).map(/* 各行采用间隔十行的原始行号，防止误用数组序号。 */ (_, index) => (index + 1) * 10),
     date1904: false,
   }
 }
 
-void test('inspection detects eight categories and only checks explicitly selected required fields', () => {
+void test('inspection detects eight categories and only checks explicitly selected required fields', /* 检查八类问题，必填只作用于用户明确指定的列。 */ () => {
   const row = [
     ' 甲 ',
     '20240105',
@@ -37,9 +38,10 @@ void test('inspection detects eight categories and only checks explicitly select
     [null, '2024-13-08', '1,2元', '100', '110105194912310021', 'a@@example.com', '002'],
   ])
   const original = structuredClone(source)
+  /** 以给定必填列运行检查，按操作名组织诊断。 */
   const find = (required: number[]) =>
     Object.fromEntries(
-      inspectCleaning(source, required, 7).findings.map(({ step, changes, errors }) => [
+      inspectCleaning(source, required, 7).findings.map(/* 留下每种清洗操作的改动数与错误数。 */ ({ step, changes, errors }) => [
         step.operation,
         [changes, errors],
       ])
@@ -58,7 +60,7 @@ void test('inspection detects eight categories and only checks explicitly select
   assert.deepEqual(source, original)
 })
 
-void test('guide normalizes only selected suggestions, flags invalid values and removes only exact duplicates', () => {
+void test('guide normalizes only selected suggestions, flags invalid values and removes only exact duplicates', /* 引导仅应用选中建议，标记无效值，仅移除完全重复行。 */ () => {
   const source = input([
     ['姓名', '日期', '手机号'],
     ['甲', '2024/01/01', '13800000000'],
@@ -77,7 +79,7 @@ void test('guide normalizes only selected suggestions, flags invalid values and 
   assert.deepEqual(inspectionSteps(inspection, [], steps), [])
 })
 
-void test('repair after deletion targets input identity, validates before saving and preserves the original', () => {
+void test('repair after deletion targets input identity, validates before saving and preserves the original', /* 删除后修正须定位原输入，保存前校验并保留原值。 */ () => {
   const source = input([
     ['编号', '日期'],
     ['01', '2024/01/01'],
@@ -89,7 +91,7 @@ void test('repair after deletion targets input identity, validates before saving
   const issue = preview.issues[0]
   assert.equal(issue.row, 30)
   assert.equal(issue.inputRow, 3)
-  assert.throws(() => correctCleaningIssue(source, plan, issue, '2024-02-30'))
+  assert.throws(/* 输入不存在的日期进行手工修正，应阻止保存。 */ () => correctCleaningIssue(source, plan, issue, '2024-02-30'))
   const fixed = correctCleaningIssue(source, plan, issue, '2024/12/08')
   assert.deepEqual(fixed.preview.sourceRows, [10, 30])
   assert.equal(fixed.preview.rows[2][1], '2024-12-08')
@@ -98,6 +100,7 @@ void test('repair after deletion targets input identity, validates before saving
   assert.equal(source.rows[3][1], '2024-13-08')
   assert.deepEqual(runCleaning(source, JSON.parse(JSON.stringify(fixed.steps))), fixed.preview)
   assert.throws(
+    /** 修改过的原记录与先前修正依据不符时应停止。 */
     () =>
       runCleaning(source, [
         plan[0],
@@ -114,17 +117,17 @@ void test('repair after deletion targets input identity, validates before saving
   }
   const comparison = compareCleaningPreview(source, fixed.preview, before, preview)
   assert.deepEqual(
-    comparison.changedRows.map((row) => row.sourceRow),
+    comparison.changedRows.map(/* 取出真实源行号，用于验证删除或纠正后的定位。 */ (row) => row.sourceRow),
     [30]
   )
   assert.equal(comparison.allRows[1].cells?.[1], '2024-13-08')
 })
 
-void test('filling a required email keeps format validation active in the same preview', () => {
+void test('filling a required email keeps format validation active in the same preview', /* 填入必填邮箱后，同一预览仍需检查邮箱格式。 */ () => {
   const source = input([['邮箱'], [null], ['Second@Example.COM']])
   const steps = inspectionSteps(inspectCleaning(source, [0], 1), [], [])
   const first = runCleaning(source, steps)
-  assert.throws(() => correctCleaningIssue(source, steps, first.issues[0], '  '))
+  assert.throws(/* 必填字段不能以纯空格作为修正结果。 */ () => correctCleaningIssue(source, steps, first.issues[0], '  '))
   const staged = correctCleaningIssue(source, steps, first.issues[0], 'typo')
   assert.equal(staged.preview.issues[0].step, 2)
   const fixed = correctCleaningIssue(

@@ -3,6 +3,7 @@ import type { Cell } from './spreadsheet'
 type Decimal = { units: bigint; places: number }
 type Group = { amount: Decimal; count: number }
 
+/** 将金额文本拆成大整数与小数位数，供精确求和，同时拒绝非数值及超界指数。 */
 function decimal(value: Cell | undefined): Decimal | undefined {
   const text = typeof value === 'number' || typeof value === 'string' ? String(value).trim() : ''
   const match = /^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:e([+-]?\d+))?$/i.exec(text)
@@ -13,6 +14,7 @@ function decimal(value: Cell | undefined): Decimal | undefined {
   return { units: BigInt(sign + whole + fraction), places }
 }
 
+/** 先对齐小数位再做整数加法，避免金额分组内出现浮点累计误差。 */
 function add(left: Decimal, right: Decimal): Decimal {
   const places = Math.max(left.places, right.places)
   return {
@@ -21,6 +23,7 @@ function add(left: Decimal, right: Decimal): Decimal {
   }
 }
 
+/** 按 Excel 的十五位有效数字试算往返，精度会变化的金额拒绝导出。 */
 function exportableAmount({ units, places }: Decimal): number {
   const value = Number(`${units}e${-places}`)
   const roundTrip = decimal(value.toPrecision(15))
@@ -30,6 +33,7 @@ function exportableAmount({ units, places }: Decimal): number {
   return value
 }
 
+/** 按分组键汇总金额与条数，跳过整行空白；非空行缺分组或金额时提供具体行号。 */
 export function summarizeRows(rows: Cell[][], groupColumn: number, amountColumn: number): Cell[][] {
   const width = rows[0]?.length ?? 0
   if (groupColumn < 0 || amountColumn < 0 || groupColumn >= width || amountColumn >= width || groupColumn === amountColumn) {
@@ -39,7 +43,7 @@ export function summarizeRows(rows: Cell[][], groupColumn: number, amountColumn:
   let total: Decimal = { units: 0n, places: 0 }
   for (let index = 1; index < rows.length; index++) {
     const row = rows[index]
-    if (row.every(cell => cell === null || cell === '')) continue
+    if (row.every(/* 整行为空才可跳过，避免漏报部分填写的错误记录。 */ cell => cell === null || cell === '')) continue
     const key = row[groupColumn] ?? null
     if (key === null || (typeof key === 'string' && !key.trim())) throw new Error(`第 ${index + 1} 行分组为空。`)
     const amount = decimal(row[amountColumn])

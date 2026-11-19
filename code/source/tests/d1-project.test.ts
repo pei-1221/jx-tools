@@ -13,7 +13,7 @@ const project = {
   cleaningSheet: 'Sheet1',
 }
 
-void test('plain and encrypted packages restore source, selection and reproducible cleaning results', async () => {
+void test('plain and encrypted packages restore source, selection and reproducible cleaning results', /* 普通及加密包均须恢复源数据、当前选择和可复现的清洗结果。 */ async () => {
   const password = 'd1-test-only'
   const encrypted = await packProject(project, password)
   assert.ok(!encrypted.includes(project.fileName))
@@ -25,7 +25,7 @@ void test('plain and encrypted packages restore source, selection and reproducib
     const raw = readWorksheet(importWorkbook(restored.bytes, restored.fileName), restored.sheetName)
     const cleaned = cleanD0Rows(raw, 1)
     assert.equal(raw.length, 6)
-    assert.deepEqual(cleaned.slice(1).map(row => row.slice(0, 2)), [
+    assert.deepEqual(cleaned.slice(1).map(/* 仅比较预期保留的前两列。 */ row => row.slice(0, 2)), [
       ['T01', '甲'], ['T02', '乙'], ['T03', '丙'], ['T04', '丁'],
     ])
     assert.equal(cleaned[2][2], raw[3][2])

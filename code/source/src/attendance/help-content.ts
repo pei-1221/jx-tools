@@ -841,4 +841,5 @@ export const helpArticles: HelpArticle[] = [
     ]
   }
 ]
-export function searchHelp(query: string) { const words=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean); return helpArticles.filter(a=>words.every(word=>[a.title,helpChapters[a.chapter],a.result,...a.steps.map(s=>s.title+" "+s.text)].join(" ").toLocaleLowerCase().includes(word))) }
+/** 按查询文本查找匹配的帮助问题。 */
+export function searchHelp(query: string) { const words=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean); return helpArticles.filter(/* 当前文章须匹配所有检索词，章节、结果说明、操作步骤都可检索。 */ a=>words.every(/* 检查每项是否满足“检查是否包含指定值”的记录。 */ word=>[a.title,helpChapters[a.chapter],a.result,...a.steps.map(/* 转换 steps 中的每一项，合并 s.title+" " 和 文本。 */ s=>s.title+" "+s.text)].join(" ").toLocaleLowerCase().includes(word))) }

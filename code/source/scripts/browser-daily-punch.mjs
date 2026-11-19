@@ -24,17 +24,20 @@ const browser = await chromium.launch({ headless: true, ...(process.env.JX_BROWS
 const entry = new URL('../../../jx-v41-offline.html', import.meta.url).href + '#/attendance'
 const results = []
 const errors = [], network = []
+/** 按完整按钮名称定位当前页面的操作。 */
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-const stored = page => page.evaluate(() => new Promise((resolve, reject) => {
+/** 读取保存后的项目，以核对手工取卡写入的结果。 */
+const stored = page => page.evaluate(/* 在浏览器内打开项目库并等待读取完成。 */ () => new Promise(/* 把数据库事件转换为可等待的项目快照。 */ (resolve, reject) => {
   const request = indexedDB.open('jianxu-d1-project', 1)
-  request.onerror = () => reject(request.error)
-  request.onsuccess = () => {
+  request.onerror = /* 无法打开项目库时报告具体存储错误。 */ () => reject(request.error)
+  request.onsuccess = /* 从项目表读取最近一次持久化版本。 */ () => {
     const db = request.result
     const read = db.transaction('projects').objectStore('projects').get('latest')
-    read.onerror = () => { db.close(); reject(read.error) }
-    read.onsuccess = () => { db.close(); resolve(read.result) }
+    read.onerror = /* 读取项目失败时关闭连接并上报错误。 */ () => { db.close(); reject(read.error) }
+    read.onsuccess = /* 取得项目快照后关闭连接并返回。 */ () => { db.close(); resolve(read.result) }
   }
 }))
+/** 打开指定合成员工当天的取卡编辑器。 */
 async function openEditor(page) {
   await page.getByRole('button', { name: /^合成甲 2026-11-30 / }).first().click()
   const drawer = page.locator('dialog.hours-drawer[open]')
@@ -43,6 +46,7 @@ async function openEditor(page) {
   await dialog.waitFor()
   return dialog
 }
+/** 选中十一点的真实打卡并填写核实依据。 */
 async function choose(dialog, reason) {
   await dialog.getByRole('radio', { name: /11:00/ }).check()
   await dialog.getByLabel('核实依据', { exact: true }).fill(reason)
@@ -50,10 +54,10 @@ async function choose(dialog, reason) {
 try {
   for (const four of [false, true]) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
-    await context.addInitScript(() => localStorage.setItem('jx:guide:v1:attendance', 'seen'))
+    await context.addInitScript(/* 预设指引已读，使验收直接进入取卡流程。 */ () => localStorage.setItem('jx:guide:v1:attendance', 'seen'))
     const page = await context.newPage()
-    page.on('pageerror', e => errors.push(e.message))
-    page.on('request', r => { if (/^https?:/.test(r.url())) network.push(r.url()) })
+    page.on('pageerror', /* 记录手工取卡过程中的页面异常。 */ e => errors.push(e.message))
+    page.on('request', /* 收集打卡编辑期间的网络请求。 */ r => { if (/^https?:/.test(r.url())) network.push(r.url()) })
     await page.goto(entry)
     let project = await upgradeReviewState(createProject(exportWorksheet(rows, '打卡'), '合成选卡.xlsx', 'attendance'), false)
     const state = project.modules.attendance
@@ -66,7 +70,7 @@ try {
     await button(page, '恢复项目').click()
     await page.getByLabel('选择项目备份文件').setInputFiles({name:'合成.jx',mimeType:'application/json',buffer:Buffer.from(await packProject(project))})
     await button(page, '恢复此项目').click()
-    await page.waitForFunction(()=>!document.querySelector('input[type=file]')?.disabled)
+    await page.waitForFunction(/* 等待文件处理结束且文件输入恢复可用。 */ ()=>!document.querySelector('input[type=file]')?.disabled)
     const before = await stored(page)
     let dialog = await openEditor(page)
     await choose(dialog, '')
@@ -85,7 +89,7 @@ try {
       await page.setViewportSize({width,height:940})
       const rect = await dialog.boundingBox()
       assert(rect && rect.x>=0 && rect.x+rect.width<=width+1 && rect.y>=0 && rect.y+rect.height<=941)
-      assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1), 'dialog must not overflow horizontally')
+      assert(await dialog.evaluate(/* 核对窄屏编辑弹层没有横向溢出。 */ el=>el.scrollWidth<=el.clientWidth+1), 'dialog must not overflow horizontally')
     }
     await page.setViewportSize({width:1440,height:1000})
     await button(dialog, '保存并重新计算').click()
@@ -96,12 +100,12 @@ try {
     assert.deepEqual(saved.bytes,before.bytes)
     assert.deepEqual(saved.modules.attendance.workbench.rules,before.modules.attendance.workbench.rules)
     const all = calculateWorkbench(source,month,saved.modules.attendance.workbench)
-    const target=all.find(d=>d.employee==='001'&&d.date===date)
+    const target=all.find(/* 选出刚编辑员工和日期对应的计算行。 */ d=>d.employee==='001'&&d.date===date)
     assert.equal(target.recognizedSeconds,7200)
     assert.equal(target.pending,false)
     assert.equal(countDay(target,saved.modules.attendance.workbench)[1],.5)
     assert.equal(countDay(target,saved.modules.attendance.workbench)[11],.5)
-    assert.deepEqual(all.filter(d=>d.employee!=='001'||d.date!==date),calculateWorkbench(source,month,w).filter(d=>d.employee!=='001'||d.date!==date))
+    assert.deepEqual(all.filter(/* 提取非目标员工日期，用于保存前后逐项对照。 */ d=>d.employee!=='001'||d.date!==date),calculateWorkbench(source,month,w).filter(/* 重算后保留非目标行，检查手工编辑影响范围。 */ d=>d.employee!=='001'||d.date!==date))
     await page.reload()
     await button(page,'继续最近项目 →').click()
     dialog=await openEditor(page)
@@ -117,9 +121,9 @@ try {
     await page.locator('dialog.hours-drawer[open]').getByRole('button',{name:/下班卡修改$/}).first().click()
     dialog=page.locator('dialog.attendance-punch-dialog[open]')
     await choose(dialog,'保存失败后保留草稿')
-    await page.evaluate(()=>{
+    await page.evaluate(/* 临时替换本地项目写入方法，模拟一次配额耗尽。 */ ()=>{
       const original=IDBObjectStore.prototype.put
-      IDBObjectStore.prototype.put=function(...args){
+      IDBObjectStore.prototype.put=/* 只让项目表下一次写入失败，并立即还原原方法。 */ function(...args){
         if(this.name==='projects'){IDBObjectStore.prototype.put=original;throw new DOMException('synthetic quota','QuotaExceededError')}
         return original.apply(this,args)
       }

@@ -1,0 +1,12 @@
+✔ offline owner recovery revokes records whose key is absent from the payload (242.29295ms)
+{"event":"help-service-failure","operation":"public-read","code":"UNCLASSIFIED","shapeMismatch":false}
+{"event":"help-service-failure","operation":"public-read","code":"UNCLASSIFIED","shapeMismatch":false}
+✔ published help only returns success when every referenced cloud image has a signed URL (20.313584ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 391.306157

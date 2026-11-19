@@ -27,6 +27,7 @@ type Finding = {
   errors: number
 }
 
+/** 从工作表检测可处理的重复、空白、缺失和格式异常，并计算各建议的变更与错误数量。 */
 export function inspectCleaning(
   input: DataVersion,
   required: number[],
@@ -34,15 +35,15 @@ export function inspectCleaning(
   revision = '0'
 ) {
   const rows = dataRows(input)
-  const columns = (rows[0] ?? []).slice(0, width).map((_, column) => column)
+  const columns = (rows[0] ?? []).slice(0, width).map(/* 只扫描当前工作表实际存在的列。 */ (_, column) => column)
   const findings: Finding[] = [
     { label: '首尾空格', step: newStep('trim', columns), changes: 0, errors: 0 },
     { label: '整行重复', step: newStep('deduplicate', columns), changes: 0, errors: 0 },
     { label: '必填缺失', step: newStep('required', required), changes: 0, errors: 0 },
-    ...fieldRules.map(({ operation, label, pattern }) => {
+    ...fieldRules.map(/* 转换 fieldRules 中的每一项，按操作类型建立初始清洗步骤。 */ ({ operation, label, pattern }) => {
       const step = newStep(
         operation,
-        columns.filter((column) => pattern.test(String(rows[0][column] ?? '')))
+        columns.filter(/* 按中文或常见字段名匹配可能适用的规则。 */ (column) => pattern.test(String(rows[0][column] ?? '')))
       )
       if (operation === 'amount') step.value = 'auto'
       return { label, step, changes: 0, errors: 0 }
@@ -56,12 +57,13 @@ export function inspectCleaning(
   const issues: { issue: CleaningIssue; step: CleaningStep }[] = []
   for (let row = 1; row < rows.length; row++) {
     const record = rows[row]
-    const key = JSON.stringify(columns.map((column) => record[column] ?? null))
+    const key = JSON.stringify(columns.map(/* 转换 列 中的每一项，计算 record[column] ?? null。 */ (column) => record[column] ?? null))
     if (seen.has(key)) {
       duplicate.changes++
       duplicateRows.add(row)
     }
     seen.add(key)
+    /** 保存命中问题的位置和类型。 */
     const mark = (column: number) => {
       const cells = flags.get(row) ?? new Set()
       cells.add(column)
@@ -110,18 +112,21 @@ export function inspectCleaning(
 
 export type CleaningInspection = ReturnType<typeof inspectCleaning>
 
+/** 将检查配置转换为可执行步骤。 */
 export function inspectionCheckStep(step: CleaningStep): CleaningStep {
   return step.operation === 'required' ? step : { ...step, checkOnly: true }
 }
 
+/** 提取当前检查规则涉及的参数。 */
 function ruleSettings(step: CleaningStep) {
   return JSON.stringify(
     Object.entries(step)
-      .filter(([key]) => !['id', 'checkOnly', 'corrections'].includes(key))
-      .sort(([a], [b]) => a.localeCompare(b))
+      .filter(/* 保留满足“不满足“['id', 'checkOnly', 'corrections']包含键””的记录。 */ ([key]) => !['id', 'checkOnly', 'corrections'].includes(key))
+      .sort(/* 固定规则参数顺序，以便判断两次设置是否等价。 */ ([a], [b]) => a.localeCompare(b))
   )
 }
 
+/** 整理需要执行的检查步骤。 */
 export function inspectionSteps(
   inspection: CleaningInspection,
   selected: CleaningOperation[],
@@ -129,17 +134,18 @@ export function inspectionSteps(
 ) {
   const [trim, duplicate, required, ...formatChecks] = inspection.findings
   const requiredIndex = confirmed.findIndex(
+    /** 检查当前流程是否已包含同样列设置的必填校验。 */
     (step) => step.operation === 'required' && ruleSettings(step) === ruleSettings(required.step)
   )
   const checks = [required, ...formatChecks]
-  return [duplicate, trim, ...checks].flatMap(({ step, changes, errors }) => {
+  return [duplicate, trim, ...checks].flatMap(/* 合并用户勾选的修复项与必要校验，避免重复插入相同规则。 */ ({ step, changes, errors }) => {
     if (changes && selected.includes(step.operation)) return [step]
     const validatesRequired = Boolean(
       required.errors &&
       step.operation !== 'required' &&
       step.operation !== 'trim' &&
       step.operation !== 'deduplicate' &&
-      step.columns.some((column) => required.step.columns.includes(column))
+      step.columns.some(/* 检查是否存在满足“列包含列”的记录。 */ (column) => required.step.columns.includes(column))
     )
     if (!errors && !validatesRequired) return []
     const check = inspectionCheckStep(step)
@@ -147,9 +153,10 @@ export function inspectionSteps(
       .slice()
       .reverse()
       .find(
+        /** 从已确认规则中找最近一次覆盖相关列的同类操作。 */
         (saved) =>
           saved.operation === step.operation &&
-          saved.columns.some((column) => step.columns.includes(column))
+          saved.columns.some(/* 检查是否存在满足“步骤的列包含列”的记录。 */ (column) => step.columns.includes(column))
       )
     const isCovered = previous && ruleSettings(previous) === ruleSettings(check)
     const hasCorrectOrder =

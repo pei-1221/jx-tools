@@ -6,7 +6,7 @@ import { worksheetDateDisplay } from '../src/domain/spreadsheet.ts'
 import { runCleaning } from '../src/cleaning/engine.ts'
 import { newStep } from '../src/cleaning/catalog.ts'
 
-void test('date preview reads the source formats and preserves serials, plain numbers and time-only cells', () => {
+void test('date preview reads the source formats and preserves serials, plain numbers and time-only cells', /* 按源单元格格式预览，保留日期序号、普通数值和纯时间。 */ () => {
   const workbook = utils.book_new()
   const sheet = utils.aoa_to_sheet([
     ['日期', '普通数字', '时间', '日期时间', '文本'],
@@ -38,7 +38,7 @@ void test('date preview reads the source formats and preserves serials, plain nu
   assert.equal(worksheetDateDisplay(new Uint8Array(), '样例.xlsx', '原表'), undefined)
 })
 
-void test('date preview respects the 1904 epoch and ranges that start away from A1', () => {
+void test('date preview respects the 1904 epoch and ranges that start away from A1', /* 验证 1904 日期系统以及起始位置不在首格的数据范围。 */ () => {
   const workbook = utils.book_new()
   workbook.Workbook = { WBProps: { date1904: true } }
   const sheet = {
@@ -62,7 +62,7 @@ void test('date preview respects the 1904 epoch and ranges that start away from 
   }
 })
 
-void test('WPS built-in short and Chinese long dates keep their original display in the same column', () => {
+void test('WPS built-in short and Chinese long dates keep their original display in the same column', /* 同一列中 WPS 短日期和中文长日期保留各自显示。 */ () => {
   const workbook = utils.book_new()
   const sheet = utils.aoa_to_sheet([
     ['日期'],
@@ -88,7 +88,7 @@ void test('WPS built-in short and Chinese long dates keep their original display
   const bytes = new Uint8Array(CFB.write(packageFile, { type: 'array', fileType: 'zip' }))
   const input = createProject(bytes, '样例.xlsx', 'cleaning').versions[0]
   const display = worksheetDateDisplay(bytes, '样例.xlsx', input.sheetName)!
-  assert.deepEqual(input.rows.slice(1).map(([value], index) => display(index + 2, 0, value) ?? value), [
+  assert.deepEqual(input.rows.slice(1).map(/* 按源表行列格式读显示值，缺少显示格式时保留实际值。 */ ([value], index) => display(index + 2, 0, value) ?? value), [
     '2024/1/3',
     20240105,
     '2024年1月6日',

@@ -10,6 +10,7 @@ export type MailConfig = {
     from: string;
     templateId: number;
 };
+/** 读取发信配置，缺少必要参数时返回未配置状态。 */
 export function mailConfig(env = process.env): MailConfig | undefined {
     if (!env.JX_SES_SECRET_ID || !env.JX_SES_SECRET_KEY || !env.JX_SES_FROM || !env.JX_SES_TEMPLATE_ID)
         return undefined;
@@ -18,9 +19,12 @@ export function mailConfig(env = process.env): MailConfig | undefined {
         throw new Error('邮件模板或地域配置无效');
     return { secretId: env.JX_SES_SECRET_ID, secretKey: env.JX_SES_SECRET_KEY, token: env.JX_SES_TOKEN, from: env.JX_SES_FROM, templateId, region };
 }
+/** 计算签名协议所需的 SHA-256 十六进制摘要。 */
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+/** 生成下一步签名所需的 HMAC 二进制值。 */
 const hmac = (key: Buffer | string, s: string) => createHmac('sha256', key).update(s).digest();
 /** Tencent SES approved template variables: message (plain text). No attachments. */
+/** 按腾讯云签名协议提交邮件，只有返回消息编号才视为受理。 */
 export async function sendMail(config: MailConfig, job: MailJob, transport: typeof fetch = fetch) {
     const payload = JSON.stringify({ FromEmailAddress: config.from, Destination: [job.to], Subject: job.subject, Template: { TemplateID: config.templateId, TemplateData: JSON.stringify({ message: job.message }) }, TriggerType: 1 });
     const timestamp = Math.floor(Date.now() / 1000), date = new Date(timestamp * 1000).toISOString().slice(0, 10), scope = date + '/ses/tc3_request';
@@ -42,17 +46,19 @@ export async function sendMail(config: MailConfig, job: MailJob, transport: type
     return result.Response.MessageId;
 }
 /** Cross-instance lease. Provider timeouts can still cause duplicate delivery; links remain single-use. */
+/** 建立使用跨实例租约的后台投递器，并返回手动触发和停止方法。 */
 export function mailWorker(source: Store | RecordStore, config: MailConfig | undefined, sender = sendMail) {
     const store = recordStore(source);
     let running = false, stopped = false;
     type ClaimedMail = MailJob & { lease?: string; leaseUntil?: number };
+    /** 每轮最多处理十个到期任务，并避免同实例重复启动本轮投递。 */
     const tick = async () => {
         if (!config || running || stopped) return;
         running = true;
         try {
-            for (const candidate of (await store.list<ClaimedMail>('mail')).filter(j => j.state === 'pending' && j.next <= Date.now()).slice(0, 10)) {
+            for (const candidate of (await store.list<ClaimedMail>('mail')).filter(/* 仅选择待处理且已到下一次尝试时间的邮件。 */ j => j.state === 'pending' && j.next <= Date.now()).slice(0, 10)) {
                 const lease = randomUUID();
-                const job = await store.transaction(async () => {
+                const job = await store.transaction(/* 事务内重验状态、过期时间和租约，再领取该任务。 */ async () => {
                     const fresh = await store.get<ClaimedMail>('mail', candidate.id);
                     if (!fresh || fresh.state !== 'pending' || fresh.next > Date.now() || (fresh.leaseUntil ?? 0) > Date.now()) return;
                     if (fresh.expires < Date.now()) {
@@ -66,7 +72,7 @@ export function mailWorker(source: Store | RecordStore, config: MailConfig | und
                 let accepted = false;
                 try { await sender(config, job); accepted = true; } catch { /* Record only a fixed error code below. */ }
                 if (stopped) return;
-                await store.transaction(async () => {
+                await store.transaction(/* 仅由持有当前租约者记录受理、延迟重试或最终失败。 */ async () => {
                     const fresh = await store.get<ClaimedMail>('mail', job.id);
                     if (fresh?.lease !== lease) return;
                     if (accepted) {
@@ -81,7 +87,7 @@ export function mailWorker(source: Store | RecordStore, config: MailConfig | und
             }
         } finally { running = false; }
     };
-    const timer = setInterval(() => { void tick().catch(() => console.error('MAIL_WORKER_FAILED')); }, 5000);
+    const timer = setInterval(/* 定时运行一轮队列消费并捕获失败。 */ () => { void tick().catch(/* 仅记录固定投递错误标识，保护邮件内容与收件人。 */ () => console.error('MAIL_WORKER_FAILED')); }, 5000);
     timer.unref();
-    return { tick, stop: () => { stopped = true; clearInterval(timer); } };
+    return { tick, stop: /* 停止调度新任务并阻止进行中的任务继续提交投递结果。 */ () => { stopped = true; clearInterval(timer); } };
 }

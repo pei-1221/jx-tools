@@ -5,8 +5,10 @@ import { dataTask } from './workers/client'
 import { upgradeReviewState } from './domain/review-state'
 import type { Project, ProjectSnapshot } from './domain/project'
 
+/** 在恢复前校验快照是否为可接受的项目。 */
 async function validateSnapshot(project: ProjectSnapshot) { await dataTask('validate', { project }) }
 
+/** 统一管理本机项目的恢复、编辑与串行保存，向界面暴露任务和错误状态。 */
 export function useLocalProject() {
   const [project, setProject] = useState<Project>()
   const [ready, setReady] = useState(false)
@@ -22,25 +24,28 @@ export function useLocalProject() {
   const failed = useRef(false)
   const running = useRef(false)
 
-  useEffect(() => {
+  useEffect(/* 同步组件与外部状态，从浏览器存储恢复项目快照。 */ () => {
     let active = true
     loadProject(validateSnapshot).then(
+      /** 成功返回后，更新recent，更新ready为真。 */
       (snapshot) => {
         if (!active) return
         durable.current = snapshot
         setRecent(snapshot)
         setReady(true)
       },
+      /** 本地项目读取失败时保留错误原因，供用户重新恢复。 */
       (cause) => {
         if (active)
           setError(cause instanceof Error ? cause.message : '无法读取本地项目，请重试恢复。')
       }
     )
-    return () => {
+    return /* 卸载后撤销挂载标记，防止异步结果继续更新旧界面。 */ () => {
       active = false
     }
   }, [])
 
+  /** 分配新修订号并串行落盘。持久化失败时终止该批后续写入并恢复最后一次成功的快照。 */
   function commit(change: (project: Project) => Project): Promise<void> {
     if (!current.current || failed.current)
       return Promise.reject(new Error('请先恢复最近项目后重试。'))
@@ -51,10 +56,10 @@ export function useLocalProject() {
     const generation = epoch.current
     current.current = next
     setProject(next)
-    setSaving((count) => count + 1)
+    setSaving(/* 登记待完成的保存请求。 */ (count) => count + 1)
     setError('')
     const write = queue.current
-      .then(async () => {
+      .then(/* 成功返回后，把项目快照持久化到浏览器，更新recent。 */ async () => {
         if (generation !== epoch.current) throw new Error('本次修改已取消，请恢复最近项目。')
         try {
           await saveProject(next, durable.current, validateSnapshot)
@@ -74,17 +79,19 @@ export function useLocalProject() {
           throw cause
         }
       })
-      .finally(() => setSaving((count) => count - 1))
-    queue.current = write.catch(() => undefined)
+      .finally(/* 结束时释放占用或重置状态，更新保存状态。 */ () => setSaving(/* 请求成功或失败都扣减待保存的数量。 */ (count) => count - 1))
+    queue.current = write.catch(/* 单次写入失败仍释放队列，让后续可用操作继续排队。 */ () => undefined)
     return write
   }
 
+  /** 把调用方的变更应用到当前项目，并经已有的保存队列处理。 */
   function edit(change: (project: Project) => Project) {
-    void commit(change).catch((cause) => {
+    void commit(change).catch(/* 将本次请求失败的原因展示给操作者。 */ (cause) => {
       setError(cause instanceof Error ? cause.message : '自动保存失败。')
     })
   }
 
+  /** 校验并升级待打开的项目；按是否来自当前设备最近快照决定恢复流程。 */
   async function open(snapshot: ProjectSnapshot, restoringRecent: boolean) {
     const prepared = await dataTask('prepare', { project: snapshot })
     const base = await upgradeReviewState(prepared, restoringRecent)
@@ -118,6 +125,7 @@ export function useLocalProject() {
     return next
   }
 
+  /** 恢复已经校验的快照。 */
   async function restore() {
     await queue.current
     const snapshot = await loadProject(validateSnapshot)
@@ -133,6 +141,7 @@ export function useLocalProject() {
     return open(snapshot, true)
   }
 
+  /** 协调项目异步操作并处理其状态。 */
   async function run(operation: () => Promise<void>) {
     if (running.current) return
     running.current = true
@@ -150,6 +159,7 @@ export function useLocalProject() {
   }
 
   // Unlike run(), this rejects to the initiating form so drafts clear only after durable success.
+  /** 将相关变更放到同一笔项目更新中。 */
   async function transact(change: (project: Project) => Project): Promise<void> {
     if (running.current) throw new Error('正在保存，请稍候。')
     running.current = true

@@ -1,5 +1,6 @@
 /** Read-only UI guidance. Selectors never trigger business actions. */
 export type TourStep = { target: string; title: string; text: string; action?: boolean }
+/** 定义引导目标、步骤说明及其关联页面。 */
 const step = (target: string, title: string, text: string, action = false): TourStep => ({ target, title, text, action })
 export const attendanceTours = {
   entry: [
@@ -77,11 +78,12 @@ export const attendanceTours = {
 export type TourPage = keyof typeof attendanceTours
 export const tourStorageKey = 'jx:attendance-tour:v1'
 export type TourMemory = { version: 1; legacy: boolean; seen: TourPage[] }
+/** 读取并兼容已有的引导完成记录。 */
 export function readTourMemory(raw: string | null, legacySeen: boolean): TourMemory {
   try {
     const parsed = JSON.parse(raw ?? 'null') as TourMemory | null
     if (parsed?.version === 1 && typeof parsed.legacy === 'boolean' && Array.isArray(parsed.seen))
-      return { version: 1, legacy: parsed.legacy, seen: parsed.seen.filter(p => Object.hasOwn(attendanceTours, p)) }
+      return { version: 1, legacy: parsed.legacy, seen: parsed.seen.filter(/* 保留当前版本可识别的引导阶段，兼容旧阅读记录。 */ p => Object.hasOwn(attendanceTours, p)) }
   } catch { /* Invalid preference must never block attendance. */ }
   return { version: 1, legacy: legacySeen, seen: [] }
 }

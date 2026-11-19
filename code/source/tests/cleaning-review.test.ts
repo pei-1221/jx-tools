@@ -4,7 +4,7 @@ import { inspectCleaningRows } from '../src/domain/cleaning-review.ts'
 import { cleanVersion } from '../src/domain/project.ts'
 import type { DataVersion } from '../src/domain/project.ts'
 
-void test('cleaning inspection distinguishes invalid dates, spaces, duplicate rows and preserved blanks', () => {
+void test('cleaning inspection distinguishes invalid dates, spaces, duplicate rows and preserved blanks', /* 检查日期错误、空格、重复行及应保留的空值。 */ () => {
   const rows = [
     ['工号', '日期', '备注'],
     [' A ', '2026/10/32', null],

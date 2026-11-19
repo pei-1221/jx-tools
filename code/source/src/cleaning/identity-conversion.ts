@@ -3,11 +3,13 @@ import type { Cell } from '../domain/spreadsheet.ts'
 import type { CleaningStep } from './types.ts'
 
 // Adapted from the user's legacy workbench pure functions; no DOM or global workbook state.
+/** 把支持的全角字符转换为半角。 */
 const halfWidth = (text: string) =>
   text
-    .replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[！-～]/g, /* 先把全角字母、数字和标点归入常见半角形式再校验标识。 */ (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
     .replace(/\u3000/g, ' ')
 
+/** 规范手机号输入并处理无法识别的格式。 */
 export function normalizePhone(cell: Cell, step: CleaningStep): Cell {
   if (cell === null || cell === '') return cell
   if (
@@ -36,12 +38,13 @@ export function normalizePhone(cell: Cell, step: CleaningStep): Cell {
   return step.phoneOutput === 'international' ? '+86' + digits : digits
 }
 
+/** 按证件字段规则规范输入。 */
 export function normalizeCertificate(cell: Cell, step: CleaningStep): Cell {
   if (cell === null || cell === '') return cell
   if (typeof cell !== 'string') throw new Error('证件号必须为文本；数值可能已丢失精度，不猜测还原')
   const text = cell
     .replace(/[\s\u200b\ufeff]/gu, '')
-    .replace(/[０-９ｘＸ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[０-９ｘＸ]/g, /* 统一身份证中的全角数字和末位校验字符。 */ (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
     .toUpperCase()
   if (step.certificateMode === 'generic') {
     if (!/^[A-Z0-9-]{1,64}$/.test(text)) throw new Error('通用证件仅整理英数及横线，不判断真实性')
@@ -54,12 +57,13 @@ export function normalizeCertificate(cell: Cell, step: CleaningStep): Cell {
     throw new Error('身份证出生日期或顺序码无效，原值保留')
   const weights = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2]
   const check = '10X98765432'[
-    weights.reduce((sum, weight, i) => sum + weight * Number(text[i]), 0) % 11
+    weights.reduce(/* 累计 weights 中的每一项，合并 sum 和 weight * Number(text[i])。 */ (sum, weight, i) => sum + weight * Number(text[i]), 0) % 11
   ]
   if (check !== text[17]) throw new Error('身份证校验位不符，原值保留，不自动修改号码')
   return text
 }
 
+/** 按邮箱字段规则规范输入。 */
 export function normalizeEmail(cell: Cell): Cell {
   if (cell === null || cell === '') return cell
   if (typeof cell !== 'string') throw new Error('邮箱必须为文本，原值保留')
@@ -79,6 +83,7 @@ export function normalizeEmail(cell: Cell): Cell {
     domain
       .split('.')
       .some(
+        /** 逐级验证邮箱域名标签，异常的地址保留待核对。 */
         (part) =>
           !part || part.length > 63 || !/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(part)
       )

@@ -19,6 +19,7 @@ import {
   saveSupplement,
   removeSupplement,
 } from '../domain/attendance-workbench/records'
+/** 录入并核对某个日期的考勤补充记录。 */
 export function RecordsPanel({
   workspace,
   source,
@@ -41,6 +42,7 @@ export function RecordsPanel({
   onChange: (w: AttendanceWorkspace) => Promise<void>
 }) {
   const typeId = useId()
+  /** 为当前日期创建一份空白记录草稿。 */
   const blank = (): Supplement => ({
     id: crypto.randomUUID(),
     employee,
@@ -58,10 +60,12 @@ export function RecordsPanel({
     [lastNoteId, setLastNoteId] = useState(''),
     [preview, setPreview] = useState(false)
   const employees = source.employees
+  /** 核对输入并保存记录草稿。 */
   const saveDraft = () => saveSupplement(workspace, draft.type === '确认出勤'
     ? attendanceConfirmation(source, month, workspace, employee, date, draft.reason, draft.id, draft)
     : { ...draft, confirmSchedule: true }, employees, month)
   const saving = useRef(false)
+  /** 将选好的记录变更应用到工作区。 */
   async function apply(change: () => AttendanceWorkspace) {
     if (saving.current || busy) return
     saving.current = true
@@ -72,7 +76,7 @@ export function RecordsPanel({
       const next = change()
       await onChange(next)
       setLastNoteId(
-        next.supplements.some((note) => note.id === draft.id) ? draft.id : ''
+        next.supplements.some(/* 检查是否存在满足“备注的标识等于草稿的标识”的记录。 */ (note) => note.id === draft.id) ? draft.id : ''
       )
       setDraft(blank())
       setPreview(false)
@@ -87,6 +91,7 @@ export function RecordsPanel({
       setPending(false)
     }
   }
+  /** 更新草稿中的指定字段。 */
   const set = (patch: Partial<Supplement>) => {
     setDraft({ ...draft, ...patch })
     setPreview(false)
@@ -94,6 +99,7 @@ export function RecordsPanel({
     setError('')
   }
   const applicable = workspace.supplements.filter(
+    /** 保留满足“员工等于员工且日期等于日期”的记录。 */
     (n) => n.employee === employee && n.date === date
   )
   return (
@@ -104,7 +110,7 @@ export function RecordsPanel({
         。只补充经核实的事实，填写原因。因公外出按审核时段计入认可工作，私人外出请选择事假。确认休息按填写的班次范围生效。
       </p>
       <form
-        onSubmit={(e) => {
+        onSubmit={/* 提交表单时，核对输入并保存记录草稿，更新错误信息为“”。 */ (e) => {
           e.preventDefault()
           if (!preview) {
             try {
@@ -114,7 +120,7 @@ export function RecordsPanel({
             } catch (cause) { setError(cause instanceof Error ? cause.message : '请核对填写内容。') }
             return
           }
-          void apply(() => saveDraft())
+          void apply(/* 核对输入并保存记录草稿。 */ () => saveDraft())
         }}
       >
         <fieldset disabled={busy || pending}>
@@ -127,7 +133,7 @@ export function RecordsPanel({
               id={typeId}
               aria-label="类型"
               value={draft.type}
-              onChange={(e) => {
+              onChange={/* 输入或选择改变时，更新草稿中的指定字段。 */ (e) => {
                 const type = e.target.value as SupplementType
                 set({
                   type,
@@ -148,7 +154,7 @@ export function RecordsPanel({
                 <option value="休息日确认">确认休息</option>
               </optgroup>
               <optgroup label="考勤补充记录">
-              {['补卡', ...absenceTypes, '加班'].map((type) => (
+              {['补卡', ...absenceTypes, '加班'].map(/* 显示可登记的补卡、各类缺勤和加班类型。 */ (type) => (
                 <option key={type} value={type}>
                   {attendanceLabel(type)}
                 </option>
@@ -164,7 +170,7 @@ export function RecordsPanel({
                 step="1"
                 required
                 value={draft.start}
-                onChange={(e) =>
+                onChange={/* 输入或选择改变时，更新草稿中的指定字段。 */ (e) =>
                   set({
                     start: e.target.value,
                     ...(draft.type === '补卡' ? { end: e.target.value } : {}),
@@ -180,7 +186,7 @@ export function RecordsPanel({
                   step="1"
                   required
                   value={draft.end}
-                  onChange={(e) => set({ end: e.target.value })}
+                  onChange={/* 输入或选择改变时，更新草稿中的指定字段。 */ (e) => set({ end: e.target.value })}
                 />
               </label>
             )}
@@ -191,7 +197,7 @@ export function RecordsPanel({
               aria-label="核实依据／原因"
               required
               value={draft.reason}
-              onChange={(e) => set({ reason: e.target.value })}
+              onChange={/* 输入或选择改变时，更新草稿中的指定字段。 */ (e) => set({ reason: e.target.value })}
               placeholder="填写核实依据，记录会随项目保存"
             />
           </label>
@@ -206,7 +212,7 @@ export function RecordsPanel({
             <button
               type="button"
               className="secondary"
-              onClick={() => {
+              onClick={/* 点击时，更新草稿，为当前日期创建一份空白记录草稿。 */ () => {
                 setDraft(blank())
                 setPreview(false)
                 setError('')
@@ -224,10 +230,11 @@ export function RecordsPanel({
           changes={receipt}
           onNext={onNext}
           onEdit={
-            workspace.supplements.some((note) => note.id === lastNoteId)
-              ? () => {
+            workspace.supplements.some(/* 检查是否存在满足“备注的标识等于lastNoteId”的记录。 */ (note) => note.id === lastNoteId)
+              ? /* 重新打开最近保存的补充登记，清除上一次操作的提示。 */ () => {
                   setDraft(
                     workspace.supplements.find(
+                      /** 查找首个满足“备注的标识等于lastNoteId”的记录。 */
                       (note) => note.id === lastNoteId
                     )!
                   )
@@ -247,7 +254,7 @@ export function RecordsPanel({
       {!!applicable.length && (
         <>
           <h3>当天补充记录</h3>
-          {applicable.map((n) => (
+          {applicable.map(/* 列出当前筛选范围内可修改或撤销的补充记录。 */ (n) => (
             <div className="record-item" key={n.id}>
               <strong>
                 {attendanceLabel(n.type)}{` · ${n.start}${n.type !== '补卡' ? '—' + n.end : ''}`}
@@ -258,7 +265,7 @@ export function RecordsPanel({
                   type="button"
                   className="secondary"
                   disabled={busy || pending}
-                  onClick={() => {
+                  onClick={/* 点击时，更新草稿，更新预览为假。 */ () => {
                     setDraft(n)
                     setPreview(false)
                     setMessage('')
@@ -271,8 +278,8 @@ export function RecordsPanel({
                   type="button"
                   className="secondary"
                   disabled={busy || pending}
-                  onClick={() => {
-                    void apply(() =>
+                  onClick={/* 点击时，将选好的记录变更应用到工作区。 */ () => {
+                    void apply(/* 按标识移除指定的补充记录。 */ () =>
                       removeSupplement(workspace, n.id, deleteReason)
                     )
                   }}
@@ -286,7 +293,7 @@ export function RecordsPanel({
             删除原因
             <input
               value={deleteReason}
-              onChange={(e) => setDeleteReason(e.target.value)}
+              onChange={/* 输入或选择改变时，更新deleteReason。 */ (e) => setDeleteReason(e.target.value)}
             />
           </label>
         </>

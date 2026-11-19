@@ -5,6 +5,7 @@ import type { ToolDefinition } from '../tool-directory'
 import { AttendanceTour } from '../attendance/AttendanceTour'
 import { FirstVisitGuide, useFirstVisitGuide } from './FirstVisitGuide'
 
+/** 组织工具页面的工作区、导航和使用引导。 */
 export function ToolPage({
   tool,
   loaded,
@@ -31,6 +32,7 @@ export function ToolPage({
     inlineGuide && 'with-tool-guide',
   ].filter(Boolean).join(' ')
 
+  /** 关闭当前工具的使用引导。 */
   function closeGuide() {
     guide.setVisible(false)
     guideButton.current?.focus()
@@ -58,7 +60,7 @@ export function ToolPage({
             className="secondary"
             aria-expanded={attendance ? undefined : guide.visible}
             aria-controls={guide.visible ? 'tool-guide' : undefined}
-            onClick={() => attendance ? openAttendanceHelp() : guide.visible ? closeGuide() : guide.setVisible(true)}
+            onClick={/* 点击时，按考勤选择对应结果。 */ () => attendance ? openAttendanceHelp() : guide.visible ? closeGuide() : guide.setVisible(true)}
           >
             <span className="guide-symbol" aria-hidden="true">?</span>
             {attendance ? '使用帮助' : '使用指南'}
@@ -73,7 +75,7 @@ export function ToolPage({
         {attendance && !loaded && (
           <nav className="project-entry-steps" aria-label="考勤步骤">
             <ol>
-              {tool.guide.map(([label], index) => (
+              {tool.guide.map(/* 按当前工具的步骤顺序显示对应导航。 */ ([label], index) => (
                 <li key={label} aria-current={index === 0 ? 'step' : undefined}>
                   <b>{index + 1}</b>{label}
                 </li>

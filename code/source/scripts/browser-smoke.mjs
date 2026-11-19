@@ -10,8 +10,8 @@ const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })
 const page = await context.newPage()
 const errors = [], network = []
-page.on('pageerror', e => errors.push(e.message))
-context.on('request', r => { if (/^https?:/.test(r.url())) network.push(r.url()) })
+page.on('pageerror', /* 收集基本操作流程中的浏览器异常。 */ e => errors.push(e.message))
+context.on('request', /* 记录基本操作产生的 HTTP 请求。 */ r => { if (/^https?:/.test(r.url())) network.push(r.url()) })
 try {
   await page.goto(new URL('../../jx-v41-offline.html', root).href + '#/cleaning')
   await page.getByLabel('选择导入文件', { exact: true }).setInputFiles({ name: 'security.csv', mimeType: 'text/csv', buffer: Buffer.from('名称,金额\n甲,10\n乙,20') })

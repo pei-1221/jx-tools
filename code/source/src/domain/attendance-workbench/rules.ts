@@ -3,10 +3,11 @@ import { absenceTypes, statusLabels } from './types.ts'
 import type { AttendanceWorkspace, Rules, Supplement, Employee } from './types.ts'
 import { seconds, validDate } from './time.ts'
 
+/** 验证同日班次顺序、卡点窗口、午休最小间隔、宽限及日历例外，规则冲突时阻止计算。 */
 export function validateRules(r: Rules): void {
   if (!['four', 'two'].includes(r.mode) || !Array.isArray(r.points) || r.points.length !== 4)
     throw Error('班次结构无效。')
-  const points = r.points.map((p) => ({
+  const points = r.points.map(/* 转换 points 中的每一项，组装包含scheduled、from、to的记录。 */ (p) => ({
     scheduled: seconds(p.scheduled),
     from: seconds(p.from),
     to: seconds(p.to),
@@ -17,9 +18,9 @@ export function validateRules(r: Rules): void {
     if (p.from > p.to || p.from > p.scheduled || p.to < p.scheduled)
       throw Error('取卡窗口必须包含对应班次时间。')
   }
-  const scheduled = points.map((p) => p.scheduled)
+  const scheduled = points.map(/* 转换 points 中的每一项，取出scheduled。 */ (p) => p.scheduled)
   if (
-    (r.mode === 'four' && scheduled.some((s, i) => i > 0 && s <= scheduled[i - 1])) ||
+    (r.mode === 'four' && scheduled.some(/* 检查是否存在满足“i大于0且s不大于scheduled[i - 1]”的记录。 */ (s, i) => i > 0 && s <= scheduled[i - 1])) ||
     scheduled[0] >= scheduled[3]
   )
     throw Error('班次时间须按同日顺序排列，不支持跨夜。')
@@ -62,24 +63,25 @@ export function validateRules(r: Rules): void {
   }
   if (
     !Array.isArray(r.restWeekdays) ||
-    !r.restWeekdays.every((x) => Number.isInteger(x) && x >= 0 && x <= 6)
+    !r.restWeekdays.every(/* 每周休息日期须使用有效的星期编号。 */ (x) => Number.isInteger(x) && x >= 0 && x <= 6)
   )
     throw Error('休息星期设置无效。')
   if (
     !Array.isArray(r.workDates) ||
     !Array.isArray(r.restDates) ||
     ![...r.workDates, ...r.restDates].every(validDate) ||
-    r.workDates.some((d) => r.restDates.includes(d))
+    r.workDates.some(/* 检查是否存在满足“restDates包含d”的记录。 */ (d) => r.restDates.includes(d))
   )
     throw Error('日期例外无效，或同一天同时设为工作日和休息日。')
 }
+/** 按员工和月份核对补充登记、重复编号及时间冲突，补卡限一个时刻，其他记录要求有效起止。 */
 export function validateSupplements(
   notes: Supplement[],
   employees: Employee[],
   month: string
 ): void {
   const ids = new Set<string>(),
-    members = new Set(employees.map((e) => e.id))
+    members = new Set(employees.map(/* 转换 员工 中的每一项，取出标识。 */ (e) => e.id))
   for (const note of notes) {
     if (
       !note ||
@@ -117,6 +119,7 @@ export function validateSupplements(
     }
   }
 }
+/** 恢复工作区时验证规则草稿、补充记录、修改日志、选卡和状态符号；草稿中的临时时间字段允许留空。 */
 export function validateWorkspace(value: unknown): asserts value is AttendanceWorkspace {
   if (!value || typeof value !== 'object') throw Error('考勤工作区无效。')
   const w = value as AttendanceWorkspace
@@ -136,23 +139,24 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
     !Array.isArray(w.rules.points) ||
     w.rules.points.length !== 4 ||
     !w.rules.points.every(
+      /** 检查每个卡点的计划时刻与窗口字段齐备，允许尚未填完的草稿。 */
       (p) =>
-        p && ['scheduled', 'from', 'to'].every((k) => typeof p[k as keyof typeof p] === 'string')
+        p && ['scheduled', 'from', 'to'].every(/* 检查每项是否满足“typeof p[k as keyof typeof p]等于“string””的记录。 */ (k) => typeof p[k as keyof typeof p] === 'string')
     ) ||
     !['four', 'two'].includes(w.rules.mode) ||
-    !['noonFrom', 'noonTo'].every((k) => typeof w.rules[k as 'noonFrom'] === 'string') ||
-    !['gapMinutes', 'graceMinutes'].every((k) => Number.isFinite(w.rules[k as 'gapMinutes'])) ||
-    !['lateMode', 'earlyMode'].every((k) =>
+    !['noonFrom', 'noonTo'].every(/* 检查每项是否满足“typeof w.rules[k as 'noonFrom']等于“string””的记录。 */ (k) => typeof w.rules[k as 'noonFrom'] === 'string') ||
+    !['gapMinutes', 'graceMinutes'].every(/* 最小间隔与宽限分钟必须能表示为有限数值。 */ (k) => Number.isFinite(w.rules[k as 'gapMinutes'])) ||
+    !['lateMode', 'earlyMode'].every(/* 检查每项是否满足“['scheduled', 'excess']包含w.rules[k as 'lateMode']”的记录。 */ (k) =>
       ['scheduled', 'excess'].includes(w.rules[k as 'lateMode'])
     ) ||
-    !['restWeekdays', 'workDates', 'restDates'].every((k) =>
+    !['restWeekdays', 'workDates', 'restDates'].every(/* 校验工作日历的星期列表和单日例外均采用数组结构。 */ (k) =>
       Array.isArray(w.rules[k as 'restWeekdays'])
     )
   )
     throw Error('考勤规则草稿结构无效。')
   if (
-    !w.rules.restWeekdays.every((n) => Number.isInteger(n) && n >= 0 && n <= 6) ||
-    ![...w.rules.workDates, ...w.rules.restDates].every((d) => typeof d === 'string')
+    !w.rules.restWeekdays.every(/* 阻止恢复包含无效星期编号的日历规则。 */ (n) => Number.isInteger(n) && n >= 0 && n <= 6) ||
+    ![...w.rules.workDates, ...w.rules.restDates].every(/* 检查每项是否满足“typeof d等于“string””的记录。 */ (d) => typeof d === 'string')
   )
     throw Error('工作日历草稿无效。')
   validatePunchOverrides(w)
@@ -160,6 +164,7 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
     if (
       !s ||
       !['id', 'employee', 'date', 'type', 'start', 'end', 'reason'].every(
+        /** 检查每项是否满足“typeof s[k as keyof Supplement]等于“string””的记录。 */
         (k) => typeof s[k as keyof Supplement] === 'string'
       ) ||
       ![...absenceTypes, '补卡', '加班', '休息日确认', '确认出勤'].includes(s.type) ||
@@ -169,6 +174,7 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
   }
   if (
     !w.journal.every(
+      /** 验证日志的操作类型、发生时间和前后登记快照。 */
       (j) =>
         j &&
         typeof j.at === 'string' &&
@@ -176,10 +182,12 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
         [j.before, j.after]
           .filter(Boolean)
           .every(
+            /** 逐份检查审计快照，保证恢复后仍可追踪原登记。 */
             (s) =>
               s &&
               (s.confirmSchedule === undefined || s.confirmSchedule === true) &&
               ['id', 'employee', 'date', 'type', 'start', 'end', 'reason'].every(
+                /** 检查每项是否满足“typeof s[k as keyof Supplement]等于“string””的记录。 */
                 (k) => typeof s[k as keyof Supplement] === 'string'
               )
           )
@@ -188,6 +196,7 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
     throw Error('考勤修改记录无效。')
   if (
     !statusLabels.every(
+      /** 每种考勤状态都须有非空且长度合规的显示符号。 */
       (k) =>
         typeof w.symbols[k] === 'string' &&
         w.symbols[k].trim().length > 0 &&

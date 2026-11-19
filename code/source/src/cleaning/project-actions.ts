@@ -5,6 +5,7 @@ import { runCleaning } from './engine.ts'
 import { validateCleaningSteps } from './validation.ts'
 
 /** Pure snapshot updates; the caller owns the existing atomic local transaction. */
+/** 将清洗计划保存到项目。 */
 export function saveCleaningPlan(
   current: Project,
   inputId: string,
@@ -28,6 +29,7 @@ export function saveCleaningPlan(
     },
   }
 }
+/** 按计划产生并登记清洗结果版本。 */
 export function executeCleaningPlan(
   current: Project,
   inputId: string,
@@ -67,6 +69,7 @@ export function executeCleaningPlan(
     },
   }
 }
+/** 把选定结果恢复为项目当前使用的清洗版本。 */
 export function restoreCleaningResult(
   current: Project,
   inputId: string,

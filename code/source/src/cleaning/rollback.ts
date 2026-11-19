@@ -5,6 +5,7 @@ import type { CleaningStep } from './types.ts'
 import { validateCleaningSteps } from './validation.ts'
 
 /** Prepare a complete replacement snapshot before presenting the destructive confirmation. */
+/** 比较现有状态并确定回退清洗结果时涉及的记录。 */
 export function planCleaningRollback(project: Project, targetId: string) {
   if (project.modules.cleaning.context)
     throw new Error('请先结束从考勤进入的人工修正。')
@@ -13,11 +14,11 @@ export function planCleaningRollback(project: Project, targetId: string) {
   const targetIndex = versions.indexOf(target)
   if (targetIndex < 0 || versionById(project, project.modules.cleaning.inputId).sheetName !== target.sheetName)
     throw new Error('请选择当前工作表的原始数据或清洗版本。')
-  const removed = versions.slice(targetIndex + 1).filter((data) => data.kind === 'cleaning')
+  const removed = versions.slice(targetIndex + 1).filter(/* 保留满足“kind等于“cleaning””的记录。 */ (data) => data.kind === 'cleaning')
   if (!removed.length) throw new Error('此版本之后没有可删除的清洗版本。')
-  const removeIds = new Set(removed.map(({ id }) => id))
-  const retained = project.versions.filter(({ id }) => !removeIds.has(id))
-  const versionLabels = new Map(versions.map((data, index) => [data.id, 'V' + (index + 1)]))
+  const removeIds = new Set(removed.map(/* 转换 removed 中的每一项，返回标识。 */ ({ id }) => id))
+  const retained = project.versions.filter(/* 保留满足“不满足“removeIds包含标识””的记录。 */ ({ id }) => !removeIds.has(id))
+  const versionLabels = new Map(versions.map(/* 按历史顺序为每个版本标注易读的版本号。 */ (data, index) => [data.id, 'V' + (index + 1)]))
   const dependencies = new Set<string>()
   for (const data of retained) {
     if (data.parentId && removeIds.has(data.parentId))
@@ -38,7 +39,7 @@ export function planCleaningRollback(project: Project, targetId: string) {
   }
 
   const baseRows = new Map<number, number>()
-  base.sourceRows.forEach((source, index) => {
+  base.sourceRows.forEach(/* 将回退基线的原始行映射到当前版本的位置。 */ (source, index) => {
     if (source > 0) baseRows.set(source, baseRows.has(source) ? 0 : index + 1)
   })
   const steps: CleaningStep[] = []
@@ -54,8 +55,8 @@ export function planCleaningRollback(project: Project, targetId: string) {
       segment = [{
         id: data.id,
         operation: 'manualCorrection',
-        columns: [...new Set(config.edits.map((edit) => edit.column))],
-        corrections: config.edits.map((edit) => ({
+        columns: [...new Set(config.edits.map(/* 转换 edits 中的每一项，取出列。 */ (edit) => edit.column))],
+        corrections: config.edits.map(/* 转换 edits 中的每一项，组装包含inputRow、列、original的记录。 */ (edit) => ({
           inputRow: edit.row,
           column: edit.column,
           original: parent.rows[edit.row]?.[edit.column] ?? null,
@@ -69,7 +70,7 @@ export function planCleaningRollback(project: Project, targetId: string) {
     for (const step of segment) {
       const id = usedIds.has(step.id) ? data.id + ':' + step.id : step.id
       usedIds.add(id)
-      const corrections = step.corrections?.map((correction) => {
+      const corrections = step.corrections?.map(/* 重放人工修正前重新定位其源行，避免把旧操作应用到其他记录。 */ (correction) => {
         if (parent === base) return correction
         const inputRow = baseRows.get(parent.sourceRows[correction.inputRow - 1])
         if (!inputRow) throw new Error('无法确认历史人工修正对应的来源行，请选择更早的版本。')
@@ -104,6 +105,6 @@ export function planCleaningRollback(project: Project, targetId: string) {
   return {
     next,
     targetLabel: versionLabels.get(target.id)!,
-    removedLabels: removed.map((data) => versionLabels.get(data.id)!),
+    removedLabels: removed.map(/* 列出只存在于被撤回路径上的版本，以便解释回退范围。 */ (data) => versionLabels.get(data.id)!),
   }
 }

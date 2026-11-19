@@ -25,12 +25,13 @@ import { replayStepVersions } from './version-history'
 import type { CleaningVersionHistory } from './version-history'
 import './cleaning.css'
 
+/** 按源记录标识找到已有的核对决定。 */
 function reviewLookup(
   reviews: CleaningReviews,
   steps: CleaningStep[],
   rowIdentity: (inputRow: number) => string | number
 ) {
-  return (issue: CleaningIssue, displayed: Cell) => {
+  return /* 以源行、规则和现值查询用户先前作出的核对决定。 */ (issue: CleaningIssue, displayed: Cell) => {
     const step = steps[issue.step - 1]
     if (!step || !reviews.size) return undefined
     const key = reviewKey(rowIdentity(issue.inputRow), issue, step, displayed)
@@ -39,15 +40,17 @@ function reviewLookup(
   }
 }
 
+/** 为操作补充适用的列配置。 */
 function withColumns(step: CleaningStep, columns: number[]) {
   return {
     ...step,
     columns,
     ...(step.corrections && {
-      corrections: step.corrections.filter((item) => columns.includes(item.column)),
+      corrections: step.corrections.filter(/* 保留满足“列包含列”的记录。 */ (item) => columns.includes(item.column)),
     }),
   }
 }
+/** 组织清洗计划、预览、问题处理和历史版本。 */
 export function CleaningWorkbench({
   input,
   reviews,
@@ -102,11 +105,11 @@ export function CleaningWorkbench({
   )
   const confirmedSteps = result || state.redoId || replayTarget ? (state.pipeline ?? []) : []
   const currentVersionId = result?.id ?? replayTarget?.id ?? input.id
-  const currentHistory = versionHistory.find(({ data }) => data.id === currentVersionId)
+  const currentHistory = versionHistory.find(/* 查找首个满足“数据的标识等于currentVersionId”的记录。 */ ({ data }) => data.id === currentVersionId)
   const historyRows = versionHistory
-    .filter(({ data, number }) => data.kind === 'cleaning' && currentHistory && number <= currentHistory.number)
-    .flatMap<{ key: string; number: number; step?: CleaningStep; label: string }>(({ data, number, label, savedSteps }) => savedSteps.length
-      ? savedSteps.map((step) => ({
+    .filter(/* 取截至当前批次的历史清洗操作。 */ ({ data, number }) => data.kind === 'cleaning' && currentHistory && number <= currentHistory.number)
+    .flatMap<{ key: string; number: number; step?: CleaningStep; label: string }>(/* 展开历史版本的各个规则；只含版本摘要时保留其标签。 */ ({ data, number, label, savedSteps }) => savedSteps.length
+      ? savedSteps.map(/* 转换 savedSteps 中的每一项，组装包含键、number、步骤的记录。 */ (step) => ({
         key: data.id + ':' + step.id,
         number,
         step,
@@ -117,11 +120,12 @@ export function CleaningWorkbench({
   const [mode, setMode] = useState<'guide' | 'tools'>(replayTarget ? 'tools' : 'guide')
   const [inspectionRevision, setInspectionRevision] = useState(0)
   const [required, setRequired] = useState<number[]>(
+    /** 从最近一次已保存的必填规则恢复所选字段。 */
     () =>
       state.pipeline
         ?.slice()
         .reverse()
-        .find((step) => step.operation === 'required')?.columns ?? []
+        .find(/* 查找首个满足“步骤的操作标识等于“required””的记录。 */ (step) => step.operation === 'required')?.columns ?? []
   )
   const [chosen, setChosen] = useState<CleaningOperation[]>([])
   const [group, setGroup] = useState(0),
@@ -139,18 +143,19 @@ export function CleaningWorkbench({
   const lock = useRef(false)
   const previewButton = useRef<HTMLButtonElement>(null)
   const headers = (input.rows[0] ?? []).map(
+    /** 为无标题的字段生成能映射回列位置的标签。 */
     (cell, i) => String(cell ?? '') || '第' + (i + 1) + '列'
   )
-  const current = steps.find((step) => step.id === active)
+  const current = steps.find(/* 定位侧栏中当前编辑的清洗步骤。 */ (step) => step.id === active)
   const stepsChanged = JSON.stringify(steps) !== JSON.stringify(confirmedSteps)
   const dirty = chosen.length > 0 || stepsChanged
-  const rowIdentity = useMemo(() => reviewRowIdentity(input, reviewSource), [input, reviewSource])
+  const rowIdentity = useMemo(/* 按依赖缓存计算结果，标识一个可跨预览匹配的原始行。 */ () => reviewRowIdentity(input, reviewSource), [input, reviewSource])
   const reviewsLoading = false
   const guideInput = result ?? replayTarget ?? input
   const displayedVersion = showOriginal ? input : guideInput
   const dateDisplay = useDateDisplay(sourceBytes, fileName, input.sheetName)
   const locked = busy || working || reviewsLoading
-  const savedPreview = useMemo(() => {
+  const savedPreview = useMemo(/* 按依赖缓存计算结果，按配置顺序执行清洗并保留结果与来源关系。 */ () => {
     if (!result || !state.pipeline?.length) return undefined
     try {
       return runCleaning(input, state.pipeline)
@@ -159,23 +164,27 @@ export function CleaningWorkbench({
     }
   }, [input, state.pipeline, result])
   const inspection = useMemo(
+    /** 依据当前工作表、必填字段和扫描修订号重新计算检查建议。 */
     () => inspectCleaning(guideInput, required, input.rows[0]?.length ?? 0, String(inspectionRevision)),
     [guideInput, input, inspectionRevision, required]
   )
   const audit = useMemo(
+    /** 按依赖缓存计算结果，按old或replayTarget选择对应结果。 */
     () => old || replayTarget ? [] : cleaningAudit(input, guideInput, inspection, savedPreview, state.pipeline ?? [], rowIdentity),
     [old, replayTarget, input, guideInput, inspection, savedPreview, state.pipeline, rowIdentity]
   )
-  const pending = audit.filter((item) => !reviews.has(item.key))
-  const reviewed = audit.filter((item) => reviews.has(item.key))
+  const pending = audit.filter(/* 保留满足“不满足“reviews包含键””的记录。 */ (item) => !reviews.has(item.key))
+  const reviewed = audit.filter(/* 保留满足“reviews包含键”的记录。 */ (item) => reviews.has(item.key))
   const showReview = !replayTarget && (reviewsLoading || !!reviewOpen || pending.length > 0)
 
   const reviewedPreview = useMemo(
+    /** 按依赖缓存计算结果，计算 预览且将已核对问题与待处理问题分开。 */
     () => preview && separateReviewedIssues(preview.comparison, reviewLookup(reviews, steps, rowIdentity)),
     [preview, reviews, rowIdentity, steps]
   )
   const evidenceIssues = reviewedPreview?.issues ?? []
 
+  /** 在操作完成前避免重复提交。 */
   async function runLocked(operation: () => Promise<void>) {
     if (locked || lock.current) throw new Error('正在处理，请稍后重试。')
     lock.current = true
@@ -188,31 +197,35 @@ export function CleaningWorkbench({
     }
   }
 
+  /** 持久化本轮修改的核对决定。 */
   function updateReviews(change: (next: Map<string, string | null>) => void) {
-    return runLocked(async () => {
+    return runLocked(/* 在防止重复提交的任务中执行，通知调用方执行 onReviews。 */ async () => {
       await onReviews(change)
     })
   }
 
+  /** 为选中的问题键保留核对结果。 */
   function keepReviewKeys(keys: string[], batch: string | null) {
-    return updateReviews((next) => {
-      if (keys.some((key) => next.has(key)))
+    return updateReviews(/* 批量保存核对结论前检查是否已有同一决定，避免覆盖并发操作。 */ (next) => {
+      if (keys.some(/* 检测其他操作是否已经核对了同一项。 */ (key) => next.has(key)))
         throw new Error('核对状态已变化，请重新选择。')
       for (const key of keys) next.set(key, batch)
     })
   }
 
+  /** 保存审查项的保留决定。 */
   function keepAudit(items: AuditIssue[], batch: string | null) {
-    const current = new Set(pending.map((item) => item.key))
-    if (!items.length || items.some((item) => !current.has(item.key)))
+    const current = new Set(pending.map(/* 转换 待处理 中的每一项，取出键。 */ (item) => item.key))
+    if (!items.length || items.some(/* 检查是否存在满足“不满足“当前值包含键””的记录。 */ (item) => !current.has(item.key)))
       throw new Error('待核对记录已变化，请重新选择。')
     setReviewOpen('pending')
-    return keepReviewKeys(items.map((item) => item.key), batch)
+    return keepReviewKeys(items.map(/* 转换 条目 中的每一项，取出键。 */ (item) => item.key), batch)
   }
 
+  /** 按审查项启动修正流程。 */
   function correctAudit(item: AuditIssue, value: string) {
-    return runLocked(async () => {
-      const record = pending.find((candidate) => candidate.key === item.key)
+    return runLocked(/* 串行生成针对选中单元格的修正，并核对是否波及其他行列。 */ async () => {
+      const record = pending.find(/* 查找首个满足“键等于键”的记录。 */ (candidate) => candidate.key === item.key)
       if (!record) throw new Error('待核对记录已变化，请重新选择。')
       const baseline = result ? confirmedSteps : []
       const plan = record.extraStep ? [...baseline, record.extraStep] : baseline
@@ -227,8 +240,8 @@ export function CleaningWorkbench({
       if (
         after.length !== before.length ||
         after[0].length !== before[0].length ||
-        repaired.preview.sourceRows.some((row, i) => row !== guideInput.sourceRows[i]) ||
-        after.some((row, i) => row.some((cell, col) => cell !== (before[i][col] ?? null) &&
+        repaired.preview.sourceRows.some(/* 检查是否存在满足“行不等于guideInput.sourceRows[i]”的记录。 */ (row, i) => row !== guideInput.sourceRows[i]) ||
+        after.some(/* 确认单格纠正没有意外改动其他行或列。 */ (row, i) => row.some(/* 检查待修正单元格以外是否还存在差异。 */ (cell, col) => cell !== (before[i][col] ?? null) &&
           !(row === selectedRow && col === issue.column)))
       ) throw new Error('修正会影响其他数据，请先调整相关清洗步骤。')
       setReviewOpen('pending')
@@ -241,10 +254,11 @@ export function CleaningWorkbench({
     })
   }
 
+  /** 确认指定问题的处理结果。 */
   function confirmReview(issues: CleaningIssue[], batch: string | null) {
     if (!reviewedPreview || locked) throw new Error('预览已关闭，请重新打开。')
-    const rows = new Map(reviewedPreview.issueRows.map((row) => [row.inputIndex, row]))
-    const keys = issues.map((issue) => {
+    const rows = new Map(reviewedPreview.issueRows.map(/* 按输入行号定位预览中出现异常的行。 */ (row) => [row.inputIndex, row]))
+    const keys = issues.map(/* 为仍然有效的异常生成核对键，把原值或步骤变化判为过期。 */ (issue) => {
       const row = rows.get(issue.inputRow)
       const step = steps[issue.step - 1]
       if (!step || !row?.result || !row.issues?.get(issue.column)?.includes(issue))
@@ -253,21 +267,24 @@ export function CleaningWorkbench({
     })
     return keepReviewKeys(keys, batch)
   }
+  /** 恢复已有核对项的状态。 */
   function restoreReview(key: string, batch?: string) {
     if (locked) throw new Error('正在处理，请稍后重试。')
-    return updateReviews((next) => {
+    return updateReviews(/* 删除记录。 */ (next) => {
       if (!batch) next.delete(key)
       else for (const [entry, group] of next) if (group === batch) next.delete(entry)
     })
   }
+  /** 为规则编辑创建临时配置。 */
   function draft(next: CleaningStep[]) {
     setSteps(next)
     setPreview(undefined)
     setError('')
     setMessage('')
   }
+  /** 添加一项清洗操作。 */
   function add(operation: CleaningOperation) {
-    const suggested = headers.findIndex((label) =>
+    const suggested = headers.findIndex(/* 按列标题寻找适合当前处理规则的初始字段。 */ (label) =>
       operation === 'date'
         ? /日期|年月/.test(label)
         : operation === 'time'
@@ -283,7 +300,7 @@ export function CleaningWorkbench({
     const columns = selected.length
       ? selected
       : operation === 'deduplicate' || operation === 'markDuplicates'
-        ? headers.map((_, i) => i)
+        ? headers.map(/* 转换 headers 中的每一项，返回i。 */ (_, i) => i)
         : [
             Math.max(
               0,
@@ -304,18 +321,20 @@ export function CleaningWorkbench({
           ]
     const step = newStep(
       operation,
-      operation === 'removeEmptyRows' ? headers.map((_, i) => i) : columns
+      operation === 'removeEmptyRows' ? headers.map(/* 转换 headers 中的每一项，返回i。 */ (_, i) => i) : columns
     )
     draft([...(replayTarget ? steps : confirmedSteps), step])
     setActive(step.id)
     setSelected(step.columns)
   }
+  /** 放弃尚未应用的编辑。 */
   function cancelDraft() {
     draft(confirmedSteps)
     setActive('')
     setSelected([])
     setChosen([])
   }
+  /** 更新当前清洗计划。 */
   function changePlan(next: CleaningStep[]) {
     setMode('tools')
     setChosen([])
@@ -323,6 +342,7 @@ export function CleaningWorkbench({
     setActive('')
     setSelected([])
   }
+  /** 执行当前选定的工作台操作。 */
   async function act(operation: () => Promise<void>) {
     if (locked || lock.current) return
     setError('')
@@ -333,6 +353,7 @@ export function CleaningWorkbench({
       setError(cause instanceof Error ? cause.message : '操作失败，内容已保留。')
     }
   }
+  /** 将选定的历史清洗结果恢复到工作区。 */
   async function restoreHistory(action: 'undo' | 'redo') {
     await onHistory(action)
     setActive('')
@@ -340,17 +361,18 @@ export function CleaningWorkbench({
     setShowOriginal(false)
     setChosen([])
   }
+  /** 切换操作涉及的列。 */
   function toggleColumn(column: number) {
     const next = selected.includes(column)
-      ? selected.filter((c) => c !== column)
-      : [...selected, column].sort((a, b) => a - b)
+      ? selected.filter(/* 保留满足“c不等于列”的记录。 */ (c) => c !== column)
+      : [...selected, column].sort(/* 比较两项以确定顺序，计算 a 与 b 的差。 */ (a, b) => a - b)
     setSelected(next)
     if (current)
-      draft(steps.map((step) => (step.id === current.id ? withColumns(step, next) : step)))
+      draft(steps.map(/* 转换 steps 中的每一项，按步骤的标识等于当前值的标识选择对应结果。 */ (step) => (step.id === current.id ? withColumns(step, next) : step)))
   }
   const issueRows: Cell[][] = [
     ['来源行', '字段', '步骤', '原始内容', '问题'],
-    ...evidenceIssues.map((issue) => [
+    ...evidenceIssues.map(/* 导出核对证据时保留问题的来源和触发位置。 */ (issue) => [
       issue.row || '结果行' + (issue.inputRow + 1),
       headers[issue.column],
       issue.step,
@@ -358,6 +380,7 @@ export function CleaningWorkbench({
       issue.message,
     ]),
   ]
+  /** 开始按计划预览清洗效果。 */
   function startPreview(next: CleaningStep[]) {
     setError('')
     setMessage('')
@@ -372,22 +395,25 @@ export function CleaningWorkbench({
       setError(cause instanceof Error ? cause.message : '无法预览，请检查步骤。')
     }
   }
+  /** 将用户选中的建议与已保存规则合并，生成可核对的处理预览。 */
   function previewGuide() {
     const baseline = result ? confirmedSteps : []
     const planned = [...baseline, ...inspectionSteps(inspection, chosen, baseline)]
     startPreview(
-      planned.map((step) => {
-        const staged = steps.find((item) => item.id === step.id)?.corrections
+      planned.map(/* 按步骤标识保留已有人工修正，避免重新预览丢失人工决定。 */ (step) => {
+        const staged = steps.find(/* 查找首个满足“标识等于步骤的标识”的记录。 */ (item) => item.id === step.id)?.corrections
         return staged?.length ? { ...step, corrections: staged } : step
       })
     )
   }
+  /** 为选中的问题录入修正值。 */
   function correctIssue(issue: CleaningIssue, value: string) {
     if (!preview || locked) throw new Error('预览已关闭，请重新打开。')
     const repaired = correctCleaningIssue(input, steps, issue, value)
     const comparison = compareCleaningPreview(input, repaired.preview, result, savedPreview)
     if (
       comparison.allRows.some(
+        /** 检查预览行与原有行的对应关系是否发生变化。 */
         (row, i) =>
           row.inputIndex !== preview.comparison.allRows[i]?.inputIndex ||
           Boolean(row.result) !== Boolean(preview.comparison.allRows[i]?.result)
@@ -398,8 +424,8 @@ export function CleaningWorkbench({
     setSteps(repaired.steps)
     setPreview({ ...preview, comparison })
   }
-  const corrections = (result ? confirmedSteps : []).flatMap((step) =>
-    (step.corrections ?? []).map((item) => [
+  const corrections = (result ? confirmedSteps : []).flatMap(/* 汇集已保存规则中的人工修正作为历史依据。 */ (step) =>
+    (step.corrections ?? []).map(/* 将人工修正记录展开为核对表的单元格明细。 */ (item) => [
       input.sourceRows[item.inputRow - 1] || '输入行 ' + (item.inputRow + 1),
       headers[item.column],
       stepLabel(step),
@@ -408,10 +434,11 @@ export function CleaningWorkbench({
       item.reason,
     ])
   )
+  /** 退出清洗预览并回到编辑流程。 */
   function leavePreview() {
     setPreview(undefined)
     setError('')
-    requestAnimationFrame(() => previewButton.current?.focus())
+    requestAnimationFrame(/* 在下一帧更新，将焦点移到目标控件。 */ () => previewButton.current?.focus())
   }
 
   if (preview && reviewedPreview) {
@@ -429,10 +456,10 @@ export function CleaningWorkbench({
         onCorrect={correctIssue}
         onReview={confirmReview}
         onRestoreReview={restoreReview}
-        onExportIssues={() => onExport(issueRows, 'xlsx', 'jx-cleaning-issues.xlsx')}
-        onApply={() =>
-          void act(async () => {
-            if (replayTarget && steps.some((step) => step.corrections?.length) &&
+        onExportIssues={/* 响应 onExportIssues，通知调用方执行 onExport。 */ () => onExport(issueRows, 'xlsx', 'jx-cleaning-issues.xlsx')}
+        onApply={/* 响应 onApply，执行当前选定的工作台操作。 */ () =>
+          void act(/* 保存预览前再确认历史规则中的手工修正，成功后清理临时选择。 */ async () => {
+            if (replayTarget && steps.some(/* 检查是否存在满足“长度”的记录。 */ (step) => step.corrections?.length) &&
                 !window.confirm('此流程包含人工修正。请确认预览中的修正内容和对应行均已重新核对，再保存新版本。'))
               return
             await onApply(steps, preview.baseline)
@@ -449,7 +476,7 @@ export function CleaningWorkbench({
   }
 
   const historyControls = !old &&
-    (['undo', 'redo'] as const).map((action) => {
+    (['undo', 'redo'] as const).map(/* 根据是否有可撤销或可重做的结果启用对应按钮。 */ (action) => {
           const label = action === 'undo' ? '撤销执行' : '重做执行'
           return (
             <button
@@ -459,7 +486,7 @@ export function CleaningWorkbench({
               aria-label={label}
               title={label}
               disabled={locked || dirty || !(action === 'undo' ? result : state.redoId)}
-              onClick={() => void act(() => restoreHistory(action))}
+              onClick={/* 点击时，执行当前选定的工作台操作。 */ () => void act(/* 将选定的历史清洗结果恢复到工作区。 */ () => restoreHistory(action))}
             >
               <svg
                 width="18"
@@ -486,7 +513,7 @@ export function CleaningWorkbench({
       <button
         className="secondary"
         disabled={locked || !!replayTarget}
-        onClick={() => {
+        onClick={/* 进入人工修正或规则编辑，必要时先确认草稿替换。 */ () => {
           if (!old && result) {
             onEditResult()
             return
@@ -521,6 +548,7 @@ export function CleaningWorkbench({
     </nav>
   )
 
+  /** 核对手工修正产生的结果。 */
   function reviewCorrection(step: CleaningStep, correction: CleaningCorrection) {
     try {
       const prefix = steps.slice(0, steps.indexOf(step))
@@ -532,32 +560,32 @@ export function CleaningWorkbench({
       if (!window.confirm('请核对第 ' + (sourceRow || correction.inputRow + 1) + ' 行「' +
           headers[correction.column] + '」。\n当前值：' + String(original ?? '（空白）') +
           '\n修正为：' + String(correction.value || '（空白）') + '\n\n确认继续应用这处人工修正？')) return
-      draft(steps.map((item) => item === step
-        ? { ...step, corrections: step.corrections?.map((entry) => entry === correction ? { ...entry, original } : entry) }
+      draft(steps.map(/* 转换 steps 中的每一项，按item等于步骤选择对应结果。 */ (item) => item === step
+        ? { ...step, corrections: step.corrections?.map(/* 转换 corrections 中的每一项，按entry等于correction选择对应结果。 */ (entry) => entry === correction ? { ...entry, original } : entry) }
         : item))
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '无法核对人工修正。')
     }
   }
   const canEditSteps = !old && !showReview && (!!result || !!replayTarget || stepsChanged)
-  const editableIndexes = new Map(result && canEditSteps ? confirmedSteps.map((step, index) =>
+  const editableIndexes = new Map(result && canEditSteps ? confirmedSteps.map(/* 同时以版本号和步骤标识定位可编辑的当前步骤。 */ (step, index) =>
     [currentHistory?.stepVersions[index] + ':' + step.id, index]
   ) : [])
   const showDraft = canEditSteps && (!!replayTarget || stepsChanged)
   const showPlan = showDraft || currentHistory?.replayed
   const plan = showDraft ? steps : (currentHistory?.steps ?? [])
   const versionNumbers = replayTarget
-    ? replayStepVersions(replayTarget.id, new Map(versionHistory.map((entry) => [entry.data.id, entry])))
+    ? replayStepVersions(replayTarget.id, new Map(versionHistory.map(/* 按版本标识恢复历史步骤来源，以解释流程重放。 */ (entry) => [entry.data.id, entry])))
     : currentHistory?.stepVersions
-  const historicalRows = historyRows.map((row) => ({
+  const historicalRows = historyRows.map(/* 转换 historyRows 中的每一项，组装包含索引的记录。 */ (row) => ({
     ...row,
     index: row.step && editableIndexes.get(row.number + ':' + row.step.id),
   }))
   const rows = showPlan
     ? [
-      ...(replayTarget || currentHistory?.replayed ? [] : historicalRows.filter((row) => row.index === undefined)),
-      ...plan.map((step, index) => {
-        const savedIndex = showDraft ? confirmedSteps.findIndex((saved) => saved.id === step.id) : index
+      ...(replayTarget || currentHistory?.replayed ? [] : historicalRows.filter(/* 保留满足“行的索引等于undefined”的记录。 */ (row) => row.index === undefined)),
+      ...plan.map(/* 为计划中的每一步生成展示项和相应版本号。 */ (step, index) => {
+        const savedIndex = showDraft ? confirmedSteps.findIndex(/* 定位首个满足“标识等于步骤的标识”的记录位置。 */ (saved) => saved.id === step.id) : index
         return {
           key: step.id,
           number: versionNumbers?.[savedIndex],
@@ -569,6 +597,7 @@ export function CleaningWorkbench({
     ]
     : historicalRows
 
+  /** 调整清洗步骤的执行顺序。 */
   function moveStep(index: number, offset: number) {
     const next = [...steps]
     ;[next[index], next[index + offset]] = [next[index + offset], next[index]]
@@ -604,7 +633,7 @@ export function CleaningWorkbench({
               <tr><td colSpan={4}>{replayTarget ? '请从上方添加处理步骤。'
                 : input.kind === 'source' ? '原始数据，暂无已执行步骤' : '暂无已执行步骤'}</td></tr>
             )}
-            {rows.map(({ key, number, step, label, index }, rowIndex) => {
+            {rows.map(/* 将历史步骤与草稿步骤列在同一表中，区分可编辑项。 */ ({ key, number, step, label, index }, rowIndex) => {
               const disabled = locked || index === undefined
               const stepNumber = rowIndex + 1
               return (
@@ -617,7 +646,7 @@ export function CleaningWorkbench({
                         className="jx-clean-step-name"
                         aria-label={'编辑步骤 ' + stepNumber + ' · ' + label}
                         disabled={locked}
-                        onClick={() => {
+                        onClick={/* 打开此行代表的操作，保留其对应的步骤位置。 */ () => {
                           changePlan(steps)
                           setActive(step.id)
                           setSelected(step.columns)
@@ -632,13 +661,13 @@ export function CleaningWorkbench({
                     <div className="jx-clean-step-actions">
                       <button type="button" className="secondary" aria-label={'上移步骤' + stepNumber}
                         title="上移" disabled={disabled || index === 0}
-                        onClick={() => index !== undefined && moveStep(index, -1)}>↑</button>
+                        onClick={/* 点击时，计算 索引不等于undefined且moveStep(index, -1)。 */ () => index !== undefined && moveStep(index, -1)}>↑</button>
                       <button type="button" className="secondary" aria-label={'下移步骤' + stepNumber}
                         title="下移" disabled={disabled || index === steps.length - 1}
-                        onClick={() => index !== undefined && moveStep(index, 1)}>↓</button>
+                        onClick={/* 点击时，计算 索引不等于undefined且moveStep(index, 1)。 */ () => index !== undefined && moveStep(index, 1)}>↓</button>
                       <button type="button" className="secondary" aria-label={'删除步骤' + stepNumber}
                         title="移除" disabled={disabled}
-                        onClick={() => index !== undefined && changePlan(steps.filter((_, i) => i !== index))}>×</button>
+                        onClick={/* 点击时，更新当前清洗计划。 */ () => index !== undefined && changePlan(steps.filter(/* 保留满足“i不等于索引”的记录。 */ (_, i) => i !== index))}>×</button>
                     </div>
                   </td>
                 </tr>
@@ -679,11 +708,11 @@ export function CleaningWorkbench({
             onKeep={keepAudit}
             onRestore={restoreReview}
             onCorrect={correctAudit}
-            onContinue={() => {
+            onContinue={/* 继续下一步时，更新reviewOpen，更新mode为“guide”。 */ () => {
               setReviewOpen(undefined)
               setMode('guide')
               setError('')
-              requestAnimationFrame(() => previewButton.current?.focus())
+              requestAnimationFrame(/* 在下一帧更新，将焦点移到目标控件。 */ () => previewButton.current?.focus())
             }}
           />
           {stepHistoryTable}
@@ -693,13 +722,13 @@ export function CleaningWorkbench({
           {flow}
           <nav className="card jx-guide-navigation" aria-label="清洗方式">
             <div className="jx-clean-compare-filters">
-              {(['guide', 'tools'] as const).map((item) => (
+              {(['guide', 'tools'] as const).map(/* 切换清洗向导和按工具选择两种操作方式。 */ (item) => (
                 <button
                   className="secondary"
                   key={item}
                   aria-pressed={mode === item}
                   disabled={locked || ((dirty || !!replayTarget) && mode !== item)}
-                  onClick={() => setMode(item)}
+                  onClick={/* 点击时，更新mode。 */ () => setMode(item)}
                 >
                   {item === 'guide' ? '推荐清洗' : '全部工具'}
                 </button>
@@ -711,8 +740,8 @@ export function CleaningWorkbench({
                 aria-label="我想处理"
                 value=""
                 disabled={locked || (dirty && !replayTarget) || steps.length >= 40}
-                onChange={(event) => {
-                  const tool = operations.find(({ id }) => id === event.target.value)
+                onChange={/* 定位所选清洗工具，并切换到对应工具分组。 */ (event) => {
+                  const tool = operations.find(/* 查找首个满足“标识等于值”的记录。 */ ({ id }) => id === event.target.value)
                   if (!tool) return
                   setMode('tools')
                   setGroup(tool.group)
@@ -720,11 +749,11 @@ export function CleaningWorkbench({
                 }}
               >
                 <option value="">选择具体工具</option>
-                {groups.map((label, index) => (
+                {groups.map(/* 转换 groups 中的每一项，生成optgroup 组件。 */ (label, index) => (
                   <optgroup key={label} label={label}>
                     {operations
-                      .filter((tool) => tool.group === index)
-                      .map((tool) => (
+                      .filter(/* 保留满足“group等于索引”的记录。 */ (tool) => tool.group === index)
+                      .map(/* 列出本工具组当前可选的清洗操作。 */ (tool) => (
                         <option key={tool.id} value={tool.id}>
                           {tool.label}
                         </option>
@@ -740,13 +769,13 @@ export function CleaningWorkbench({
               <div className="jx-clean-category-strip">
                 <strong>工具分类</strong>
                 <nav className="jx-clean-groups" aria-label="清洗功能分类">
-                  {groups.map((label, i) => (
+                  {groups.map(/* 转换 groups 中的每一项，生成操作按钮。 */ (label, i) => (
                     <button
                       key={label}
                       className={group === i ? 'selected' : 'secondary'}
                       aria-pressed={group === i}
                       disabled={locked}
-                      onClick={() => setGroup(i)}
+                      onClick={/* 点击时，更新group。 */ () => setGroup(i)}
                     >
                       {label}
                       {i === 5 ? ' · 后续' : ''}
@@ -760,15 +789,15 @@ export function CleaningWorkbench({
                 </strong>
                 <div className="jx-clean-tools">
                   {operations
-                    .filter((item) => item.group === group)
-                    .map((item) => (
+                    .filter(/* 保留满足“group等于group”的记录。 */ (item) => item.group === group)
+                    .map(/* 列出当前范围内可选择的字段或步骤选项。 */ (item) => (
                       <button
                         className="secondary"
                         aria-pressed={current?.operation === item.id}
                         key={item.id}
                         disabled={locked || !headers.length || (replayTarget ? steps : confirmedSteps).length >= 40}
                         title={item.hint}
-                        onClick={() => add(item.id)}
+                        onClick={/* 点击时，添加一项清洗操作。 */ () => add(item.id)}
                       >
                         <strong>{item.label}</strong>
                         <small>{item.hint}</small>
@@ -802,7 +831,7 @@ export function CleaningWorkbench({
           {mode === 'guide' ? (
             <CleaningGuide
               inspection={inspection}
-              formatDate={(row, column, cell) =>
+              formatDate={/* 按源行列读取旧工作簿的日期显示格式，供预览对照。 */ (row, column, cell) =>
                 dateDisplay?.(guideInput.sourceRows[row - 1], column, cell)
               }
               selected={chosen}
@@ -811,13 +840,13 @@ export function CleaningWorkbench({
               locked={locked}
               canPreview={chosen.length > 0}
               previewButton={previewButton}
-              onSelect={(id) => {
+              onSelect={/* 选定条目时，更新chosen，更新错误信息为“”。 */ (id) => {
                 setChosen(
-                  chosen.includes(id) ? chosen.filter((item) => item !== id) : [...chosen, id]
+                  chosen.includes(id) ? chosen.filter(/* 保留满足“item不等于标识”的记录。 */ (item) => item !== id) : [...chosen, id]
                 )
                 setError('')
               }}
-              onRequired={(column) => {
+              onRequired={/* 响应 onRequired，序列化数据，更新错误信息为“请先确认执行或取消本次操作，再调整必填列。”。 */ (column) => {
                 // Keep a returned preview's corrections tied to the rule that produced them.
                 if (JSON.stringify(steps) !== JSON.stringify(confirmedSteps)) {
                   setError('请先确认执行或取消本次操作，再调整必填列。')
@@ -825,19 +854,19 @@ export function CleaningWorkbench({
                 }
                 setRequired(
                   required.includes(column)
-                    ? required.filter((item) => item !== column)
-                    : [...required, column].sort((a, b) => a - b)
+                    ? required.filter(/* 保留满足“item不等于列”的记录。 */ (item) => item !== column)
+                    : [...required, column].sort(/* 比较两项以确定顺序，计算 a 与 b 的差。 */ (a, b) => a - b)
                 )
                 setError('')
               }}
               reviewedCount={reviewedCount}
-              onReview={() => setReviewOpen('reviewed')}
+              onReview={/* 响应 onReview，更新reviewOpen为“reviewed”。 */ () => setReviewOpen('reviewed')}
               canRescan={!dirty}
-              onRescan={() => {
-                setInspectionRevision((revision) => revision + 1)
+              onRescan={/* 刷新检测结果和当前建议，使用新的扫描修订号。 */ () => {
+                setInspectionRevision(/* 按原状态更新 InspectionRevision，合并 修订号 和 1。 */ (revision) => revision + 1)
                 setMessage('已重新检查当前数据。')
               }}
-              onTools={() => setMode('tools')}
+              onTools={/* 响应 onTools，更新mode为“tools”。 */ () => setMode('tools')}
               onPreview={previewGuide}
             />
           ) : (
@@ -854,20 +883,20 @@ export function CleaningWorkbench({
                     <button
                       className="secondary"
                       disabled={locked}
-                      onClick={() => setShowOriginal(!showOriginal)}
+                      onClick={/* 点击时，更新showOriginal。 */ () => setShowOriginal(!showOriginal)}
                     >
                       {showOriginal ? '返回清洗结果' : '查看原始数据'}
                     </button>
                   )}
                 </div>
                 <div className="jx-clean-columns">
-                  {headers.map((label, i) => (
+                  {headers.map(/* 转换 headers 中的每一项，生成带标签的控件。 */ (label, i) => (
                     <label key={i}>
                       <input
                         type="checkbox"
                         disabled={locked || current?.operation === 'removeEmptyRows' || current?.operation === 'manualCorrection'}
                         checked={selected.includes(i)}
-                        onChange={() => toggleColumn(i)}
+                        onChange={/* 输入或选择改变时，切换操作涉及的列。 */ () => toggleColumn(i)}
                       />
                       {label}
                     </label>
@@ -876,7 +905,7 @@ export function CleaningWorkbench({
                 <DataPreview
                   rows={displayedVersion.rows}
                   pageSize={20}
-                  renderCell={(row, column, cell) => (
+                  renderCell={/* 渲染工作表单元格并保留原始格式与异常提示。 */ (row, column, cell) => (
                     <span className={selected.includes(column) ? 'jx-clean-selected-cell' : ''}>
                       {dateDisplay?.(displayedVersion.sourceRows[row - 1], column, cell) ??
                         String(cell ?? '')}
@@ -891,15 +920,15 @@ export function CleaningWorkbench({
                     headers={headers}
                     disabled={locked}
                     onReviewCorrection={replayTarget || current.operation === 'manualCorrection'
-                      ? (correction) => reviewCorrection(current, correction)
+                      ? /* 核对手工修正产生的结果。 */ (correction) => reviewCorrection(current, correction)
                       : undefined}
-                    onChange={(next) => {
+                    onChange={/* 输入或选择改变时，更新当前清洗计划，为规则编辑创建临时配置。 */ (next) => {
                       if (next.operation === 'manualCorrection' && !next.corrections?.length) {
-                        changePlan(steps.filter((step) => step.id !== next.id))
+                        changePlan(steps.filter(/* 删除当前选中的步骤，保留其余处理顺序。 */ (step) => step.id !== next.id))
                         return
                       }
                       draft(
-                        steps.map((step) =>
+                        steps.map(/* 用已编辑的规则替换同标识步骤，保留其余规则。 */ (step) =>
                           step.id === next.id ? withColumns(next, next.columns) : step
                         )
                       )
@@ -918,7 +947,7 @@ export function CleaningWorkbench({
                 <button
                   ref={previewButton}
                   disabled={locked || (!steps.length && !dirty)}
-                  onClick={() => startPreview(steps)}
+                  onClick={/* 点击时，开始按计划预览清洗效果。 */ () => startPreview(steps)}
                 >
                   预览变更
                 </button>
@@ -951,7 +980,7 @@ export function CleaningWorkbench({
               <TableExport
                 label="导出当前工作表为"
                 disabled={locked || dirty}
-                onExport={(format) => onExport((result ?? replayTarget ?? input).rows, format)}
+                onExport={/* 确认导出时，通知调用方执行 onExport。 */ (format) => onExport((result ?? replayTarget ?? input).rows, format)}
               />
             </div>
           </footer>
