@@ -224,7 +224,12 @@ export function calculateWorkbench(
           workedSeconds += worked
           sessionMetrics[segmentIndex].workedSeconds = worked
           confirmedSegments++
-          const late = Math.max(0, (arrival?.seconds ?? first) - first),
+          // 只扣本班段内、到岗之前且原本应出勤的已准假秒数，段首已豁免的假期不会重复扣除。
+          const arrivalTime = arrival?.seconds ?? first
+          const lateWindow = intersect([first, arrivalTime], segment)
+          const excused = length(leave.flatMap(/* 逐条裁剪假期与迟到区间。 */ (period) =>
+            active.map(/* 跨午休或跨班段的假期只扣与排班重叠的部分。 */ (duty) => intersect(intersect(period, lateWindow), duty))))
+          const late = Math.max(0, arrivalTime - first - excused),
             early = Math.max(0, last - (departure?.seconds ?? last))
           const grace = r.graceMinutes * 60
           if (late > grace) {

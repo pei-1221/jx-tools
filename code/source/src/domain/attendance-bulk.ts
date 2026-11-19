@@ -87,7 +87,7 @@ function metadata(binding: BulkBinding, key: string): Cell[][] {
       '填写',
       '开始、结束时间必填；确认出勤采用已有打卡，不生成补卡；补卡开始=结束；其他类型结束须晚于开始。日期YYYY-MM-DD；时间HH:mm或HH:mm:ss，原因必填。',
     ],
-    [],
+    ['待核对记录', '', '', '', '', '在此填写 · 先选类型，再填时间和依据'],
   ]
 }
 /* 按异常及当天原始证据生成填写模板、异常清单和填写示范。 */
@@ -171,7 +171,7 @@ export async function bulkTemplate(
         bulkHeaders,
         ...(targets.length ? targets : [['', '', '', '', '', '', '', '', '']]),
       ],
-      columnWidths: [16, 18, 16, 48, 50, 18, 16, 16, 55],
+      ...templateColumns,
     },
     {
       name: '填写示范',
@@ -187,6 +187,11 @@ export async function bulkTemplate(
       columnWidths: [18, 16, 16, 65],
     },
   ]
+}
+// 普通模板和错误修正模板共用同一九列布局，第九行分区标题不占用可导入的数据行。
+const templateColumns = {
+  columnWidths: [11, 15, 16, 25, 30, 17, 14, 14, 28],
+  merges: [{ s: { r: 8, c: 0 }, e: { r: 8, c: 4 } }, { s: { r: 8, c: 5 }, e: { r: 8, c: 8 } }],
 }
 /* 设置模板中参考列、类型下拉及填写区边界。 */
 function templateLayout() {
@@ -465,7 +470,7 @@ export function bulkErrorTables(preview: BulkPreview): ExportTable[] {
           return raw
         }),
       ],
-      columnWidths: [16, 18, 16, 48, 50, 18, 16, 16, 55],
+      ...templateColumns,
     },
   ]
 }

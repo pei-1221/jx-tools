@@ -164,6 +164,14 @@ void test('XLSX template contains independent examples, frozen identity columns,
   assert.match(xml, /<row r="1" hidden="1"/)
   assert.match(xml, /<c r="A11"[^>]*s="/)
   assert.match(xml, /<c r="F10"[^>]*>/)
+  assert.match(strFromU8(files['xl/workbook.xml']), /activeTab="1"/)
+  assert.match(xml, /activeCell="F11" sqref="F11"/)
+  assert.match(xml, /mergeCell ref="A9:E9"/)
+  assert.match(xml, /mergeCell ref="F9:I9"/)
+  assert.match(xml, /<row r="9" ht=/)
+  assert.match(xml, /待核对记录/)
+  assert.match(xml, /先选类型，再填时间和依据/)
+  assert.notEqual(/<c r="E11"[^>]* s="(\d+)"/.exec(xml)?.[1], /<c r="F11"[^>]* s="(\d+)"/.exec(xml)?.[1])
 })
 
 void test('V2 bulk confirmation recalculates actual problems and requires explicit apply', /* 新版批量预览须重算当前问题，只有显式应用后才写入。 */ async () => {
@@ -248,4 +256,28 @@ void test('rest confirmation follows custom working times while legacy full-day 
   delete legacy.confirmSchedule
   const restored = saveSupplement(w, legacy, members, month)
   assert.equal(day(restored).pending, false)
+})
+
+void test('迟到只扣除到岗前的获批假期，再应用宽限', /* 比较不同假期边界、其他员工及宽限的两种计算方式。 */ () => {
+  const s = source(monday, ['10:45', '12:00', '14:00', '18:00'])
+  const w = defaultWorkspace()
+  const leave = note({ type: '年假', date: monday, start: '09:30', end: '10:30' })
+  for (const [start, end, minutes] of [
+    ['09:30', '10:30', 45], ['10:30', '11:30', 90], ['11:00', '12:00', 105],
+    ['09:00', '10:00', 45], ['09:00', '11:00', 0],
+  ] as const) {
+    w.supplements = [{ ...leave, start, end }]
+    assert.equal(day(w, s, monday).lateSeconds, minutes * 60)
+  }
+  w.supplements = [{ ...leave, employee: '002' }]
+  assert.equal(day(w, s, monday).lateSeconds, 105 * 60)
+  w.supplements = [leave]
+  const result = day(w, s, monday)
+  assert.equal(result.sessions[0].lateSeconds, 45 * 60)
+  assert.equal(result.leaveSeconds, 3600)
+  w.rules.graceMinutes = 5
+  w.rules.lateMode = 'scheduled'
+  assert.equal(day(w, s, monday).lateSeconds, 45 * 60)
+  w.rules.lateMode = 'excess'
+  assert.equal(day(w, s, monday).lateSeconds, 40 * 60)
 })

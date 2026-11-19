@@ -242,8 +242,8 @@ export function makeAttendanceReports(
     [
       '迟到口径',
       w.rules.lateMode === 'scheduled'
-        ? '从规定时间计算'
-        : '仅计算超出宽限部分',
+        ? '先扣除重叠的已准假时长，超过宽限时按净迟到时长计算'
+        : '先扣除重叠的已准假时长，再计超出宽限的部分',
       '早退口径',
       w.rules.earlyMode === 'scheduled'
         ? '从规定时间计算'

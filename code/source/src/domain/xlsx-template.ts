@@ -18,13 +18,41 @@ export function formatTemplates(bytes: Uint8Array, layouts: (TemplateLayout | un
   if (!layouts.some(Boolean)) return bytes
   const files = unzipSync(bytes)
   let styles = strFromU8(files['xl/styles.xml'])
-  const fill = Number(/<fills count="(\d+)"/.exec(styles)![1])
-  const style = Number(/<cellXfs count="(\d+)"/.exec(styles)![1])
-  styles = styles.replace(/<fills count="\d+"/, '<fills count="' + (fill + 1) + '"')
-    .replace('</fills>', '<fill><patternFill patternType="solid"><fgColor rgb="FFF0F3F7"/><bgColor indexed="64"/></patternFill></fill></fills>')
-    .replace(/<cellXfs count="\d+"/, '<cellXfs count="' + (style + 1) + '"')
-    .replace('</cellXfs>', '<xf numFmtId="0" fontId="0" fillId="' + fill + '" borderId="0" xfId="0" applyFill="1"/></cellXfs>')
+  /** 向现有样式表追加记录，并取得首个新增样式的编号。 */
+  function append(tag: string, entries: string[]): number {
+    const pattern = new RegExp('<' + tag + ' count="(\\d+)"')
+    const first = Number(pattern.exec(styles)![1])
+    styles = styles.replace(pattern, '<' + tag + ' count="' + (first + entries.length) + '"')
+      .replace('</' + tag + '>', entries.join('') + '</' + tag + '>')
+    return first
+  }
+  const font = append('fonts', ['FFFFFF', '183654'].map(/* 分别用于深色表头和浅色标题。 */ color =>
+    '<font><b/><sz val="11"/><color rgb="FF' + color + '"/><name val="Microsoft YaHei"/></font>'))
+  const fill = append('fills', ['DCE9F7', 'FFF0CA', '193F68', 'FFE79E', 'FFF7DC'].map(
+    /* 标题、列头及录入区分别使用效果图对应的底色。 */ color =>
+      '<fill><patternFill patternType="solid"><fgColor rgb="FF' + color + '"/><bgColor indexed="64"/></patternFill></fill>'))
+  const border = append('borders', ['<border>' + ['left', 'right', 'top', 'bottom'].map(
+    /* 细边框分隔连续的黄色录入格。 */ side =>
+      '<' + side + ' style="thin"><color rgb="FFD0D9E3"/></' + side + '>').join('') + '<diagonal/></border>'])
+  /** 将颜色、对齐和换行组合为工作簿单元格格式。 */
+  function format(fontId: number, fillId: number, horizontal: string): string {
+    return '<xf numFmtId="0" fontId="' + fontId + '" fillId="' + fillId + '" borderId="' + border
+      + '" xfId="0" applyFill="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'
+      + horizontal + '" vertical="center" wrapText="1"/></xf>'
+  }
+  const style = append('cellXfs', [
+    format(font + 1, fill, 'left'), format(font + 1, fill + 1, 'left'),
+    format(font, fill + 2, 'center'), format(font + 1, fill + 3, 'center'),
+    format(0, 0, 'general'), format(0, fill + 4, 'general'),
+  ])
   files['xl/styles.xml'] = strToU8(styles)
+  const activeTab = layouts.findIndex(Boolean)
+  const workbook = strFromU8(files['xl/workbook.xml'])
+  // 自有写入器可能省略窗口信息。保留既有视图属性，指定下载后打开的工作表。
+  files['xl/workbook.xml'] = strToU8(workbook.includes('<bookViews>')
+    ? workbook.replace(/<workbookView\b([^>]*?)\s*\/>/, /* 更新窗口当前工作表。 */ (_, attrs: string) =>
+      '<workbookView' + attrs.replace(/ activeTab="\d+"/, '') + ' activeTab="' + activeTab + '"/>')
+    : workbook.replace('<sheets>', '<bookViews><workbookView activeTab="' + activeTab + '"/></bookViews><sheets>'))
   layouts.forEach(/* 将每份布局与对应的模板工作表一一匹配。 */ (layout, index) => {
     if (!layout) return
     const path = 'xl/worksheets/sheet' + (index + 1) + '.xml'
@@ -32,15 +60,23 @@ export function formatTemplates(bytes: Uint8Array, layouts: (TemplateLayout | un
     const first = layout.headerRow + 1
     const end = Math.max(first, layout.entryRows)
     sheet = sheet.replace(/<sheetViews>[\s\S]*?<\/sheetViews>/,
-      '<sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="' + layout.headerRow +
-      '" topLeftCell="D' + first + '" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>')
-    sheet = sheet.replace(/<row r="(\d+)"/g, /* 为当前匹配生成替换内容，按Number(row)小于headerRow选择对应结果。 */ (tag: string, row: string) =>
-      Number(row) < layout.headerRow ? tag + ' hidden="1"' : tag)
-    sheet = sheet.replace(/<c r="([A-Z]+)(\d+)"([^>]*)>/g, /* 根据行号和列号判定模板中输入、说明等单元格的样式。 */ (tag: string, column: string, row: string, attrs: string) => {
-      const col = Array.from(column).reduce(/* 将 Excel 字母列号换算成数值位置，便于匹配布局。 */ (n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0)
-      return Number(row) >= layout.headerRow && col <= layout.referenceColumns
-        ? '<c r="' + column + row + '"' + attrs.replace(/ s="\d+"/, '') + ' s="' + style + '">'
-        : tag
+      '<sheetViews><sheetView workbookViewId="0" tabSelected="' + Number(index === activeTab) + '"><pane xSplit="3" ySplit="' + layout.headerRow +
+      '" topLeftCell="D' + first + '" activePane="bottomRight" state="frozen"/><selection pane="bottomRight" activeCell="' +
+      layout.typeColumn + first + '" sqref="' + layout.typeColumn + first + '"/></sheetView></sheetViews>')
+    const groupRow = layout.headerRow - 1
+    sheet = sheet.replace(/<row r="(\d+)"/g, /* 仅隐藏绑定信息，露出分组标题、列名和填写区。 */ (tag: string, row: string) => {
+      const n = Number(row)
+      if (n < groupRow) return tag + ' hidden="1"'
+      if (n <= layout.headerRow) return tag + ' ht="29" customHeight="1"'
+      return tag
+    })
+    sheet = sheet.replace(/<c r="([A-Z]+)(\d+)"([^>]*)>/g, /* 按所在行和列区分参考、录入两组及其标题。 */ (tag: string, column: string, row: string, attrs: string) => {
+      const n = Number(row)
+      if (n < groupRow) return tag
+      const col = Array.from(column).reduce(/* 将表格列标转换为从一开始的列号。 */ (sum, ch) => sum * 26 + ch.charCodeAt(0) - 64, 0)
+      const role = n === groupRow ? 0 : n === layout.headerRow ? 2 : 4
+      const id = style + role + Number(col > layout.referenceColumns)
+      return '<c r="' + column + row + '"' + attrs.replace(/ s="\d+"/, '') + ' s="' + id + '">'
     })
     const list = xmlText('"' + layout.types.join(',') + '"')
     const validation = '<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" errorStyle="stop" errorTitle="请选择类型" error="请从下拉列表中选择有效类型。" sqref="' +
