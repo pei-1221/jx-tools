@@ -21,6 +21,7 @@ export function Admin() {
   const detailDialog = useRef<HTMLDialogElement>(null)
   const generation = useRef(0)
   const [auth,setAuth] = useState<Auth>()
+  const [useRecovery, setUseRecovery] = useState(false)
   const [checking,setChecking] = useState(true)
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(false)
@@ -39,7 +40,7 @@ export function Admin() {
   const [listPage,setListPage]=useState(1)
   const [listTotal,setListTotal]=useState(0)
   const clearSession = useCallback(/* 按依赖复用操作方法，更新忙碌状态为假，更新auth。 */ () => {
-    generation.current++; setBusy(false); setAuth(undefined); setOverview(undefined); setLoadedRows({page:'',rows:[]}); setSelected(undefined); setNote(''); setStatus('待处理'); setPage('overview'); setModule('all');setListPage(1);setListTotal(0)
+    generation.current++; setUseRecovery(false); setError(''); setBusy(false); setAuth(undefined); setOverview(undefined); setLoadedRows({page:'',rows:[]}); setSelected(undefined); setNote(''); setStatus('待处理'); setPage('overview'); setModule('all');setListPage(1);setListTotal(0)
   }, [])
   useEffect(/* 进入管理页时读取当前服务端会话，结束身份检查后展示可用界面。 */ ()=>{void api<Auth>('auth/me').then(setAuth).catch(/* 会话不可用时沿用未登录状态。 */ ()=>undefined).finally(/* 结束时释放占用或重置状态，更新checking为假。 */ ()=>setChecking(false))},[])
   const load = useCallback(/* 按依赖复用操作方法，更新忙碌状态为真，更新错误信息为“”。 */ async()=>{
@@ -74,9 +75,46 @@ export function Admin() {
   const linkToken = new URLSearchParams(window.location.hash.split('?')[1]??'').get('token')
   if(linkToken)return <AccountLink token={linkToken}/>
   if (checking) return <div className="jx-admin-login">正在检查会话…</div>
-  if (!auth) return <div className="jx-admin-login"><form onSubmit={/* 提交表单时，更新忙碌状态为真，更新错误信息为“”。 */ e=>{e.preventDefault();const form=new FormData(e.currentTarget);setBusy(true);setError('');void api<Auth>('auth/login',Object.fromEntries(form)).then(setAuth).catch(/* 将本次请求失败的原因展示给操作者。 */ e=>setError(e instanceof Error?e.message:'登录失败')).finally(/* 请求结束后恢复表单可操作状态。 */ ()=>setBusy(false))}}><a href="#/">JX TOOLS</a><h1>管理后台</h1><label>账号<input name="name" autoComplete="username" required /></label><label>密码<input name="password" type="password" autoComplete="current-password" required /></label><label>验证器验证码<input name="otp" inputMode="numeric" pattern="[0-9]{6}" autoComplete="one-time-code" /></label><details><summary>使用恢复码</summary><label>一次性恢复码<input name="recovery" type="password" autoComplete="off"/></label></details><button type="button" className="secondary" disabled={busy} onClick={/* 读取登录表单中的账号以发起相应的账号恢复操作。 */ ()=>{const form=document.querySelector<HTMLFormElement>('.jx-admin-login form');const identifier=form?new FormData(form).get('name'):'';setBusy(true);void api<{message:string}>('auth/reset-request',{identifier}).then(/* 成功返回后，更新错误信息。 */ r=>setError(r.message)).catch(/* 将本次请求失败的原因展示给操作者。 */ e=>setError(e.message)).finally(/* 请求结束后恢复表单可操作状态。 */ ()=>setBusy(false))}}>忘记密码</button>{error&&<p role="alert">{error}</p>}<button disabled={busy}>{busy?'登录中…':'登录'}</button></form></div>
+  if (!auth) return <main className="jx-admin-login">
+    <form className="jx-sign-in" onSubmit={/* 提交密码和选中的一种二次验证凭证。 */ event => {
+      event.preventDefault()
+      if (busy) return
+      const values = Object.fromEntries(new FormData(event.currentTarget))
+      setBusy(true)
+      setError('')
+      void api<Auth>('auth/login', values).then(setAuth)
+        .catch(/* 显示服务器返回的登录结果。 */ cause => setError(cause instanceof Error ? cause.message : '登录失败'))
+        .finally(/* 允许再次操作。 */ () => setBusy(false))
+    }}>
+      <div className="jx-login-brand"><span>JX</span> TOOLS</div>
+      <h1>统一管理后台</h1>
+      <label>管理员账号<input name="name" autoComplete="username" required /></label>
+      <label>密码<input name="password" type="password" autoComplete="current-password" required /></label>
+      {useRecovery
+        ? <label key="recovery">一次性恢复码<input name="recovery" type="password" autoComplete="off" required /></label>
+        : <label key="otp">手机验证器动态码<input name="otp" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder="6 位动态码" autoComplete="one-time-code" required /></label>}
+      {error && <p role="alert">{error}</p>}
+      <button type="submit" disabled={busy}>{busy ? '登录中…' : '登录'}</button>
+      <div className="jx-login-actions">
+        <button type="button" disabled={busy} onClick={/* 切换验证方式并清除上一次提示。 */ () => { setUseRecovery(!useRecovery); setError('') }}>
+          {useRecovery ? '返回使用手机验证器' : '无法使用验证器？用恢复码登录'}
+        </button>
+        <button type="button" disabled={busy} onClick={/* 使用当前表单中的账号申请密码重置。 */ event => {
+          const form = event.currentTarget.form!
+          const account = form.elements.namedItem('name') as HTMLInputElement
+          if (!account.reportValidity()) return
+          setBusy(true)
+          setError('')
+          void api<{ message: string }>('auth/reset-request', { identifier: account.value })
+            .then(/* 展示找回密码的受理信息。 */ result => setError(result.message))
+            .catch(/* 展示当前可执行的恢复提示。 */ cause => setError(cause instanceof Error ? cause.message : '暂时无法找回密码'))
+            .finally(/* 释放找回密码操作状态。 */ () => setBusy(false))
+        }}>找回密码</button>
+      </div>
+    </form>
+  </main>
   const owner=auth.account.role==='owner', writable=auth.account.role!=='viewer'
-  return <div className="jx-admin"><header className="jx-admin-header"><a href="#/">JX <strong>TOOLS</strong></a><span>管理后台</span><div>{auth.account.name} · {roles[auth.account.role]}<button className="secondary" onClick={/* 点击时，更新选中项，更新页码为“profile”。 */ ()=>{setSelected(undefined);setPage('profile')}}>我的账号</button><button className="secondary" onClick={/* 点击时，调用站点业务接口并检查响应。 */ ()=>{void api('auth/logout',{},auth.csrf).then(clearSession).catch(/* 将本次请求失败的原因展示给操作者。 */ e=>setError(String(e)))}}>退出</button></div></header><div className="jx-admin-layout"><aside><nav>{pages.filter(/* 主管理员显示全部栏目，其他角色隐藏账号、审计、统计设置和维护入口。 */ p=>owner||!['accounts','audit','modules','maintenance'].includes(p.id)).map(/* 只显示当前用户可访问的管理页签。 */ p=><button className={page===p.id?'active':''} key={p.id} onClick={/* 点击时，更新页码，更新listPage为1。 */ ()=>{setPage(p.id);setListPage(1)}}>{p.label}</button>)}</nav>{owner&&<a href="#/help-admin">考勤帮助内容管理 ↗</a>}<a href="#/attendance">返回考勤工具 ↗</a></aside><main><div className="jx-admin-title"><h1>{page==='profile'?'我的账号':pages.find(/* 查找首个满足“标识等于页码”的记录。 */ p=>p.id===page)?.label}</h1><button className="secondary" onClick={/* 点击时，更新修订号。 */ ()=>setRevision(/* 增加刷新序号，使依赖旧修订的查询重新读取。 */ n=>n+1)} disabled={busy}>刷新</button></div>{!['accounts','modules','profile','maintenance'].includes(page)&&<div className="jx-admin-filters">{page!=='audit'&&<label>模块<select value={module} onChange={/* 输入或选择改变时，更新模块，更新listPage为1。 */ e=>{setModule(e.target.value);setListPage(1)}}><option value="all">全部模块</option>{Object.entries(moduleNames).filter(/* 保留满足“主管理员或模块包含标识”的记录。 */ ([id])=>owner||auth.account.modules.includes(id)).map(/* 模块筛选展示本账号有权查看的业务模块。 */ ([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}<label>开始日期<input type="date" value={from} max={to} onChange={/* 输入或选择改变时，更新from，更新listPage为1。 */ e=>{setFrom(e.target.value);setListPage(1)}}/></label><label>结束日期<input type="date" value={to} min={from} onChange={/* 输入或选择改变时，更新to，更新listPage为1。 */ e=>{setTo(e.target.value);setListPage(1)}}/></label><small>北京时间</small></div>}{error&&<div className="jx-admin-error" role="alert">{error} <button className="secondary" onClick={/* 点击时，更新修订号。 */ ()=>setRevision(/* 增加刷新序号，使依赖旧修订的查询重新读取。 */ n=>n+1)}>重试</button></div>}{busy&&<p role="status">正在处理…</p>}
+  return <div className="jx-admin"><header className="jx-admin-header"><a href="#/">JX <strong>TOOLS</strong></a><span>管理后台</span><div>{auth.account.name} · {roles[auth.account.role]}<button className="secondary" onClick={/* 点击时，更新选中项，更新页码为“profile”。 */ ()=>{setSelected(undefined);setPage('profile')}}>我的账号</button><button className="secondary" onClick={/* 点击时，调用站点业务接口并检查响应。 */ ()=>{void api('auth/logout',{},auth.csrf).then(clearSession).catch(/* 将本次请求失败的原因展示给操作者。 */ e=>setError(String(e)))}}>退出</button></div></header><div className="jx-admin-layout"><aside><nav>{pages.filter(/* 主管理员显示全部栏目，其他角色隐藏账号、审计、统计设置和维护入口。 */ p=>owner||!['accounts','audit','modules','maintenance'].includes(p.id)).map(/* 只显示当前用户可访问的管理页签。 */ p=><button className={page===p.id?'active':''} key={p.id} onClick={/* 点击时，更新页码，更新listPage为1。 */ ()=>{setPage(p.id);setListPage(1)}}>{p.label}</button>)}</nav>{owner&&<a href="https://jianxutools.cn/#/help-admin" target="_blank" rel="noopener noreferrer">考勤帮助内容管理 ↗</a>}<a href="https://jianxutools.cn/#/attendance" target="_blank" rel="noopener noreferrer">返回考勤工具 ↗</a></aside><main><div className="jx-admin-title"><h1>{page==='profile'?'我的账号':pages.find(/* 查找首个满足“标识等于页码”的记录。 */ p=>p.id===page)?.label}</h1><button className="secondary" onClick={/* 点击时，更新修订号。 */ ()=>setRevision(/* 增加刷新序号，使依赖旧修订的查询重新读取。 */ n=>n+1)} disabled={busy}>刷新</button></div>{!['accounts','modules','profile','maintenance'].includes(page)&&<div className="jx-admin-filters">{page!=='audit'&&<label>模块<select value={module} onChange={/* 输入或选择改变时，更新模块，更新listPage为1。 */ e=>{setModule(e.target.value);setListPage(1)}}><option value="all">全部模块</option>{Object.entries(moduleNames).filter(/* 保留满足“主管理员或模块包含标识”的记录。 */ ([id])=>owner||auth.account.modules.includes(id)).map(/* 模块筛选展示本账号有权查看的业务模块。 */ ([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}<label>开始日期<input type="date" value={from} max={to} onChange={/* 输入或选择改变时，更新from，更新listPage为1。 */ e=>{setFrom(e.target.value);setListPage(1)}}/></label><label>结束日期<input type="date" value={to} min={from} onChange={/* 输入或选择改变时，更新to，更新listPage为1。 */ e=>{setTo(e.target.value);setListPage(1)}}/></label><small>北京时间</small></div>}{error&&<div className="jx-admin-error" role="alert">{error} <button className="secondary" onClick={/* 点击时，更新修订号。 */ ()=>setRevision(/* 增加刷新序号，使依赖旧修订的查询重新读取。 */ n=>n+1)}>重试</button></div>}{busy&&<p role="status">正在处理…</p>}
     {page==='maintenance'&&owner&&<Maintenance key={revision} csrf={auth.csrf}/>}
     {page==='profile'&&<AccountSecurity key={revision} csrf={auth.csrf} onRelogin={clearSession}/>}
     {page==='overview'&&overview&&<OverviewPanel overview={overview} module={module} owner={owner} busy={busy} onStatus={/* 处理状态变化时，提交管理变更并更新页面数据。 */ (id,status)=>void mutate('improvements',{id,status,expectedRevision:overview.suggestions.find(/* 查找首个满足“标识等于标识”的记录。 */ s=>s.id===id)?.revision??0})}/>}

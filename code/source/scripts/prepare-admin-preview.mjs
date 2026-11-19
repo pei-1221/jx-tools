@@ -20,14 +20,14 @@ await include('package.json')
 await include('package-lock.json')
 await include('.dockerignore')
 await include('deploy/admin-cloudbase.Dockerfile', 'Dockerfile')
-await include('dist/index.html')
-await include('dist/SERVER-THIRD-PARTY-LICENSES.txt')
+await include('dist-admin/index.html')
+await include('dist-admin/SERVER-THIRD-PARTY-LICENSES.txt')
 for (const name of await readdir(join(root, 'server'))) {
   if (/^[a-z-]+\.ts$/.test(name)) await include('server/' + name)
 }
-for (const name of await readdir(join(root, 'dist/assets'))) {
+for (const name of await readdir(join(root, 'dist-admin/assets'))) {
   if (name !== 'THIRD-PARTY-LICENSES.txt' && !/^[a-zA-Z0-9_-]+\.(js|css|png|jpg|jpeg|webp|svg|woff2)$/.test(name)) throw Error('Unexpected built asset: ' + name)
-  await include('dist/assets/' + name)
+  await include('dist-admin/assets/' + name)
 }
 const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
 const workingTreeDirty = !!execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim()

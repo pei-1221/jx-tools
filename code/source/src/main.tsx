@@ -1,9 +1,8 @@
 import { AttendanceHelp } from './attendance/AttendanceHelp'
 import { HelpAdmin } from './help-admin/HelpAdmin'
-import { Admin } from './admin/Admin'
 import { PublicOperations } from './operations/PublicOperations'
 import { createRoot } from 'react-dom/client'
-import { HashRouter, useLocation, useNavigate } from 'react-router-dom'
+import { HashRouter, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ImportCheck } from './ImportCheck'
 import { InformationPage } from './InformationPages'
 import { TopNavigation } from './TopNavigation'
@@ -20,7 +19,7 @@ function App() {
   const home = pathname === '/'
   const mode = tool?.path ?? (home ? 'home' : undefined)
 
-  if (pathname === '/admin') return <Admin />
+  if (pathname === '/admin') return <Navigate to="/" replace />
 
   return (
     <div className="app-frame">

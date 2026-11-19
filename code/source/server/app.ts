@@ -16,6 +16,7 @@ type Item = {
 };
 export type Options = {
     origin: string;
+    publicOrigin?: string;
     secure: boolean;
     trustProxy?: boolean;
     mailConfigured?: boolean;
@@ -51,7 +52,9 @@ export function createApp(source: Store | RecordStore, options: Options) {
         const ip = options.trustProxy ? String(req.headers['x-real-ip'] ?? req.socket.remoteAddress) : req.socket.remoteAddress ?? 'unknown';
         if (await limited(ip, 300))
             return send(res, 429, { error: '请求过于频繁，请稍后再试' });
-        if (req.method !== 'GET' && (req.headers.origin !== options.origin || !req.headers['content-type']?.startsWith('application/json')))
+        // 仅用户站的匿名统计写入可使用它自己的源；管理操作仍校验后台源。
+        const publicEvent = route === '/api/public/events' && !!options.publicOrigin && req.headers.origin === options.publicOrigin;
+        if (req.method !== 'GET' && ((!publicEvent && req.headers.origin !== options.origin) || !req.headers['content-type']?.startsWith('application/json')))
             return send(res, 403, { error: '请求来源无效' });
         const cookie = req.headers.cookie?.match(/(?:^|;\s*)jx_admin=([a-f0-9]{64})(?:;|$)/)?.[1];
         const session = cookie ? await store.get<Session>('session', cookie) : undefined;

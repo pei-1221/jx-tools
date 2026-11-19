@@ -1,5 +1,5 @@
-# 合并到现有 HTTPS server 内；不要替换已部署站点的其他规则。
-# root 指向 code/source/dist；TLS 证书、server_name 由实际环境配置。
+# 配置在管理员域名的独立 HTTPS server 内。
+# root 指向 code/source/dist-admin；TLS 证书、server_name 由实际环境配置。
 # 同域 /api 路径必须反向代理，不可直接公开 8787 端口。
 location /api/ {
     client_max_body_size 16k;

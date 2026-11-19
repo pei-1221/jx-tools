@@ -134,7 +134,11 @@ export class AccountSecurity {
     }
     /** Call inside the login transaction; consumes recovery code once. */
     /** 在登录事务内消费恢复码，密码已由登录入口校验。 */
-    async loginRecovery(a: Account, code: unknown) { await this.proof(a, { proof: code }, false); }
+    async loginRecovery(a: Account, code: unknown) {
+        const recovery = text(code).trim().replaceAll('-', '');
+        if (!/^[a-fA-F0-9]{32}$/.test(recovery)) throw new SecurityError('恢复码无效', 403);
+        await this.proof(a, { proof: recovery }, false);
+    }
     /** 重新生成八个恢复码，仅持久化摘要，原码交给本次调用方。 */
     private async recovery(a: Account) { const codes = Array.from({ length: 8 }, /* 为每个恢复码分别生成十六个随机字节。 */ () => randomBytes(16).toString('hex').toUpperCase()); a.recovery = codes.map(digest); await this.store.put('account', a.id, a); return codes; }
     /** 返回脱敏账号资料、有效会话和剩余恢复码数量。 */

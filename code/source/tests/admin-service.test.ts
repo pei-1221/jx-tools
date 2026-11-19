@@ -21,10 +21,10 @@ void test('simultaneous logins consume one authenticator code only once', /* 并
 /** 构造可覆盖字段的合成统计事件，用于接口校验。 */
 function event(patch:Record<string,unknown>={}) {return {id:randomUUID(),module:'attendance',device:randomUUID(),flow:randomUUID(),operation:randomUUID(),stage:'import',outcome:'start',version:'0.41.0',source:'web',duration:5,code:'',...patch}}
 /** 在独立存储中建立各角色账号和测试服务。 */
-async function fixture() {
+async function fixture(publicOrigin?: string) {
   const store=new Store(':memory:')
   for (const [name,role,scope] of [['owner','owner',['attendance']],['operator','operator',['attendance']],['viewer','viewer',['attendance']],['isolated','operator',['cleaning']]] as const) {const a=newAccount(name,'test-only-long-password',role,[...scope],secret);store.put('account',a.id,a)}
-  const server=createApp(store,{origin,secure:false}); await new Promise<void>(/* 等临时服务成功监听本机随机端口后才发送请求。 */ r=>server.listen(0,'127.0.0.1',r))
+  const server=createApp(store,{origin,publicOrigin,secure:false}); await new Promise<void>(/* 等临时服务成功监听本机随机端口后才发送请求。 */ r=>server.listen(0,'127.0.0.1',r))
   const address=server.address(); if (!address || typeof address==='string') throw new Error('listen failed')
   const base=`http://127.0.0.1:${address.port}/api/`
   /** 使用可选会话凭据及请求头向测试服务发起请求。 */
@@ -48,6 +48,16 @@ void test('admin denies anonymous reads, foreign origins, missing CSRF, wrong pa
   assert.equal((await f.request('auth/logout',{},owner)).status,200)
   assert.equal((await f.request('admin/overview',undefined,owner)).status,401)
  }finally{await f.close()}
+})
+void test('public site origin is accepted for opted-in events only', /* 用户站可提交统计事件，管理写入仍局限于后台站点。 */ async () => {
+  const headers = { Origin: 'https://public.example.test' }
+  const f = await fixture(headers.Origin)
+  try {
+    const eventResult = await f.request('public/events', event(), undefined, headers)
+    assert.equal(eventResult.status, 200)
+    const owner = await f.login('owner')
+    assert.equal((await f.request('admin/modules', { id: 'attendance', enabled: false }, owner, headers)).status, 403)
+  } finally { await f.close() }
 })
 void test('feedback persists idempotently; per-module visibility and write roles are enforced server-side',/* 重复提交反馈只写入一次，读取与修改分别按服务端模块权限检查。 */ async()=>{
  const f=await fixture();try {

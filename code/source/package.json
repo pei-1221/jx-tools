@@ -14,12 +14,13 @@
     "lint": "eslint . --max-warnings=0",
     "build": "tsc --noEmit && vite build && node scripts/complete-licenses.mjs",
     "preview": "vite preview --host 127.0.0.1 --strictPort",
-    "ci": "node scripts/harden-glob.mjs --check && npm run lint && npm run typecheck && npm test && npm run build && npm run build:help-function && node scripts/check-help-function.mjs",
+    "ci": "node scripts/harden-glob.mjs --check && npm run lint && npm run typecheck && npm test && npm run build && npm run build:admin && npm run build:help-function && node scripts/check-help-function.mjs",
     "build:help-function": "node scripts/build-help-function.mjs",
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
     "postinstall": "node scripts/harden-glob.mjs",
-    "security:audit": "node scripts/audit-dependencies.mjs"
+    "security:audit": "node scripts/audit-dependencies.mjs",
+    "build:admin": "vite build --mode admin && node scripts/complete-licenses.mjs --admin"
   },
   "dependencies": {
     "@cloudbase/js-sdk": "3.11.1",

@@ -33,3 +33,5 @@ exports/
 
 # Local verification output; curated release evidence lives at repository root.
 test-results/
+
+dist-admin/

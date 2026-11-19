@@ -142,7 +142,6 @@ export function TopNavigation({ currentTool }: { currentTool?: Tool }) {
             }
           }}>使用帮助</Link>
           <Link to="/about/local-data">本地数据说明</Link>
-          <Link to="/admin">管理后台</Link>
         </Disclosure>
       </div>
     </header>

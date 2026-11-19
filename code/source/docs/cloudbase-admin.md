@@ -24,10 +24,11 @@
 2. 创建独立私有集合，设置索引 `kind + _id` 供分页查询，以及可选 `expiresAt` TTL 仅清理验证码/限流记录。索引和 TTL 需在实际环境验证。
 3. 按 `deploy/admin-cloudbase.env.example` 私密配置环境。由云运行身份提供 SDK 凭据，不把长期密钥写进镜像、前端或 Git。配置应用独立加密密钥，并离线妥善保管恢复副本。
 4. 构建前运行完整 CI、安全审计；按 `deploy/admin-cloudbase.Dockerfile` 构建镜像。11 月 19 日已验证 Node.js 24.22.2 镜像可拉取、云端构建并运行待初始化服务；这不代表业务或数据库连接通过。
-   容器通过 `JX_STATIC_ROOT=/app/dist` 同源提供已构建网页和 API，登录 Cookie 不需要跨域。只公开 index.html 和白名单类型的平面 assets 文件；不会提供源码、环境文件或 source map。Hash 路由仍使用 `/#/admin`。完成检查及构建后运行 `node scripts/prepare-admin-preview.mjs`，在 `test-results/admin-preview/` 生成上传 ZIP、逐文件来源清单和 SHA-256；压缩包不包含 .git、node_modules、本地测试账号脚本或任何私密配置。
+   容器通过 `JX_STATIC_ROOT=/app/dist` 同源提供已构建网页和 API，登录 Cookie 不需要跨域。只公开 index.html 和白名单类型的平面 assets 文件；不会提供源码、环境文件或 source map。管理员站构建命令为 `npm run build:admin`，产物位于 `dist-admin/`。域名根路径及旧的 `/#/admin` 均打开登录页。用户站的 `dist/` 单独发布。完成检查及构建后运行 `node scripts/prepare-admin-preview.mjs`，在 `test-results/admin-preview/` 生成上传 ZIP、逐文件来源清单和 SHA-256；压缩包不包含 .git、node_modules、本地测试账号脚本或任何私密配置。
 5. 受控初始化任务以相同运行身份执行 `node server/start.ts --init-owner`，仅通过私密环境提供用户名、密码和 TOTP 密钥。已有账号拒绝初始化。完成后移除初始化变量。此账号与现有 CloudBase 帮助编辑器 `administrator` 属于不同认证域，不能假定密码通用。
-6. 同源 HTTPS `/api/*` 转发至后台容器。`JX_ORIGIN` 与前端精确一致；核对网关剥离路径、来源头、HTTPS 和 cookie。只有网关可信且强制覆盖来源 IP 才启用 `JX_TRUST_PROXY=1`。否则限流按容器所见来源生效，不能冒称已按真实客户 IP 限流。
-7. 管理入口为 `/#/admin`；主管理员导航提供“考勤帮助内容管理”。帮助 CMS 仍由其服务端白名单独立鉴权；此链接不授予编辑权限，也不更改现有发布内容。
+6. 在需要接收用户主动授权的统计时，用户站仅代理 `/api/public/config`、`/api/public/events`，保留请求 Origin，并在后台设置 `JX_PUBLIC_ORIGIN=https://jianxutools.cn`。管理接口使用独立后台域名。
+   同源 HTTPS `/api/*` 转发至后台容器。`JX_ORIGIN` 与前端精确一致；核对网关剥离路径、来源头、HTTPS 和 cookie。只有网关可信且强制覆盖来源 IP 才启用 `JX_TRUST_PROXY=1`。否则限流按容器所见来源生效，不能冒称已按真实客户 IP 限流。
+7. 管理入口为独立域名根路径；主管理员导航提供“考勤帮助内容管理”。帮助 CMS 仍由其服务端白名单独立鉴权；此链接不授予编辑权限，也不更改现有发布内容。
 8. SES 发信域名、模板、发信权限和邮箱验证完成后，再启用邀请、找回及告警。禁止在验收前声称邮件可达。
 9. 不可直接接受创建页默认的最小实例数 0：当前邮件重试和维护告警使用进程内定时器，缩容到 0 后会暂停。部署前必须验证至少一个持续运行实例，或者另行实现独立可靠调度；同时评估额度和费用。外部故障监控仍需独立于应用实例。
 

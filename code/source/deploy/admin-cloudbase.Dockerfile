@@ -6,7 +6,7 @@ COPY package.json package-lock.json ./
 # Runtime has no build glob parser. Its mitigation is checked in the full build/CI stage.
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY server ./server
-COPY dist ./dist
+COPY dist-admin ./dist
 ENV NODE_ENV=production JX_STORAGE=cloudbase JX_PORT=8787 JX_STATIC_ROOT=/app/dist
 USER node
 EXPOSE 8787

@@ -5,7 +5,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import { chromium } from 'playwright'
-const dist = path.resolve('dist')
+const dist = path.resolve('dist-admin')
 const server = http.createServer(/* 用临时 HTTP 服务向浏览器提供实际构建目录中的页面。 */ (req,res)=>{
   void (/* 解析静态资源路径，仅返回构建目录内允许的文件。 */ async()=>{
     const pathname = new URL(req.url,'http://localhost').pathname
