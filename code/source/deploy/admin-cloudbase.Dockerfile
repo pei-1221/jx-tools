@@ -11,4 +11,4 @@ ENV NODE_ENV=production JX_STORAGE=cloudbase JX_PORT=8787 JX_STATIC_ROOT=/app/di
 USER node
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=6s --start-period=30s CMD node server/health-check.ts
-CMD ["node", "server/start.ts"]
+CMD ["node", "server/entry.ts"]
