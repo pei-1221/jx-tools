@@ -1,0 +1,53 @@
+{
+  "release_date": "2026-11-20",
+  "timezone": "Asia/Shanghai",
+  "source_commit": "c1fc8e0201d5006525027c33dc4a3191e18ea9dc",
+  "site": {
+    "url": "https://jianxutools.cn/",
+    "zip": "JX-用户站-静态部署包.zip",
+    "bytes": 6287436,
+    "sha256": "84f684b23ab40b8f91e20f85da3fe7281c5ef00dbd07b4f042b8ea2c74cc7fdf",
+    "files": [
+      {
+        "path": "SERVER-THIRD-PARTY-LICENSES.txt",
+        "bytes": 209673,
+        "sha256": "42902a0b58736f80dd4f61f126d3bdfc7f08984a5e8574252b36247bd6cbbb9c",
+        "public_bytes_match": true
+      },
+      {
+        "path": "assets/THIRD-PARTY-LICENSES.txt",
+        "bytes": 70165,
+        "sha256": "7d93de4d404cf6bdc40ac3f435150517a788ca52f4c5ddf9ef06bcbc835d2a29",
+        "public_bytes_match": true
+      },
+      {
+        "path": "assets/index-oSLfIBUu.js",
+        "bytes": 9855872,
+        "sha256": "a0c50deeef02ad5e5613d2e522f4378ba28992366087ce27dbdf1f253ea69296",
+        "public_bytes_match": true
+      },
+      {
+        "path": "assets/index-pSHm2tBK.css",
+        "bytes": 116146,
+        "sha256": "df07b90078ee63331f1429373f009e68995a5ff9fe43534536556d37bbd2f567",
+        "public_bytes_match": true
+      },
+      {
+        "path": "index.html",
+        "bytes": 398,
+        "sha256": "ca65bdbb1a423306693f33972e2a59d0278d4c2a968cec809a9f3c05b585cd2c",
+        "public_bytes_match": true
+      }
+    ]
+  },
+  "help": {
+    "version": "7e6963be-9f2e-4ff8-a913-c46e3c089478",
+    "zip": "published-help.zip",
+    "bytes": 1727023,
+    "sha256": "e51fa773755262618e11baefbcd9e55654c9a7458c4b14e7fb8f8246156ded19",
+    "chapters": 9,
+    "articles": 43,
+    "new_cases": 14,
+    "uploaded_images": 7
+  }
+}
