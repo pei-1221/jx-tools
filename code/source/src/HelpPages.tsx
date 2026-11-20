@@ -9,7 +9,7 @@ import { GuideSteps, homeGuide } from './project-ui/FirstVisitGuide'
 import { tools } from './tool-directory'
 
 const topics = [...tools, { path: 'backup', label: '备份与恢复' }]
-const featuredIds = ['import', 'formats', 'rest-work', 'bulk', 'leave', 'export']
+const featuredIds = ['import', 'formats', 'bulk', 'export']
 const supportEmail = '526947468@qq.com'
 const mailTemplate = '我在使用：\n操作到这一步：\n我遇到的问题或建议：'
 const mailLink = 'mailto:' + supportEmail + '?subject=' + encodeURIComponent('JX TOOLS 使用反馈') + '&body=' + encodeURIComponent(mailTemplate.replaceAll('\n', '\r\n'))
@@ -34,6 +34,15 @@ function AttendanceDirectory() {
     .filter(/* 忽略已经删除的文章。 */ article => article !== undefined)
     .slice(0, featuredIds.length)
   return <>
+    {doc.categories.filter(/* 场景入口沿用当前发布的章名与排序。 */ category => category.id === 'chapter-8').map(/* 把两个最常遇到的实例放在列表顶部。 */ category => {
+      const cases = doc.articles.filter(/* 只显示该章当前仍在发布的案例。 */ item => item.categoryId === category.id)
+      return <section className="case-directory" key={category.id}><h3>{category.title}</h3>
+        {cases.slice(0, 2).map(/* 打开用户选中的典型场景。 */ item => <ArticleRow key={item.id} article={item} />)}
+        {cases.length > 2 && <details className="help-detail"><summary>更多考勤场景（{cases.length - 2}）</summary>
+          {cases.slice(2).map(/* 其余问题按同一章节顺序展示。 */ item => <ArticleRow key={item.id} article={item} />)}
+        </details>}
+      </section>
+    })}
     {featured.map(/* 目录标题和阅读器使用同一篇文章。 */ article => <ArticleRow key={article.id} article={article} />)}
     <details className="help-detail">
       <summary>按章节查看全部问题</summary>

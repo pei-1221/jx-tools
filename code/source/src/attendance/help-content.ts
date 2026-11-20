@@ -1,6 +1,7 @@
+import { scenarioArticles } from './scenario-content.ts'
 export type HelpStep = { title: string; text: string; shot: string }
 export type HelpArticle = { id: string; chapter: number; title: string; steps: HelpStep[]; result: string; related: string[] }
-export const helpChapters = ["导入文件", "确认规则", "看懂结果", "核对异常", "人工登记", "批量处理", "核对与导出", "保存与恢复"]
+export const helpChapters = ["导入文件", "确认规则", "看懂结果", "核对异常", "人工登记", "批量处理", "核对与导出", "保存与恢复", "考勤场景示例"]
 export const helpArticles: HelpArticle[] = [
   {
     "id": "import",
@@ -434,7 +435,7 @@ export const helpArticles: HelpArticle[] = [
     "steps": [
       {
         "title": "登记实际休息",
-        "text": "例如规则09:00—18:00、午休12:00—13:00，已确认下午休息，登记“确认休息”13:00—18:00。实际班次不同就填对应时间。",
+        "text": "例如规则09:00—18:00、午休12:00—13:00，已确认下午休息，登记“确认休息”13:00—18:00。若通知从11:00起即允许离岗，改填11:00—18:00，按本人班次填写。若仅从13:00起休息，11:00—12:00仍需核实。",
         "shot": "records-time"
       },
       {
@@ -839,7 +840,8 @@ export const helpArticles: HelpArticle[] = [
       "backup",
       "import-errors"
     ]
-  }
+  },
+  ...scenarioArticles
 ]
 /** 按查询文本查找匹配的帮助问题。 */
 export function searchHelp(query: string) { const words=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean); return helpArticles.filter(/* 当前文章须匹配所有检索词，章节、结果说明、操作步骤都可检索。 */ a=>words.every(/* 检查每项是否满足“检查是否包含指定值”的记录。 */ word=>[a.title,helpChapters[a.chapter],a.result,...a.steps.map(/* 转换 steps 中的每一项，合并 s.title+" " 和 文本。 */ s=>s.title+" "+s.text)].join(" ").toLocaleLowerCase().includes(word))) }

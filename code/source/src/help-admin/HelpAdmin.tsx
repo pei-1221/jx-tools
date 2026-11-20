@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { adminCall, adminConfigured, developmentApi, hasSession, login, logout, prepareImage } from './client'
-import { builtinHelp, builtinImageIds, imageSource } from './builtin'
+import { addScenarioChapter, builtinHelp, builtinImageIds, imageSource } from './builtin'
 import { moveItem, removeArticle, validateHelp, type EditableArticle, type HelpDocument, type HelpRevision, type HelpState } from './model'
 import './help-admin.css'
 type Loaded = { state: HelpState | null; images: Record<string, string> }
@@ -92,6 +92,8 @@ export function HelpAdmin() {
     </form> : <>
       <div className="help-admin-toolbar"><span>{dirty ? '有未保存修改' : '草稿已同步'} · {publishedId ? '已有发布版本' : '尚未发布'}</span>
         <button className="secondary" disabled={busy} onClick={/* 点击时，更新预览为真。 */ () => { setPreview(true) }}>预览</button>
+        {!doc.categories.some(/* 检查旧草稿是否已经接入场景章。 */ c => c.id === 'chapter-8') &&
+          <button className="secondary" disabled={busy} onClick={/* 只更新当前草稿，公开内容由正常发布流程决定。 */ () => setDoc(addScenarioChapter(doc))}>加入考勤场景示例</button>}
         <button className="secondary" disabled={busy} onClick={exportDraft}>导出草稿</button>
         <button className="secondary" disabled={busy} onClick={/* 重新载入前确认是否放弃尚未保存的草稿。 */ () => { if (!dirty || confirm('重新载入会丢弃当前未保存修改，是否继续？')) void run(load) }}>重新载入</button>
         <button disabled={busy} onClick={/* 点击时，包装异步编辑操作，统一处理等待状态和错误。 */ () => void run(save)}>{busy ? '处理中…' : '保存草稿'}</button>

@@ -12,3 +12,13 @@ export const builtinHelp: HelpDocument = {
 export function imageSource(id: string, uploaded: Record<string, string> = {}): string | undefined {
   return id.startsWith('builtin:') ? builtinImages[`../attendance/help-shots/${id.slice(8)}.png`] : uploaded[id]
 }
+
+/** 为旧草稿补入缺失的新场景，保留现有正文、配图与编辑顺序。 */
+export function addScenarioChapter(published: HelpDocument) {
+  const category = builtinHelp.categories[8]
+  if (published.categories.some(/* 已有场景章节时使用管理员发布的完整内容。 */ item => item.id === category.id)) return published
+  const ids = new Set(published.articles.map(/* 收集仍存在的公开文章。 */ item => item.id))
+  const additions = builtinHelp.articles.filter(/* 仅补入新版场景，保留现有文章。 */ item => item.categoryId === category.id && !ids.has(item.id))
+  for (const article of additions) ids.add(article.id)
+  return { ...published, categories: [...published.categories, category], articles: [...published.articles, ...additions.map(/* 忽略管理员已删除的关联文章。 */ item => ({ ...item, related: item.related.filter(/* 检查链接目标仍可阅读。 */ id => ids.has(id)) }))] }
+}

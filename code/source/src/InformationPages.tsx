@@ -93,6 +93,7 @@ export function HomePage({
           ))}
         </div>
       </section>
+      <footer className="home-filing"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">豫ICP备2026058251号-1</a></footer>
     </div>
   )
 }
@@ -110,8 +111,8 @@ export function InformationPage({ path }: { path: string }) {
             <section className="site-card">
               <h2>免费使用</h2>
               <ul>
-                <li>基础工具、单次处理与预览</li>
-                <li>基础导出与本地项目备份恢复</li>
+                <li>数据清洗、统计、制图和考勤核对</li>
+                <li>考勤异常批量补充、结果导出和本地备份</li>
               </ul>
               <p>
                 <strong>免费</strong> · 免登录使用
@@ -125,10 +126,9 @@ export function InformationPage({ path }: { path: string }) {
                 <li>批量处理独立文件</li>
                 <li>保存并一键复用处理流程</li>
               </ul>
-              <p>价格待确认</p>
+              <p>暂未开放购买</p>
             </section>
           </div>
-          <p className="site-note">会员权益以正式上线内容为准。</p>
         </section>
       )
     case '/support':
@@ -140,13 +140,13 @@ export function InformationPage({ path }: { path: string }) {
           <h1 id="about-title">关于 JX</h1>
           <p>JX TOOLS 用于数据清洗、统计、制图和考勤核对。</p>
           <dl className="site-card site-about">
-            <div>
-              <dt>当前版本</dt>
-              <dd>V41 安全修复候选版</dd>
-            </div>
             <div id="local-data">
               <dt>数据存放</dt>
-              <dd>原始文件、处理结果和项目保存在本设备。开启匿名使用统计后，仅发送使用步骤、耗时及结果，不发送表格内容。可在支持与反馈中关闭统计。反馈通过您自己的邮箱发送。</dd>
+              <dd>导入文件在本设备处理。项目和结果保存在当前浏览器；清理浏览器数据或换设备前，请先下载备份。</dd>
+            </div>
+            <div>
+              <dt>使用统计</dt>
+              <dd>考勤使用统计默认关闭。可在<Link to="/support">支持与反馈</Link>查看统计内容，随时更改选择。</dd>
             </div>
             <div>
               <dt>项目备份</dt>

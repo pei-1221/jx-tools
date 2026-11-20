@@ -5,8 +5,8 @@ import { readTourMemory, tourStorageKey } from '../src/attendance/tour-steps.ts'
 void test('help chapters, links and actionable screenshot references are complete', /* 检查帮助章节、跳转链接和操作配图的引用完整性。 */ () => {
   const ids = new Set(helpArticles.map(/* 取出帮助文章标识以核对唯一性和交叉引用。 */ a => a.id))
   assert.equal(ids.size, helpArticles.length)
-  assert.equal(helpChapters.length, 8)
-  for (let chapter = 0; chapter < 8; chapter++) assert.ok(helpArticles.some(/* 确认每个帮助章节都有关联文章。 */ a => a.chapter === chapter))
+  assert.ok(helpChapters.includes('考勤场景示例'))
+  for (let chapter = 0; chapter < helpChapters.length; chapter++) assert.ok(helpArticles.some(/* 确认每个帮助章节都有关联文章。 */ a => a.chapter === chapter))
   for (const article of helpArticles) {
     assert.ok(article.steps.length >= 2)
     assert.ok(article.result)

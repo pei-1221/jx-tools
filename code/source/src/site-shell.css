@@ -393,3 +393,11 @@
   .mail-card { padding: 18px 16px; }
   .help-reading button.help-article-row { font-size: 15px; }
 }
+
+.home-filing { margin-top: 32px; padding: 18px 0; text-align: center; border-top: 1px solid #e3e8ef; }
+.home-filing a { color: #596578; font-size: 13px; }
+.case-directory { margin: 18px 0; padding: 14px 18px 6px; border: 1px solid #dce3ed; border-radius: 10px; }
+.case-directory h3 { margin: 0; font-size: 16px; color: #253956; }
+.case-directory > .help-detail { border-bottom: 0; }
+.usage-disclosure p { line-height: 1.65; }
+@media (max-width: 700px) { .case-directory { padding: 12px 10px 4px; } }
