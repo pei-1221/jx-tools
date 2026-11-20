@@ -28,3 +28,10 @@ void test('汇总、组合去重、筛选及追加匹配',()=>{
   assert.deepEqual(applyQuery(clean,step('distinct',{columns:['货号']}),[],false).sourceRows,[2,3])
   assert.throws(()=>applyQuery(clean,step('tables',{mode:'match',columns:['货号'],sheet:'a',value:'货号',extra:'数量'}),[input],false),/重复/)
 })
+void test('表头金额、舍入和日期整理可重放，空白保留',()=>{
+  const sample: DataVersion = {...input,rows:[['金额','日期'],['￥ 1,234.56 元','2026/11/1'],[null,'2026/11/2']],sourceRows:[2,3]}
+  const query=[step('amount',{columns:['金额']}),step('round',{columns:['金额'],mode:'1'}),
+    step('date',{columns:['日期'],mode:'YYYY-MM-DD'})]
+  assert.deepEqual(replayQuery(sample,query,[]).rows.slice(1),[[1234.6,'2026-11-01'],[null,'2026-11-02']])
+  assert.equal(sample.rows[1][0],'￥ 1,234.56 元')
+})

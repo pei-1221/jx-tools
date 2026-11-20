@@ -3,13 +3,16 @@ import type { DataVersion } from '../domain/project'
 import type { Cell, TableFormat } from '../domain/spreadsheet'
 import { DataPreview } from '../DataPreview'
 import { TableExport } from '../TableExport'
-import { gridOf, queryHistory, replayQuery, queryLabels } from './table-query'
+import { applyQuery, gridOf, queryHistory, replayQuery, queryLabels } from './table-query'
 import type { Action, Grid, Query } from './table-query'
 import './query-workbench.css'
 
-const single: Action[] = ['filter','sort','trim','replace','type','distinct']
+const primary: Action[] = ['filter','sort','replace','distinct']
+const single: Action[] = [...primary,'trim','type','amount','number','round','date']
+const subgroups: Record<string, Action[]> = {'数字整理':['amount','number','round'], '格式与文本':['trim','type','date']}
 const multi: Action[] = ['combine','unique','formula','group','tables']
 const modes: Partial<Record<Action, [string,string][]>> = {
+  round:['2','0','1','3','4','5','6'].map(n=>[n,n+' 位小数']), date:['YYYY-MM-DD','YYYY/MM/DD','YYYY年MM月DD日'].map(f=>[f,f]),
   filter:[['equals','等于'],['contains','包含'],['empty','为空']],
   sort:[['asc','升序'],['desc','降序']], type:[['number','数字'],['text','文本'],['date','日期']],
   group:[['sum','求和'],['count','计数']], tables:[['append','上下追加'],['match','按键匹配']],
@@ -29,6 +32,10 @@ export function QueryWorkbench({ input, result, sheets, busy, onSave, onExport, 
   const [preview,setPreview] = useState<Grid>()
   const [history,setHistory] = useState(false), [error,setError] = useState('')
   const [menu,setMenu] = useState<{column:string; left:number; top:number}>()
+  const [submenu,setSubmenu] = useState('')
+  const [required,setRequired] = useState<{column:string; rows:number[]}>()
+  const [removed,setRemoved] = useState<number>()
+  const trigger = useRef<HTMLButtonElement | null>(null)
   const [saving,setSaving] = useState(false)
   const saveLock = useRef(false)
   const locked = busy || saving
@@ -37,7 +44,7 @@ export function QueryWorkbench({ input, result, sheets, busy, onSave, onExport, 
   useEffect(() => {
     if (!menu) return
     const close = () => setMenu(undefined)
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') {close(); trigger.current?.focus()} }
     window.addEventListener('resize',close)
     window.addEventListener('scroll',close,true)
     window.addEventListener('keydown',escape)
@@ -51,6 +58,8 @@ export function QueryWorkbench({ input, result, sheets, busy, onSave, onExport, 
   /** 编辑旧步骤时只展示该步骤输入所拥有的字段。 */
   function open(action: Action, column?: string, index = plan.length) {
     setMenu(undefined)
+    setRequired(undefined)
+    setRemoved(undefined)
     setError('')
     try {
       const headers = index === plan.length ? current.headers : replayQuery(input,plan.slice(0,index),sheets).headers
@@ -73,7 +82,15 @@ export function QueryWorkbench({ input, result, sheets, busy, onSave, onExport, 
     return next
   }
   function calculate() {
-    try { setPreview(replayQuery(input,pending(),sheets)); setError('') }
+    try {
+      const steps = pending()
+      if (editor && ['unique','distinct'].includes(editor.q.action)) {
+        const before = replayQuery(input,steps.slice(0,editor.index),sheets)
+        const after = applyQuery(before,editor.q,sheets,input.date1904)
+        setRemoved(before.rows.length - after.rows.length)
+      }
+      setPreview(replayQuery(input,steps,sheets)); setError('')
+    }
     catch(e) { setPreview(undefined); setError(e instanceof Error ? e.message : '预览失败。') }
   }
   async function save(next: Query[], output: Grid) {
@@ -101,11 +118,11 @@ export function QueryWorkbench({ input, result, sheets, busy, onSave, onExport, 
     <div className="jq-bar">
       <div className="jq-tools">{multi.map(action => <button type="button" className="secondary" key={action}
         disabled={locked || !!editor} onClick={() => open(action)}>{queryLabels[action]}</button>)}</div>
-      <div className="jq-more"><button className="secondary" disabled={locked || !!editor} onClick={onGuide}>推荐清洗</button>
+      <div className="jq-more">
         <button className="secondary" aria-expanded={history} onClick={() => setHistory(!history)}>步骤（{plan.length}）</button>
         <TableExport label="导出" disabled={locked || !!editor} onExport={format => onExport(current.rows,format)} /></div>
     </div>
-    {history && <div className="jq-history"><strong>已应用步骤</strong>
+    {history && <div className="jq-history"><strong>已应用步骤</strong> <button className="secondary" disabled={locked || !!editor} onClick={onGuide}>异常核对与人工修正</button>
       {!plan.length && <span>暂无步骤</span>}
       {plan.map((step,i) => <div key={i}><span>{i+1}. {queryLabels[step.action]} · {step.columns.join('、') || step.target}</span>
         <button className="secondary" disabled={locked || !!editor} onClick={() => open(step.action,undefined,i)}>编辑</button>
@@ -138,13 +155,41 @@ export function QueryWorkbench({ input, result, sheets, busy, onSave, onExport, 
         {preview ? <button onClick={()=>void save(pending(),preview)}>应用</button> : <button onClick={calculate}>预览</button>}</div>
     </fieldset>}
     {error && <p role="alert" className="jx-clean-error">{error}</p>}
-    {preview && <p role="status">结果预览 · {preview.rows.length-1} 行</p>}
-    <DataPreview rows={visible.rows} renderHeader={i=><button className="jq-col" disabled={locked || !!editor} aria-label={visible.headers[i]+' 列操作'}
-      aria-expanded={menu?.column===visible.headers[i]} onClick={e=>{
-        const box=e.currentTarget.getBoundingClientRect()
-        setMenu({column:visible.headers[i],left:Math.max(4,Math.min(box.left,window.innerWidth-184)),top:Math.max(4,Math.min(box.bottom,window.innerHeight-260))})
-      }}>{visible.headers[i]} <span aria-hidden="true">⌄</span></button>}/>
-    {menu && <><div className="jq-dismiss" onClick={()=>setMenu(undefined)} /><div className="jq-menu" aria-label={menu.column+' 操作'}
-      style={{left:menu.left,top:menu.top}}>{single.map(action=><button className="secondary" key={action} onClick={()=>open(action,menu.column)}>{queryLabels[action]}</button>)}</div></>}
+    {preview && <p role="status">结果预览 · {preview.rows.length-1} 行{removed !== undefined && ['unique','distinct'].includes(q?.action ?? '') && ' · 本步移除 '+removed+' 行'}</p>}
+    {required && <div className="jq-check" role="status">「{required.column}」缺失 {required.rows.length} 处
+      {required.rows.length > 0 && ' · 表格第 '+required.rows.slice(0,12).join('、')+' 行'+(required.rows.length > 12?' 等':'')}
+      <button type="button" className="secondary" onClick={()=>setRequired(undefined)}>关闭</button></div>}
+    <DataPreview rows={visible.rows} renderHeader={(i,cell)=>{
+      const label = visible.headers[i]
+      const raw = String(cell ?? '').trim()
+      const warning = !raw ? '表头为空' : visible.rows[0].some((v,j)=>j!==i && String(v??'').trim()===raw) ? '表头重名' : ''
+      return <button type="button" className="jq-col" disabled={locked || !!editor} aria-label={label+' 列操作'}
+        title={warning || undefined} aria-expanded={menu?.column===label} onClick={e=>{
+          trigger.current=e.currentTarget
+          const box=e.currentTarget.getBoundingClientRect()
+          setSubmenu('')
+          setMenu({column:label,left:Math.max(4,Math.min(box.right-176,window.innerWidth-180)),
+            top:Math.max(4,Math.min(box.bottom,window.innerHeight-286))})
+        }}><span className="jq-col-name">{label}{warning && <small title={warning}> ⚠</small>}</span>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+      </button>}}/>
+    {menu && <><div className="jq-dismiss" onClick={()=>setMenu(undefined)} />
+      <div className="jq-menu" aria-label={menu.column+' 操作'} style={{left:menu.left,top:menu.top}}>
+        {primary.map(action=><button type="button" className="secondary" key={action} onPointerEnter={()=>setSubmenu('')} onClick={()=>open(action,menu.column)}>{queryLabels[action]}</button>)}
+        {Object.entries(subgroups).map(([label,actions])=><div key={label} className="jq-subgroup">
+          <button type="button" className="secondary" aria-expanded={submenu===label} onPointerEnter={e=>{if(e.pointerType==='mouse')setSubmenu(label)}} onClick={()=>setSubmenu(label)}>{label} ‹</button>
+          {submenu===label && <div className={'jq-submenu '+(menu.left>=160?'jq-fly-left':'jq-fly-right')}>
+            {actions.map(action=><button type="button" key={action} className="secondary" onClick={()=>open(action,menu.column)}>{queryLabels[action]}</button>)}
+          </div>}
+        </div>)}
+        <button type="button" className="secondary" onPointerEnter={()=>setSubmenu('')} onClick={()=>{
+          const column=visible.headers.indexOf(menu.column)
+          const missing:number[]=[]
+          visible.rows.slice(1).forEach((row,index)=>{if(!String(row[column]??'').trim()) missing.push(index+2)})
+          setRequired({column:menu.column,rows:missing})
+          setMenu(undefined)
+          trigger.current?.focus()
+        }}>检查必填</button>
+      </div></>}
   </section>
 }

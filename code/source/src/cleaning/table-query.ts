@@ -9,7 +9,7 @@ import { compileFormula, numeric } from './arithmetic.ts'
 export const queryLabels = {
   filter: '筛选', sort: '排序', trim: '去除首尾空格', replace: '替换值', type: '转换类型',
   distinct: '按此列去重', combine: '合并列', unique: '组合去重', formula: '计算列',
-  group: '分组汇总', tables: '合并表',
+  group: '分组汇总', tables: '合并表', amount:'去除金额单位', number:'文本转数字', round:'四舍五入', date:'统一日期格式',
 } as const
 export type Action = keyof typeof queryLabels
 export type Query = {
@@ -134,10 +134,13 @@ export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date190
       checkTableShape(groups.size + 1, names.length, '汇总结果')
       return { headers:names, rows:[names, ...groups.values()], sourceRows:Array(groups.size).fill(0) }
     }
+    case 'amount': case 'number': case 'round': case 'date':
     case 'trim': case 'replace': case 'type': {
       if (q.action === 'replace' && !q.value) throw new Error('请填写要查找的文字。')
       const operation = q.action === 'type' ? q.mode === 'date' ? 'date' : 'number' : q.action
-      const rule: CleaningStep = { id:'column', operation, columns:[c], value:q.value, replacement:q.extra, format:'YYYY-MM-DD' }
+      const rule: CleaningStep = { id:'column', operation, columns:[c], value:q.action === 'amount' ? 'auto' : q.value, replacement:q.extra,
+        digits:q.action === 'round' ? Number(q.mode) : undefined,
+        dateTime:'preserve', format:q.action === 'date' ? q.mode : 'YYYY-MM-DD' }
       return { headers, sourceRows, rows:[head, ...data.map((row, i) => {
         const out = [...row], cell = first(row)
         out[c] = q.action === 'type' && q.mode === 'text' ? cell == null ? null : String(cell) : atRow(i, () => convertCell(cell,rule,date1904))
@@ -165,6 +168,7 @@ export function replayQuery(source: DataVersion, plan: Query[], sources: DataVer
 export function validateQueryPlan(plan: unknown): asserts plan is Query[] {
   if (!Array.isArray(plan) || plan.length > 40) throw new Error('清洗步骤格式无效。')
   const modes: Record<string,string[]> = {
+    round:['0','1','2','3','4','5','6'], date:['YYYY-MM-DD','YYYY/MM/DD','YYYY年MM月DD日'],
     type:['text','number','date'], sort:['asc','desc'], filter:['equals','contains','empty'],
     group:['sum','count'], tables:['append','match'],
   }
