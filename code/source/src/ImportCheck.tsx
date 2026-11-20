@@ -3,6 +3,8 @@ import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Attendance } from './Attendance'
 import { Statistics } from './Statistics'
+import { QueryWorkbench } from './cleaning/QueryWorkbench'
+import { queryHistory } from './cleaning/table-query'
 import { CleaningPanel } from './CleaningPanel'
 import { CleaningWorkbench } from './cleaning/CleaningWorkbench'
 import { cleaningReviewSource } from './cleaning/reviews'
@@ -73,6 +75,7 @@ export function ImportCheck({
   const [projectPanel, setProjectPanel] = useState(false)
   const [transferId, setTransferId] = useState('')
   const [manualEntryId, setManualEntryId] = useState<string>()
+  const [guidedInput, setGuidedInput] = useState<string>()
   const [cleaningSession, setCleaningSession] = useState(0)
   const [rollbackError, setRollbackError] = useState('')
   const onHome = mode === 'home'
@@ -425,6 +428,12 @@ export function ImportCheck({
   )
   const attendanceProjectOpen = projectPanel && tool === 'attendance'
   const fromAttendance = tool === 'cleaning' && project?.modules.cleaning.context === 'attendance'
+  const cleaningState = project?.modules.cleaning
+  const useTable = tool === 'cleaning' && !!input && !fromAttendance && !replayTarget &&
+    !cleaningState?.pipeline && !cleaningState?.redoId && !cleaningState?.draft?.edits.length &&
+    !cleaningState?.draft?.previewed && manualEntryId !== input.id &&
+    (!cleaningResult || !!queryHistory(cleaningResult))
+  const showTable = useTable && guidedInput !== input?.id
   const projectActions = (
     <div className="project-actions">
       <div className="project-actions-main">
@@ -632,7 +641,26 @@ export function ImportCheck({
     <ToolPage key={tool} tool={definition} loaded={!!input} controls={controls} ready={store.ready} existing={!!input || !!store.recent}>
       {project && input && tool && (
         <div className="tool-content">
-          {tool === 'cleaning' && reviewSource && (
+          {showTable && <QueryWorkbench key={input.id} input={input} result={cleaningResult}
+            sheets={originalSheets} busy={busy || saving}
+            onGuide={() => {
+              if (cleaningResult) {
+                setGuidedInput(cleaningResult.id)
+                selectCleaningResult(false)
+              } else setGuidedInput(input.id)
+            }}
+            onSave={(tableSteps, output) => store.transact(current => {
+              if (current.revision !== project.revision || current.modules.cleaning.inputId !== input.id)
+                throw new Error('当前项目已变化，请重新预览。')
+              const version = resultVersion(input, 'cleaning', output.rows, 'cleaning', {tableSteps}, '表格工作台')
+              version.sourceRows = output.sourceRows
+              return {...current, lastTool:'cleaning', versions:[...current.versions,version], modules:{
+                ...current.modules, cleaning:{...current.modules.cleaning, resultId:version.id, redoId:undefined, draft:undefined}
+              }}
+            })}
+            onExport={(rows,format) => downloadRows(rows,input.sheetName,'jx-cleaning.xlsx',format)} />}
+          {useTable && !showTable && <button className="secondary" onClick={() => setGuidedInput(undefined)}>返回表格工作台</button>}
+          {tool === 'cleaning' && !showTable && reviewSource && (
             <CleaningWorkbench
               key={JSON.stringify([project.id, input.id, cleaningSession])}
               reviews={new Map(project.cleaningReviews?.find(/* 查找首个满足“sourceVersionId等于标识”的记录。 */ r => r.sourceVersionId === reviewSource.id)?.entries ?? [])}

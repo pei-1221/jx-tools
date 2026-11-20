@@ -1,3 +1,4 @@
+import { validateQueryPlan } from '../cleaning/table-query.ts'
 import { validateCleaningSteps } from '../cleaning/validation.ts'
 import { validateWorkspace } from './attendance-workbench/rules.ts'
 import type { ProjectSnapshot } from './project.ts'
@@ -116,6 +117,7 @@ export function validateProject(value: unknown): asserts value is ProjectSnapsho
       if (!record(operation) || typeof operation.reason !== 'string' || typeof operation.module !== 'string' ||
           !['cleaning', 'attendance', 'statistics', 'chart'].includes(operation.module) ||
           !record(operation.config)) throw new Error('历史处理记录无效。')
+      if (operation.config.tableSteps !== undefined) validateQueryPlan(operation.config.tableSteps)
       if (operation.config.pipeline !== undefined) {
         const parent = versions.get(String(data.parentId))
         if (!parent) throw new Error('历史步骤来源无效。')

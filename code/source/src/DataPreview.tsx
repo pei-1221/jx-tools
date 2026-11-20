@@ -7,11 +7,13 @@ export function DataPreview({
   rows,
   caption = true,
   renderCell,
+  renderHeader,
   onEdit,
   pageSize = 20,
 }: {
   rows: Cell[][]
   caption?: boolean
+  renderHeader?: (column: number, cell: Cell) => ReactNode
   renderCell?: (row: number, column: number, cell: Cell) => ReactNode
   onEdit?: (row: number, column: number, value: string) => void
   pageSize?: number
@@ -35,7 +37,7 @@ export function DataPreview({
             <tr>
               {rows[0]?.map(/* 转换 rows[0] 中的每一项，生成列标题。 */ (cell, column) => (
                 <th key={column} scope="col">
-                  {String(cell ?? '') || '无标题'}
+                  {renderHeader ? renderHeader(column, cell) : String(cell ?? '') || '无标题'}
                 </th>
               ))}
             </tr>
