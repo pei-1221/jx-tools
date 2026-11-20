@@ -10,7 +10,7 @@ import type {
 import { absenceTypes, leaveTypes } from './types.ts'
 import { isRestDate } from './calendar.ts'
 import { dayCountResult } from './day-counts.ts'
-import { shiftSegments, workSegments, workingIntervals, validateScheduleRecord } from './day-schedule.ts'
+import { needsShortenedShiftDeparture, shiftSegments, workSegments, workingIntervals, validateScheduleRecord } from './day-schedule.ts'
 import { makeSessions } from './sessions.ts'
 import { validateRules, validateSupplements } from './rules.ts'
 import { intersect, length, monthDates, seconds, subtract } from './time.ts'
@@ -177,9 +177,15 @@ export function calculateWorkbench(
           }
           const first = required[0][0],
             last = required.at(-1)![1]
-          // Leave covering a scheduled edge excuses that edge, without inventing a punch.
+          // 两卡制的下午休息或休假仅缩短班次，剩余出勤仍需实际下班卡。
+          const shortenedByRestOrLeave = needsShortenedShiftDeparture(r, last, segment[1], notes)
           const waiveIn = first > segment[0],
-            waiveOut = last < segment[1]
+            waiveOut = last < segment[1] && !shortenedByRestOrLeave
+          if (shortenedByRestOrLeave && !selected[j]) {
+            // 改短的班次可能落在原下班窗口外，仅自动采用恰在新终点的唯一已核实补卡。
+            const verified = records.filter(p => p.manual && p.seconds === last)
+            if (verified.length === 1) selected[j] = verified[0]
+          }
           const arrival = selected[i],
             departure = selected[j]
           const reused = [arrival, departure].some(
@@ -211,7 +217,7 @@ export function calculateWorkbench(
                 ? '班次'
                 : segmentIndex === 0
                   ? '上午'
-                  : '下午') + '缺卡'
+                  : '下午') + (shortenedByRestOrLeave && !departure ? '缺卡（缺下班卡）' : '缺卡')
             issues.push(issue)
             sessionMetrics[segmentIndex].issues.push(issue)
             return

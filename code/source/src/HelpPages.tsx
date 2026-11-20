@@ -126,8 +126,8 @@ export function SupportPage() {
     <h1 id="support-title">支持与反馈</h1>
     <section className="mail-card"><h2>反馈邮箱</h2>
       <p className="mail-address">{supportEmail}</p>
-      <div className="mail-actions"><a className="mail-primary" href={mailLink}>写邮件</a>
-        <button type="button" className="secondary" onClick={/* 将邮箱复制到剪贴板。 */ () => void copy(supportEmail, '邮箱')}>复制邮箱</button>
+      <div className="mail-actions"><button type="button" className="mail-primary" onClick={/* 将邮箱复制到剪贴板。 */ () => void copy(supportEmail, '邮箱')}>复制邮箱</button>
+        <a className="help-outline" href={mailLink}>用本机邮箱写信</a>
       </div>
     </section>
     <section className="mail-card"><div className="mail-heading"><h2>邮件参考</h2>

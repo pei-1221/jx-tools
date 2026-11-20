@@ -1,5 +1,5 @@
 import type { AttendanceWorkspace, Supplement, Rules } from './types.ts'
-import { absenceTypes } from './types.ts'
+import { absenceTypes, leaveTypes } from './types.ts'
 import { intersect, length, seconds, subtract } from './time.ts'
 import type { Interval } from './time.ts'
 
@@ -28,6 +28,17 @@ export function halfDaySegments(w: AttendanceWorkspace): Interval[] {
   const [start, end] = segments[0]
   const middle = (start + end) / 2
   return [[start, middle], [middle, end]]
+}
+
+/** 两卡制遇到休息或假期提前结束出勤时，剩余班段仍需核实离岗卡。 */
+export function needsShortenedShiftDeparture(r: Rules, last: number, end: number, notes: Supplement[]): boolean {
+  if (r.mode !== 'two' || last >= end) return false
+  const remaining = workSegments(r).map(part => intersect(part, [last, end]))
+  return notes.some(note => {
+    if (note.type !== '休息日确认' && !leaveTypes.some(type => type === note.type)) return false
+    const period: Interval = [seconds(note.start), seconds(note.end)]
+    return remaining.some(part => length([intersect(part, period)]) > 0)
+  })
 }
 
 /** New explicitly confirmed records affect only this employee and intersecting half-days. */

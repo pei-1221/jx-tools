@@ -17,13 +17,13 @@ function setup(four = false, times = ['08:05', '11:18'], date = '2026-10-28') {
   const result = (workspace = w) => calculateWorkbench(source, '2026-10', workspace).find(/* 提取指定日期的计算结果。 */ d => d.date === date)!
   return { w, source, result, date }
 }
-void test('outside-window explanation includes actual configured windows, with unchanged leave and work hours', /* 窗口外说明需展示实际规则，增加解释不能改变休假与工作时长。 */ () => {
+void test('outside-window explanation includes actual configured windows, without counting unselected departure as worked time', /* 窗口外说明需展示实际规则，保留假期，未经采用的离岗卡不能推算工时。 */ () => {
   const { w, result, date } = setup()
   w.supplements = [{ id: 'leave', employee: '1', date, type: '调休', start: '13:00', end: '18:00', reason: '已核实', confirmSchedule: true }]
   const day = result()
   assert.match(day.unused[0].reason, /不在任何取卡窗口/)
   assert.match(day.unused[0].reason, /16:00—23:00/)
-  assert.equal(day.workedSeconds, 10800); assert.equal(day.leaveSeconds, 18000)
+  assert.equal(day.pending, true); assert.equal(day.workedSeconds, 0); assert.equal(day.leaveSeconds, 18000)
   w.rules.points[3].from = '15:00'
   assert.match(result().unused[0].reason, /15:00—23:00/)
 })

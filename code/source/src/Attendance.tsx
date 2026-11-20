@@ -1,6 +1,6 @@
 import { recordStage, trackOperation } from './operations/client'
 import './attendance/overview.css'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ImportOverview } from './attendance/ImportOverview'
 import { SaveReceipt } from './attendance/SaveReceipt'
 import { describeDayChange } from './attendance/save-receipt'
@@ -76,7 +76,8 @@ export function Attendance({
 }) {
   const blocks = isBlockSheet(input.rows)
   const workspace = state.workbench ?? defaultWorkspace(blocks)
-  const [step, setStep] = useState(state.calculated && state.workbench ? 2 : 0),
+  const monthField = useRef<HTMLInputElement>(null)
+  const [requestedStep, setStep] = useState(state.calculated && state.workbench ? 2 : 0),
     [selectedKey, setSelectedKey] = useState('')
   const [reportTab, setReportTab] = useState<'monthly' | 'days' | 'hours'>('monthly')
   const [selectedSession, setSelectedSession] = useState<number | undefined>()
@@ -128,6 +129,17 @@ export function Attendance({
   ])
   const results = calculated.results,
     source = read.source
+  const importReady = !!source && !source.issues.length && source.employees.length > 0
+  const step = importReady ? requestedStep : 0
+  /** 两个确认入口共用导入校验，已保存项目也须有可用数据源。 */
+  function openRules() {
+    if (!importReady) {
+      monthField.current?.focus()
+      return
+    }
+    if (!state.workbench) onWorkspace(workspace)
+    setStep(1)
+  }
   const firstPending = results?.find(/* 查找首个满足“待处理”的记录。 */ (d) => d.pending)
   const selected =
     results?.find(/* 查找首个满足“d.employee + '|' + d.date等于selectedKey”的记录。 */ (d) => d.employee + '|' + d.date === selectedKey) ??
@@ -249,7 +261,7 @@ export function Attendance({
               className={step === i ? 'selected' : 'secondary'}
               disabled={busy || (i > 1 && !results)}
               aria-current={step === i ? 'step' : undefined}
-              onClick={/* 点击时，更新步骤。 */ () => setStep(i)}
+              onClick={i === 1 ? openRules : () => setStep(i)}
             >
               <b>{i + 1}</b>
               <span>{label}</span>
@@ -270,6 +282,7 @@ export function Attendance({
           <label className="month-picker">
             考勤年月
             <input
+              ref={monthField}
               type="month"
               required
               disabled={busy}
@@ -321,13 +334,8 @@ export function Attendance({
               />
               <div className="button-row">
                 <button
-                  disabled={
-                    busy || !!source.issues.length || !source.employees.length
-                  }
-                  onClick={/* 点击时，通知调用方执行 onWorkspace，更新步骤为1。 */ () => {
-                    if (!state.workbench) onWorkspace(workspace)
-                    setStep(1)
-                  }}
+                  disabled={busy || !importReady}
+                  onClick={openRules}
                 >
                   下一步：确认规则
                 </button>

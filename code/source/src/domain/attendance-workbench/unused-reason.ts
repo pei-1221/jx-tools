@@ -1,7 +1,7 @@
 import type { AttendanceWorkspace, SourcePunch, Supplement } from './types.ts'
 import type { Interval } from './time.ts'
 import { intersect, length, seconds, showTime, subtract } from './time.ts'
-import { shiftSegments } from './day-schedule.ts'
+import { needsShortenedShiftDeparture, shiftSegments } from './day-schedule.ts'
 
 /** Explain the existing selection result without selecting cards or changing hours. */
 /** 结合当前取卡规则说明原始记录未被采用的原因。 */
@@ -55,6 +55,8 @@ export function unusedPunchReason(
       return `${label}：在 ${from}—${to} 内取${rule}卡，已采用 ${stamp(selected[node]!.seconds)}`
     }
     const waived = node % 2 === 0 ? required[0][0] > segment[0] : required.at(-1)![1] < segment[1]
+    if (node === 3 && needsShortenedShiftDeparture(r, required.at(-1)![1], segment[1], notes))
+      return '下班：仍需核实离岗卡，请核对该条记录能否作为下班卡'
     if (waived) return `${label}：班次边缘已由休息或其他登记覆盖，无需该卡点`
     return `${label}：窗口 ${from}—${to} 内未形成有效卡点，请查看当日取卡冲突或核对问题`
   }).join('；') + '；原记录保留'

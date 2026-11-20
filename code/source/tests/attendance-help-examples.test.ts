@@ -22,16 +22,19 @@ function example(four: boolean, rest: string | null, raw: string[]) {
   return { w, source, date, month, employee, day, select }
 }
 
-void test('帮助示例：上午仅一张卡时两种模式结果不同，补录核实时间后均为四小时', /* 在两卡与四卡下复查上午缺卡的两个阶段。 */ () => {
+void test('帮助示例：上午仅一张卡时两种模式均待核对，补录核实时间后均为四小时', /* 在两卡与四卡下复查上午缺卡的两个阶段。 */ () => {
   for (const four of [true,false]) {
     const e = example(four, '13:00', ['08:00'])
     const before = e.day(e.w)
-    assert.equal(before.pending, four)
-    assert.equal(before.workedSeconds, four ? 0 : 4*3600)
+    assert.equal(before.pending, true)
+    assert.ok(before.statuses.includes('缺卡'))
+    assert.equal(before.earlySeconds, 0)
+    assert.equal(before.workedSeconds, 0)
     assert.equal(before.selected[four ? 1 : 3], null)
     let w = saveSupplement(e.w, { id:'noon', employee:e.employee, date:e.date, type:'补卡', start:'12:00', end:'12:00', reason:'核实中午离岗' }, e.source.employees,e.month)
     const after = e.day(w)
     const card = after.punches.find(/* 定位已登记的中午卡。 */ p => p.manual && p.seconds === seconds('12:00'))!
+    if (!four) assert.equal(after.selected[3]?.id, card.id)
     if (after.selected[four ? 1 : 3]?.id !== card.id) w = e.select(w, card.id)
     assert.equal(e.day(w).workedSeconds, 4*3600)
     assert.equal(e.day(w).earlySeconds, 0)
