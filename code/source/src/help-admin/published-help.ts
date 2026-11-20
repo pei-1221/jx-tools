@@ -1,8 +1,13 @@
 import { useSyncExternalStore } from 'react'
 import { loadPublished } from './client'
+import { addScenarioChapter, builtinImageIds } from './builtin'
+import { readOfflineHelp } from './offline-help'
 import type { PublishedHelp } from './model'
 
-let latest: PublishedHelp | null = null
+// 快照仅属于单文件离线预览；网站仍通过原来的公开读取接口取得帮助。
+const embeddedHelp = document.getElementById('jx-published-help')?.textContent
+let latest: PublishedHelp | null = embeddedHelp ? readOfflineHelp(embeddedHelp, builtinImageIds) : null
+if (latest) latest = { ...latest, document: addScenarioChapter(latest.document) }
 let pending: Promise<void> | undefined
 const listeners = new Set<() => void>()
 
@@ -22,6 +27,7 @@ export function usePublishedHelp() {
 
 /** 合并并发读取，离线或配图缺失时继续使用最近一次完整版本。 */
 export function refreshPublishedHelp() {
+  if (embeddedHelp) return Promise.resolve()
   pending ??= loadPublished().then(/* 通过完整性校验后同时替换目录和正文。 */ result => {
     if (result) {
       latest = result
