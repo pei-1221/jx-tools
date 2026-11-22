@@ -2,17 +2,18 @@ import type { DataVersion } from '../domain/project.ts'
 import { dataRows } from '../domain/project.ts'
 import type { Cell } from '../domain/spreadsheet.ts'
 import { checkTableShape, limits } from '../domain/resource-limits.ts'
-import type { CleaningStep } from './types.ts'
-import { convertCell } from './conversions.ts'
+import { convertColumn, deduplicate, validReview } from './query-review.ts'
+import type { Decision, Review } from './query-review.ts'
 import { compileFormula, numeric } from './arithmetic.ts'
 
 export const queryLabels = {
-  filter: '筛选', sort: '排序', trim: '去除首尾空格', replace: '替换值', type: '转换类型',
+  required:'检查必填',phone:'检查手机号',certificate:'检查身份证号',email:'检查邮箱',rename:'修改列名',filter: '筛选', sort: '排序', trim: '去除首尾空格', replace: '替换值', type: '转换类型',
   distinct: '按此列去重', combine: '合并列', unique: '组合去重', formula: '计算列',
   group: '分组汇总', tables: '合并表', amount:'去除金额单位', number:'文本转数字', round:'四舍五入', date:'统一日期格式',
 } as const
 export type Action = keyof typeof queryLabels
 export type Query = {
+  review?: boolean; decisions?: Decision[]; keepRows?: {key:string;id:number}[]
   action: Action; columns: string[]; mode: string; value: string; target: string; extra: string; sheet: string
 }
 export type Grid = { rows: Cell[][]; sourceRows: number[]; headers: string[] }
@@ -20,15 +21,20 @@ export type Grid = { rows: Cell[][]; sourceRows: number[]; headers: string[] }
 /** 为同名及空白表头分配可稳定引用的名称，保留原表头用于导出。 */
 export function gridOf(data: DataVersion): Grid {
   const rows = dataRows(data)
+  const headers=columnNames(rows[0]??[])
+  return { rows, headers, sourceRows: data.sourceRows.slice(0, rows.length - 1) }
+}
+
+/** 为原始及改名后的表头生成一致的引用名称。 */
+function columnNames(head:Cell[]) {
   const used = new Set<string>()
-  const headers = (rows[0] ?? []).map((cell, i) => {
+  return head.map((cell, i) => {
     const base = String(cell ?? '') || '第 ' + (i + 1) + ' 列'
     let name = base, suffix = 1
     while (used.has(name)) name = base + ' (' + (++suffix) + ')'
     used.add(name)
     return name
   })
-  return { rows, headers, sourceRows: data.sourceRows.slice(0, rows.length - 1) }
 }
 
 /** 使用来源行号标记不能安全转换的值，整步失败时保留上个版本。 */
@@ -39,7 +45,7 @@ function atRow<T>(index: number, fn: () => T): T {
 }
 
 /** 在完整数据上执行一步，结构变换沿用项目原有的行列及容量限制。 */
-export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date1904: boolean): Grid {
+export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date1904: boolean, review?:Review): Grid {
   const { headers, rows, sourceRows } = grid
   const data = rows.slice(1), head = rows[0] ?? []
   const columns = q.columns.map(name => {
@@ -108,13 +114,15 @@ export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date190
         return q.mode === 'empty' ? !cell.trim() : q.mode === 'contains' ? cell.includes(q.value) : cell === q.value
       }))
     case 'unique': case 'distinct': {
-      const seen = new Set<string>()
-      return select(indices.filter(i => {
-        const id = key(data[i])
-        if (seen.has(id)) return false
-        seen.add(id)
-        return true
-      }))
+      return deduplicate(grid,columns,q,review)
+    }
+    case 'rename': {
+      const title=q.target.trim()
+      if (!title || headers.some((h,i)=>i!==c&&h===title) || head.some((h,i)=>i!==c&&String(h??'').trim()===title))
+        throw new Error('请填写唯一的列名。')
+      const titles=[...head]
+      titles[c]=title
+      return {...grid,headers:columnNames(titles),rows:[titles,...data]}
     }
     case 'group': {
       const valueIndex = headers.indexOf(q.value)
@@ -134,18 +142,11 @@ export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date190
       checkTableShape(groups.size + 1, names.length, '汇总结果')
       return { headers:names, rows:[names, ...groups.values()], sourceRows:Array(groups.size).fill(0) }
     }
+    case 'required': case 'phone': case 'certificate': case 'email':
     case 'amount': case 'number': case 'round': case 'date':
     case 'trim': case 'replace': case 'type': {
       if (q.action === 'replace' && !q.value) throw new Error('请填写要查找的文字。')
-      const operation = q.action === 'type' ? q.mode === 'date' ? 'date' : 'number' : q.action
-      const rule: CleaningStep = { id:'column', operation, columns:[c], value:q.action === 'amount' ? 'auto' : q.value, replacement:q.extra,
-        digits:q.action === 'round' ? Number(q.mode) : undefined,
-        dateTime:'preserve', format:q.action === 'date' ? q.mode : 'YYYY-MM-DD' }
-      return { headers, sourceRows, rows:[head, ...data.map((row, i) => {
-        const out = [...row], cell = first(row)
-        out[c] = q.action === 'type' && q.mode === 'text' ? cell == null ? null : String(cell) : atRow(i, () => convertCell(cell,rule,date1904))
-        return out
-      })] }
+      return convertColumn(grid,q,c,date1904,review)
     }
   }
 }
@@ -174,7 +175,7 @@ export function validateQueryPlan(plan: unknown): asserts plan is Query[] {
   }
   for (const step of plan) {
     if (!step || typeof step.action !== 'string' || !Object.hasOwn(queryLabels,step.action) ||
-        !Array.isArray(step.columns) || step.columns.length > limits.columns ||
+        !validReview(step) || !Array.isArray(step.columns) || step.columns.length > limits.columns ||
         !step.columns.every((c:unknown) => typeof c === 'string') ||
         ![step.value,step.mode,step.extra,step.target,step.sheet].every(v => typeof v === 'string') ||
         (modes[step.action] && !modes[step.action].includes(step.mode))) throw new Error('已保存的清洗步骤无效。')

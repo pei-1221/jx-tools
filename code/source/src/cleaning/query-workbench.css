@@ -43,3 +43,14 @@
 .jq-menu button[aria-expanded=true] {background:#e7f0ff;color:#164b9e}
 .jq-check {margin:.65rem 0;display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
 @media(max-width:365px){.jq-menu .jq-submenu {position:static;width:auto}.jq-workbench .jq-menu {max-height:65vh;overflow:auto}}
+.jq-attention{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;margin:.6rem 0;padding:.55rem .75rem;background:#fff8e9;color:#855000;border-radius:5px}
+.jq-attention button{background:transparent;color:#2454a4;text-decoration:underline;border:0;padding:.25rem}
+.jq-attention small{margin-left:auto}.jq-attention select{max-width:50vw}
+.jq-workbench .jq-issue-cell{display:flex;justify-content:space-between;gap:.5rem;width:100%;background:#fff8e9;color:#754900;border:1px solid #d8a04c;text-align:left;padding:.3rem .5rem}
+.jq-workbench td:has(.jq-issue-cell){padding:2px 5px}
+.jq-issue-editor{position:fixed;z-index:94;background:white;border:1px solid #c7d1df;border-radius:6px;padding:.65rem;width:min(245px,94vw);box-shadow:0 4px 18px #23395128}
+.jq-issue-editor>div,.jq-issue-editor footer{display:flex;align-items:center;justify-content:space-between;gap:.4rem}
+.jq-issue-editor>div button{background:transparent;color:#34465c;border:0;padding:0 .25rem}
+.jq-issue-editor p{margin:.45rem 0;color:#895700}.jq-issue-editor input{width:100%;padding:.4rem;box-sizing:border-box}
+.jq-issue-editor footer{justify-content:flex-end;margin-top:.45rem}
+.jq-workbench .jq-duplicate-row td,.jq-workbench th:has([data-warning]){background:#fff6df}

@@ -255,8 +255,8 @@ export function ImportCheck({
   }
 
   /** 将指定数据行导出为电子表格。 */
-  function downloadRows(rows: Cell[][], sheet: string, name: string, format: TableFormat = 'xlsx') {
-    void store.run(/* 通过统一任务状态执行当前页所选格式的文件导出。 */ () => downloads.rows(rows, sheet, name, format))
+  function downloadRows(rows: Cell[][], sheet: string, name: string, format: TableFormat = 'xlsx', dates?:import('./domain/spreadsheet').ExportDates) {
+    void store.run(/* 通过统一任务状态执行当前页所选格式的文件导出。 */ () => downloads.rows(rows, sheet, name, format, dates))
   }
 
   /** 读取或更新统计汇总使用的字段配置。 */
@@ -642,7 +642,7 @@ export function ImportCheck({
       {project && input && tool && (
         <div className="tool-content">
           {showTable && <QueryWorkbench key={input.id} input={input} result={cleaningResult}
-            sheets={originalSheets} busy={busy || saving}
+            fileName={inputFileName} sourceBytes={inputSource?.bytes} sheets={originalSheets} busy={busy || saving}
             onGuide={() => {
               if (cleaningResult) {
                 setGuidedInput(cleaningResult.id)
@@ -658,7 +658,7 @@ export function ImportCheck({
                 ...current.modules, cleaning:{...current.modules.cleaning, resultId:version.id, redoId:undefined, draft:undefined}
               }}
             })}
-            onExport={(rows,format) => downloadRows(rows,input.sheetName,'jx-cleaning.xlsx',format)} />}
+            onExport={(rows,format,dates) => downloadRows(rows,input.sheetName,'jx-cleaning.xlsx',format,dates)} />}
           {useTable && !showTable && <button className="secondary" onClick={() => setGuidedInput(undefined)}>返回表格工作台</button>}
           {tool === 'cleaning' && !showTable && reviewSource && (
             <CleaningWorkbench

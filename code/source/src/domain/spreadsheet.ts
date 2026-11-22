@@ -71,7 +71,8 @@ export function readWorksheet(workbook: WorkBook, name: string): Cell[][] {
   return utils.sheet_to_json<Cell[]>(sheet, { header: 1, raw: true, defval: null, blankrows: true })
 }
 
-type DateDisplay = { value: number; text: string }
+type DateDisplay = { value: number; text: string; format:string }
+export type ExportDates = { date1904:boolean; cells:[number,number,string,string][] }
 
 /** 判断日期值是否包含可用的日历日期。 */
 function hasCalendarDate(format: string): boolean {
@@ -148,7 +149,7 @@ export function worksheetDateEntries(
   bytes: Uint8Array,
   name: string,
   sheetName: string
-): Map<number, Map<number, DateDisplay>> | undefined {
+) {
   if (!/\.xlsx?$/i.test(name)) return undefined
 
   let workbook
@@ -185,15 +186,15 @@ export function worksheetDateEntries(
     const column = position.c - start.c
     if (row < 2 || column < 0) continue
     const rows = dates.get(column) ?? new Map<number, DateDisplay>()
-    rows.set(row, { value: cell.v, text })
+    rows.set(row, { value: cell.v, text, format })
     dates.set(column, rows)
   }
-  return dates
+  return { dates, origin:start }
 }
 
 /** 还原指定工作表的日期显示信息。 */
 export function worksheetDateDisplay(bytes: Uint8Array, name: string, sheetName: string): DateDisplayLookup | undefined {
-  const dates = worksheetDateEntries(bytes, name, sheetName)
+  const dates = worksheetDateEntries(bytes, name, sheetName)?.dates
   if (!dates) return undefined
   return /* 返回可按原始行列查询日期显示值的读取函数。 */ (sourceRow, column, cell) => {
     const display = dates.get(column)?.get(sourceRow)
@@ -215,8 +216,14 @@ function formulaLikeText(value: string): boolean {
 export function exportWorksheet(
   rows: Cell[][],
   name: string,
-  format: TableFormat = 'xlsx'
+  format: TableFormat = 'xlsx',
+  dates?: ExportDates
 ): Uint8Array {
+  const sheet=utils.aoa_to_sheet(rows)
+  for (const [row,col,pattern,text] of dates?.cells??[]) {
+    const cell=sheet[utils.encode_cell({r:row,c:col})]
+    if(cell?.t==='n'){cell.z=pattern;cell.w=text}
+  }
   if (format === 'csv') {
     for (let r = 0; r < rows.length; r++) {
       for (let c = 0; c < rows[r].length; c++) {
@@ -225,10 +232,11 @@ export function exportWorksheet(
           throw new Error(`CSV 第 ${r + 1} 行、第 ${c + 1} 列包含公式型文本，请改用 XLSX 导出以保留原值。`)
       }
     }
-    return new TextEncoder().encode('\uFEFF' + utils.sheet_to_csv(utils.aoa_to_sheet(rows)))
+    return new TextEncoder().encode('\uFEFF' + utils.sheet_to_csv(sheet))
   }
   const workbook = utils.book_new()
-  utils.book_append_sheet(workbook, utils.aoa_to_sheet(rows), name)
+  if(dates?.date1904)workbook.Workbook={WBProps:{date1904:true}}
+  utils.book_append_sheet(workbook, sheet, name)
   return new Uint8Array(write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)
 }
 

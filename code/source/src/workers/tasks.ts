@@ -1,7 +1,7 @@
 import { createProject, migrateProject } from '../domain/project.ts'
 import type { Project, ProjectSnapshot, Tool } from '../domain/project.ts'
 import { exportWorksheet, exportTables, worksheetDateEntries } from '../domain/spreadsheet.ts'
-import type { Cell, ExportTable, TableFormat } from '../domain/spreadsheet.ts'
+import type { Cell, ExportTable, TableFormat, ExportDates } from '../domain/spreadsheet.ts'
 import { inspectPackage, unpackProject, packProject } from '../domain/project-package.ts'
 import { validateProject } from '../domain/project-validation.ts'
 import { checkFileSize } from '../domain/resource-limits.ts'
@@ -11,7 +11,7 @@ export type Inputs = {
   create: { file: File; tool: Tool }
   prepare: { project: ProjectSnapshot }
   validate: { project: ProjectSnapshot }
-  export: { rows: Cell[][]; name: string; format: TableFormat }
+  export: { rows: Cell[][]; name: string; format: TableFormat; dates?:ExportDates }
   exportTables: { tables: ExportTable[] }
   inspect: { file: File }
   unpack: { file: File; password?: string }
@@ -42,7 +42,7 @@ export async function executeTask(job: Request): Promise<Outputs[keyof Outputs]>
     }
     case 'prepare': validateProject(job.input.project); return migrateProject(job.input.project)
     case 'validate': validateProject(job.input.project); return true
-    case 'export': return exportWorksheet(job.input.rows, job.input.name, job.input.format)
+    case 'export': return exportWorksheet(job.input.rows, job.input.name, job.input.format, job.input.dates)
     case 'exportTables': return exportTables(job.input.tables)
     case 'inspect': checkFileSize(job.input.file.size, true); return inspectPackage(await job.input.file.text())
     case 'unpack': checkFileSize(job.input.file.size, true); return unpackProject(await job.input.file.text(), job.input.password)

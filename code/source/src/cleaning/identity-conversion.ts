@@ -34,6 +34,8 @@ export function normalizePhone(cell: Cell, step: CleaningStep): Cell {
   else if (/^861\d{10}$/.test(digits)) digits = digits.slice(2)
   else if (digits.startsWith('+') || digits.startsWith('00'))
     throw new Error('不是中国大陆国家码；可选择仅整理分隔符，原值保留')
+  if (/^1[3-9]\d+$/.test(digits) && digits.length !== 11)
+    throw new Error('手机号'+(digits.length<11?'少':'多')+Math.abs(11-digits.length)+'位')
   if (!/^1[3-9]\d{9}$/.test(digits)) throw new Error('不符合大陆常见11位手机号结构，原值保留')
   return step.phoneOutput === 'international' ? '+86' + digits : digits
 }

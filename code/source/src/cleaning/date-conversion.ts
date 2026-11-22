@@ -82,6 +82,7 @@ export function normalizeCleaningDate(cell: Cell, step: CleaningStep, date1904: 
       day = Number(short[step.dateOrder === 'mdy' ? 3 : 1])
     }
   }
+  if (month < 1 || month > 12) throw new Error('月份 '+month+' 无效')
   const normalized = `${year}-${pad(month)}-${pad(day)}`
   if (year < 1900 || year > 9999 || !validDate(normalized))
     throw new Error('日期不存在或年份不在1900—9999范围，原值保留')

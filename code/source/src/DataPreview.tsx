@@ -10,8 +10,12 @@ export function DataPreview({
   renderHeader,
   onEdit,
   pageSize = 20,
+  pagination,
+  rowClass,
 }: {
   rows: Cell[][]
+  pagination?: {page:number; change:(page:number)=>void}
+  rowClass?: (row:number)=>string|undefined
   caption?: boolean
   renderHeader?: (column: number, cell: Cell) => ReactNode
   renderCell?: (row: number, column: number, cell: Cell) => ReactNode
@@ -21,7 +25,8 @@ export function DataPreview({
   const [page, setPage] = useState(0)
   const count = Math.max(0, rows.length - 1)
   const lastPage = Math.max(0, Math.ceil(count / pageSize) - 1)
-  const currentPage = Math.min(page, lastPage)
+  const currentPage = Math.min(pagination?.page??page, lastPage)
+  const changePage=pagination?.change??setPage
   const start = 1 + currentPage * pageSize
   return (
     <>
@@ -44,7 +49,7 @@ export function DataPreview({
           </thead>
           <tbody>
             {rows.slice(start, start + pageSize).map(/* 按页显示数据，保留整张表中的原始位置供定位。 */ (row, offset) => (
-              <tr key={start + offset}>
+              <tr key={start + offset} className={rowClass?.(start+offset)}>
                 {(rows[0] ?? []).map(/* 按表头顺序渲染该行单元格，交由已注册的格式化逻辑显示。 */ (_, column) => {
                   const cell = row[column] ?? null
                   return (
@@ -76,7 +81,7 @@ export function DataPreview({
             className="secondary"
             type="button"
             disabled={currentPage === 0}
-            onClick={/* 点击时，更新页码。 */ () => setPage(currentPage - 1)}
+            onClick={/* 点击时，更新页码。 */ () => changePage(currentPage - 1)}
           >
             上一页
           </button>
@@ -84,7 +89,7 @@ export function DataPreview({
             className="secondary"
             type="button"
             disabled={currentPage === lastPage}
-            onClick={/* 点击时，更新页码。 */ () => setPage(currentPage + 1)}
+            onClick={/* 点击时，更新页码。 */ () => changePage(currentPage + 1)}
           >
             下一页
           </button>

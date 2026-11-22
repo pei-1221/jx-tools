@@ -35,3 +35,39 @@ void test('表头金额、舍入和日期整理可重放，空白保留',()=>{
   assert.deepEqual(replayQuery(sample,query,[]).rows.slice(1),[[1234.6,'2026-11-01'],[null,'2026-11-02']])
   assert.equal(sample.rows[1][0],'￥ 1,234.56 元')
 })
+void test('混合日期逐格转换、保留和人工更正按原行重放',()=>{
+  const sample:DataVersion={...input,rows:[['序号','日期'],[1,45294],[7,'2024-13-08'],[8,20240105],[9,null]],sourceRows:[2,8,9,10]}
+  const sorted=step('sort',{columns:['序号'],mode:'desc'})
+  const q=step('date',{columns:['日期'],mode:'YYYY-MM-DD',review:true})
+  const review={issues:[] as import('../src/cleaning/query-review.ts').Issue[],duplicates:[]}
+  const grid=applyQuery(replayQuery(sample,[sorted],[]),q,[],false,review)
+  assert.deepEqual(grid.rows.slice(1).map(r=>r[1]),[null,'2024-01-05','2024-13-08','2024-01-03'])
+  assert.deepEqual(review.issues.map(i=>[i.id,i.row,i.reason]),[[8,3,'月份 13 无效']])
+  for (const value of [undefined,'2024/2/29']) {
+    const decided={...q,decisions:[{id:8,original:'2024-13-08',value}]}
+    assert.equal(replayQuery(sample,[sorted,decided],[]).rows[3][1],value?'2024-02-29':'2024-13-08')
+    assert.equal(replayQuery(sample,[decided],[]).rows[2][1],value?'2024-02-29':'2024-13-08')
+  }
+  assert.equal(sample.rows[1][1],45294)
+})
+void test('校验原值、重复组选行与同名列改名后历史一致',()=>{
+  const source:DataVersion={...input,rows:[['单号','电话','电话'],['A','13800000001',null],['A','1380000000','x']],sourceRows:[2,3]}
+  const review:import('../src/cleaning/query-review.ts').Review={issues:[],duplicates:[]}
+  applyQuery(gridOf(source),step('phone',{columns:['电话'],review:true}),[],false,review)
+  assert.equal(review.issues[0].reason,'手机号少1位')
+  const distinct=step('distinct',{columns:['单号'],keepRows:[{key:'["A"]',id:3}]})
+  const kept=applyQuery(gridOf(source),distinct,[],false,review)
+  assert.deepEqual(kept.sourceRows,[3])
+  assert.deepEqual(review.duplicates[0].rows,[1,2])
+  assert.deepEqual(replayQuery(source,[step('rename',{columns:['电话'],target:'联系方式'}),step('required',{columns:['电话'],review:true,decisions:[{id:2,original:null,value:'补录'}]})],[]).rows[1],['A','13800000001','补录'])
+})
+
+void test('四舍五入时显式保留文本原值，可在人工修正后转换为数字',()=>{
+  const sample: DataVersion={...input,rows:[['金额'],['3.14'],[3.14]],sourceRows:[2,3]}
+  const rounding=step('round',{columns:['金额'],mode:'1',review:true})
+  const decision={id:2,original:'3.14'}
+  const keep=replayQuery(sample,[{...rounding,decisions:[decision]}],[])
+  assert.deepEqual(keep.rows.slice(1),[['3.14'],[3.1]])
+  const change=replayQuery(sample,[{...rounding,decisions:[{...decision,value:'3.14'}]}],[])
+  assert.deepEqual(change.rows.slice(1),[[3.1],[3.1]])
+})

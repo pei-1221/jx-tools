@@ -1,15 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useMemo, useEffect, useRef, useState } from 'react'
 import type { DataVersion } from '../domain/project'
-import type { Cell, TableFormat } from '../domain/spreadsheet'
+import type { Cell, TableFormat, ExportDates } from '../domain/spreadsheet'
 import { DataPreview } from '../DataPreview'
 import { TableExport } from '../TableExport'
 import { applyQuery, gridOf, queryHistory, replayQuery, queryLabels } from './table-query'
 import type { Action, Grid, Query } from './table-query'
+import { address, rowKey } from './query-review'
+import type { Issue, Review } from './query-review'
+import { IssueEditor } from './IssueEditor'
+import { useDateDisplay } from './useDateDisplay'
 import './query-workbench.css'
 
 const primary: Action[] = ['filter','sort','replace','distinct']
-const single: Action[] = [...primary,'trim','type','amount','number','round','date']
-const subgroups: Record<string, Action[]> = {'数字整理':['amount','number','round'], '格式与文本':['trim','type','date']}
+const single: Action[] = [...primary,'trim','type','amount','number','round','date','required','phone','certificate','email','rename']
+const subgroups: Record<string, Action[]> = {'数字整理':['amount','number','round'], '格式与文本':['trim','type','date','rename'], '格式校验':['phone','certificate','email']}
 const multi: Action[] = ['combine','unique','formula','group','tables']
 const modes: Partial<Record<Action, [string,string][]>> = {
   round:['2','0','1','3','4','5','6'].map(n=>[n,n+' 位小数']), date:['YYYY-MM-DD','YYYY/MM/DD','YYYY年MM月DD日'].map(f=>[f,f]),
@@ -19,27 +23,43 @@ const modes: Partial<Record<Action, [string,string][]>> = {
 }
 
 type Props = {
-  input: DataVersion; result?: DataVersion; sheets: DataVersion[]; busy: boolean
+  fileName:string; sourceBytes?:Uint8Array; input: DataVersion; result?: DataVersion; sheets: DataVersion[]; busy: boolean
   onSave: (plan: Query[], output: Grid) => Promise<void>
-  onExport: (rows: Cell[][], format: TableFormat) => void
+  onExport: (rows: Cell[][], format: TableFormat, dates?:ExportDates) => void
   onGuide: () => void
 }
 
 /** 表头与工具栏共用同一草稿。确认前显示完整输出，确认后随项目保存。 */
-export function QueryWorkbench({ input, result, sheets, busy, onSave, onExport, onGuide }: Props) {
+export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, busy, onSave, onExport, onGuide }: Props) {
   const plan = queryHistory(result) ?? []
   const [editor,setEditor] = useState<{index:number; q: Query; headers:string[]} | null>(null)
   const [preview,setPreview] = useState<Grid>()
   const [history,setHistory] = useState(false), [error,setError] = useState('')
   const [menu,setMenu] = useState<{column:string; left:number; top:number}>()
   const [submenu,setSubmenu] = useState('')
-  const [required,setRequired] = useState<{column:string; rows:number[]}>()
-  const [removed,setRemoved] = useState<number>()
+  const [review,setReview]=useState<Review & {before:Grid}>()
+  const [active,setActive]=useState<number>()
+  const [group,setGroup]=useState(0)
+  const [page,setPage]=useState(0)
+  const display=useDateDisplay(sourceBytes,fileName,input.sheetName)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const [saving,setSaving] = useState(false)
   const saveLock = useRef(false)
   const locked = busy || saving
-  const current = gridOf(result ?? input), visible = preview ?? current
+  const current = useMemo(()=>gridOf(result??input),[result,input])
+  const checking=preview?review:undefined
+  const duplicate=checking?.duplicates[group]
+  const visible=duplicate && checking?checking.before:preview??current
+  const issues=useMemo(()=>new Map(checking?.issues.map(i=>[i.row,i])),[checking])
+  const issue=active!==undefined?checking?.issues[active]:undefined
+  const peers=useMemo(()=>new Set(duplicate?.rows),[duplicate])
+  const origin=display?.origin??(/\.csv$/i.test(fileName)?{r:0,c:0}:undefined)
+  const coordinate=(row:number,column:number)=>address(visible,row,column,origin,input.rows[0]?.length)
+  function locate(index:number){
+    if(!checking?.issues.length)return
+    const i=(index+checking.issues.length)%checking.issues.length
+    setActive(i);setPage(Math.floor((checking.issues[i].row-1)/20))
+  }
   const otherSheets = sheets.filter(s => s.id !== input.id)
   useEffect(() => {
     if (!menu) return
@@ -58,21 +78,22 @@ export function QueryWorkbench({ input, result, sheets, busy, onSave, onExport, 
   /** 编辑旧步骤时只展示该步骤输入所拥有的字段。 */
   function open(action: Action, column?: string, index = plan.length) {
     setMenu(undefined)
-    setRequired(undefined)
-    setRemoved(undefined)
+    setReview(undefined)
+    setActive(undefined);setGroup(0)
     setError('')
     try {
       const headers = index === plan.length ? current.headers : replayQuery(input,plan.slice(0,index),sheets).headers
       const q = plan[index] ?? { action, columns: column ? [column] : [], mode:modes[action]?.[0][0] ?? '',
         value:'', extra:'', target:action === 'group' ? '汇总结果' : action === 'formula' ? '计算结果' : '合并结果',
         sheet:otherSheets[0]?.id ?? '' }
-      setEditor({index,q,headers})
+      setEditor({index,q:{...q,review:true,...(action==='rename' && !plan[index]?{target:String(current.rows[0][headers.indexOf(column??'')]??'')}:{})},headers})
       setPreview(undefined)
     } catch (e) { setError(String(e instanceof Error ? e.message : e)) }
   }
   function patch(change: Partial<Query>) {
     if (!editor) return
-    setEditor({...editor,q:{...editor.q,...change}})
+    setActive(undefined);setGroup(0)
+    setEditor({...editor,q:{...editor.q,decisions:undefined,keepRows:undefined,...change}})
     setPreview(undefined)
     setError('')
   }
@@ -81,17 +102,41 @@ export function QueryWorkbench({ input, result, sheets, busy, onSave, onExport, 
     if (editor) next[editor.index] = editor.q
     return next
   }
-  function calculate() {
+  /** 只预览当前步骤，保存时再重放后续步骤，核对坐标始终对应眼前的工作表。 */
+  function calculate(next=editor?.q) {
+    if(!editor||!next)return
     try {
-      const steps = pending()
-      if (editor && ['unique','distinct'].includes(editor.q.action)) {
-        const before = replayQuery(input,steps.slice(0,editor.index),sheets)
-        const after = applyQuery(before,editor.q,sheets,input.date1904)
-        setRemoved(before.rows.length - after.rows.length)
-      }
-      setPreview(replayQuery(input,steps,sheets)); setError('')
-    }
-    catch(e) { setPreview(undefined); setError(e instanceof Error ? e.message : '预览失败。') }
+      const before=replayQuery(input,plan.slice(0,editor.index),sheets)
+      const found:Review={issues:[],duplicates:[]}
+      const nextGrid=applyQuery(before,next,sheets,input.date1904,found)
+      if(!preview && found.duplicates.length){setGroup(0);setPage(Math.floor((found.duplicates[0].rows[0]-1)/20))}
+      setEditor({...editor,q:next});setReview({...found,before});setPreview(nextGrid);setError('')
+    } catch(e){setPreview(undefined);setError(e instanceof Error?e.message:'预览失败。')}
+  }
+  function resolveIssue(item:Issue,value?:string) {
+    if(!editor)return
+    const decisions=(editor.q.decisions??[]).filter(d=>d.id!==item.id)
+    decisions.push({id:item.id,original:item.original,value})
+    setActive(undefined)
+    calculate({...editor.q,decisions})
+  }
+  /** 保留未参与转换的 Excel 数字日期及显示格式。 */
+  function exportResult(format:TableFormat){
+    const cells:ExportDates['cells']=[]
+    if(display)current.rows.forEach((row,i)=>{
+      if(!i)return
+      row.forEach((cell,c)=>{
+        const src=current.sourceRows[i-1],pattern=display.format(src,c,cell)
+        if(pattern)cells.push([i,c,pattern,display(src,c,cell)!])
+      })
+    })
+    onExport(current.rows,format,cells.length?{date1904:input.date1904,cells}:undefined)
+  }
+  function applyPreview(){
+    try {
+      const steps=pending(), output=replayQuery(input,steps,sheets)
+      void save(steps,output)
+    }catch(e){setError(e instanceof Error?e.message:'后续步骤无法应用。')}
   }
   async function save(next: Query[], output: Grid) {
     if (saveLock.current || locked) return
@@ -120,7 +165,7 @@ export function QueryWorkbench({ input, result, sheets, busy, onSave, onExport, 
         disabled={locked || !!editor} onClick={() => open(action)}>{queryLabels[action]}</button>)}</div>
       <div className="jq-more">
         <button className="secondary" aria-expanded={history} onClick={() => setHistory(!history)}>步骤（{plan.length}）</button>
-        <TableExport label="导出" disabled={locked || !!editor} onExport={format => onExport(current.rows,format)} /></div>
+        <TableExport label="导出" disabled={locked || !!editor} onExport={exportResult} /></div>
     </div>
     {history && <div className="jq-history"><strong>已应用步骤</strong> <button className="secondary" disabled={locked || !!editor} onClick={onGuide}>异常核对与人工修正</button>
       {!plan.length && <span>暂无步骤</span>}
@@ -149,22 +194,44 @@ export function QueryWorkbench({ input, result, sheets, busy, onSave, onExport, 
         {q.mode==='match' && <><label>本表匹配列<select value={q.columns[0]??''} onChange={e=>patch({columns:[e.target.value]})}>{choices(names)}</select></label>
           <label>对方匹配列<select value={q.value} onChange={e=>patch({value:e.target.value})}>{choices(otherNames)}</select></label>
           <label>带入字段<select value={q.extra} onChange={e=>patch({extra:e.target.value})}>{choices(otherNames)}</select></label></>}</>}
-      {(['formula','combine','group'].includes(q.action) || (q.action==='tables' && q.mode==='match')) &&
-        <label>结果列名<input value={q.target} onChange={e=>patch({target:e.target.value})}/></label>}
+      {(['formula','combine','group','rename'].includes(q.action) || (q.action==='tables' && q.mode==='match')) &&
+        <label>{q.action==='rename'?'新列名':'结果列名'}<input value={q.target} onChange={e=>patch({target:e.target.value})}/></label>}
       <div className="jq-editor-actions"><button className="secondary" onClick={()=>{setEditor(null);setPreview(undefined);setError('')}}>取消</button>
-        {preview ? <button onClick={()=>void save(pending(),preview)}>应用</button> : <button onClick={calculate}>预览</button>}</div>
+        {preview ? <button onClick={applyPreview}>应用</button> : <button onClick={()=>calculate()}>预览</button>}</div>
     </fieldset>}
     {error && <p role="alert" className="jx-clean-error">{error}</p>}
-    {preview && <p role="status">结果预览 · {preview.rows.length-1} 行{removed !== undefined && ['unique','distinct'].includes(q?.action ?? '') && ' · 本步移除 '+removed+' 行'}</p>}
-    {required && <div className="jq-check" role="status">「{required.column}」缺失 {required.rows.length} 处
-      {required.rows.length > 0 && ' · 表格第 '+required.rows.slice(0,12).join('、')+' 行'+(required.rows.length > 12?' 等':'')}
-      <button type="button" className="secondary" onClick={()=>setRequired(undefined)}>关闭</button></div>}
-    <DataPreview rows={visible.rows} renderHeader={(i,cell)=>{
+    {checking && checking.issues.length>0 && <div className="jq-attention" role="status">
+      <strong>{checking.issues.length} {q?.action==='date'?'个日期':'处'}待核对</strong>
+      <button onClick={()=>locate(active??0)}>定位 {coordinate(checking.issues[active??0].row,checking.issues[active??0].column)}</button>
+      {checking.issues.length>1&&<><button onClick={()=>locate((active??0)-1)}>上一处</button><button onClick={()=>locate((active??-1)+1)}>下一处</button></>}
+      <small>应用时保留未修正的原值</small></div>}
+    {checking && preview && !checking.issues.length && !duplicate && <p role="status">结果预览 · {preview.rows.length-1} 行</p>}
+    {duplicate && checking && q && <div className="jq-attention"><strong>重复组 {group+1} / {checking.duplicates.length}</strong>
+      <button disabled={!group} onClick={()=>{setGroup(group-1);setPage(Math.floor((checking.duplicates[group-1].rows[0]-1)/20))}}>上一组</button>
+      <button disabled={group+1>=checking.duplicates.length} onClick={()=>{setGroup(group+1);setPage(Math.floor((checking.duplicates[group+1].rows[0]-1)/20))}}>下一组</button>
+      <label>保留记录 <select value={q.keepRows?.find(d=>d.key===duplicate.key)?.id??rowKey(visible,duplicate.rows[0])} onChange={e=>{
+        const id=Number(e.target.value)
+        calculate({...q,keepRows:[...(q.keepRows??[]).filter(d=>d.key!==duplicate.key),{key:duplicate.key,id}]})
+        const row=duplicate.rows.find(r=>rowKey(visible,r)===id)!
+        setPage(Math.floor((row-1)/20))
+      }}>{duplicate.rows.map(r=><option value={rowKey(visible,r)} key={r}>{coordinate(r,visible.headers.indexOf(q.columns[0]))} · {visible.rows[r].slice(0,3).join(' / ')}</option>)}</select></label>
+      <small>应用后移除 {visible.rows.length-preview!.rows.length} 条</small></div>}
+    {issue && q && <IssueEditor key={issue.id} issue={issue} location={(coordinate(issue.row,issue.column).startsWith('结果')?'':'原表 ')+coordinate(issue.row,issue.column)}
+      serial={String(visible.rows[issue.row][visible.headers.indexOf('序号')]??'')} q={q} date1904={input.date1904}
+      resolve={value=>resolveIssue(issue,value)} close={()=>setActive(undefined)}/>}
+    <DataPreview rows={visible.rows} pagination={{page,change:n=>{setPage(n);setActive(undefined)}}}
+      rowClass={row=>peers.has(row)?'jq-duplicate-row':undefined}
+      renderCell={(row,column,cell)=>{
+        const item=issues.get(row)
+        const text=display?.(visible.sourceRows[row-1],column,cell)??String(cell??'')
+        if(!item || item.column!==column)return text
+        return <button id={'jq-issue-'+row} className="jq-issue-cell" onClick={()=>locate(checking!.issues.indexOf(item))}>{text||'空白'} <span>✎</span></button>
+      }} renderHeader={(i,cell)=>{
       const label = visible.headers[i]
       const raw = String(cell ?? '').trim()
       const warning = !raw ? '表头为空' : visible.rows[0].some((v,j)=>j!==i && String(v??'').trim()===raw) ? '表头重名' : ''
       return <button type="button" className="jq-col" disabled={locked || !!editor} aria-label={label+' 列操作'}
-        title={warning || undefined} aria-expanded={menu?.column===label} onClick={e=>{
+        data-warning={warning||undefined} title={warning || undefined} aria-expanded={menu?.column===label} onClick={e=>{
           trigger.current=e.currentTarget
           const box=e.currentTarget.getBoundingClientRect()
           setSubmenu('')
@@ -175,6 +242,7 @@ export function QueryWorkbench({ input, result, sheets, busy, onSave, onExport, 
       </button>}}/>
     {menu && <><div className="jq-dismiss" onClick={()=>setMenu(undefined)} />
       <div className="jq-menu" aria-label={menu.column+' 操作'} style={{left:menu.left,top:menu.top}}>
+        {(visible.rows[0].filter(v=>String(v??'').trim()===String(visible.rows[0][visible.headers.indexOf(menu.column)]??'').trim()).length>1 || !String(visible.rows[0][visible.headers.indexOf(menu.column)]??'').trim()) && <button className="secondary" onClick={()=>open('rename',menu.column)}>修改列名</button>}
         {primary.map(action=><button type="button" className="secondary" key={action} onPointerEnter={()=>setSubmenu('')} onClick={()=>open(action,menu.column)}>{queryLabels[action]}</button>)}
         {Object.entries(subgroups).map(([label,actions])=><div key={label} className="jq-subgroup">
           <button type="button" className="secondary" aria-expanded={submenu===label} onPointerEnter={e=>{if(e.pointerType==='mouse')setSubmenu(label)}} onClick={()=>setSubmenu(label)}>{label} ‹</button>
@@ -182,14 +250,7 @@ export function QueryWorkbench({ input, result, sheets, busy, onSave, onExport, 
             {actions.map(action=><button type="button" key={action} className="secondary" onClick={()=>open(action,menu.column)}>{queryLabels[action]}</button>)}
           </div>}
         </div>)}
-        <button type="button" className="secondary" onPointerEnter={()=>setSubmenu('')} onClick={()=>{
-          const column=visible.headers.indexOf(menu.column)
-          const missing:number[]=[]
-          visible.rows.slice(1).forEach((row,index)=>{if(!String(row[column]??'').trim()) missing.push(index+2)})
-          setRequired({column:menu.column,rows:missing})
-          setMenu(undefined)
-          trigger.current?.focus()
-        }}>检查必填</button>
+        <button type="button" className="secondary" onPointerEnter={()=>setSubmenu('')} onClick={()=>open('required',menu.column)}>检查必填</button>
       </div></>}
   </section>
 }
