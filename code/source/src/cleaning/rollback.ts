@@ -1,5 +1,6 @@
 import { bindVersion, cleaningWorksheetVersions, dataRows, moduleVersions, toolNames, versionById } from '../domain/project.ts'
 import type { CellEdit, DataVersion, Project } from '../domain/project.ts'
+import { queryHistory, replayQuery } from './table-query.ts'
 import { runCleaning } from './engine.ts'
 import type { CleaningStep } from './types.ts'
 import { validateCleaningSteps } from './validation.ts'
@@ -30,6 +31,22 @@ export function planCleaningRollback(project: Project, targetId: string) {
   }
   if (dependencies.size)
     throw new Error('无法回退。以下结果仍引用待删除版本：' + [...dependencies].join('；') + '。')
+
+  const tableSteps=queryHistory(target)
+  if(tableSteps && target.parentId){
+    const parent=versionById(project,target.parentId)
+    const restored=replayQuery(parent,tableSteps,moduleVersions(project,'cleaning'))
+    if(JSON.stringify(restored.rows)!==JSON.stringify(dataRows(target)) || JSON.stringify(restored.sourceRows)!==JSON.stringify(target.sourceRows))
+      throw new Error('保存的步骤与选定版本不一致，无法回退。')
+    const bound=bindVersion(project,'cleaning',parent.id)
+    return {
+      next:{...bound,versions:retained,modules:{...bound.modules,cleaning:{
+        inputId:parent.id,config:bound.modules.cleaning.config,resultId:target.id
+      }}} as Project,
+      targetLabel:versionLabels.get(target.id)!,
+      removedLabels:removed.map(data=>versionLabels.get(data.id)!)
+    }
+  }
 
   const lineage: DataVersion[] = []
   let base = target

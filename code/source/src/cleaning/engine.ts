@@ -13,7 +13,7 @@ export type CleaningPreview = {
   removedRows: number
 }
 /** 按配置顺序执行清洗并保留结果与来源关系。 */
-export function runCleaning(input: DataVersion, steps: CleaningStep[], verifyCorrections = false): CleaningPreview {
+export function runCleaning(input: Pick<DataVersion,'rows'|'sourceRows'|'date1904'|'footerRows'>, steps: CleaningStep[], verifyCorrections = false): CleaningPreview {
   const original = dataRows(input),
     width = original[0]?.length ?? 0
   if (!width) throw new Error('工作表为空，请选择包含表头的数据。')

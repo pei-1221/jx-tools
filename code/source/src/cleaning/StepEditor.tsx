@@ -1,17 +1,15 @@
-import type { CleaningCorrection, CleaningStep } from './types'
+import type { CleaningStep } from './types'
 import { stepLabel } from './catalog'
 /** 编辑单项清洗操作的参数。 */
 export function StepEditor({
   step,
   headers,
   onChange,
-  onReviewCorrection,
   disabled,
 }: {
   step: CleaningStep
   headers: string[]
   onChange: (step: CleaningStep) => void
-  onReviewCorrection?: (correction: CleaningCorrection) => void
   disabled: boolean
 }) {
   /** 在当前步骤基础上合并本次字段变更，通知工作台重新预览。 */
@@ -42,8 +40,7 @@ export function StepEditor({
           </select>
         </label>
       )}
-      {step.operation !== 'manualCorrection' && <p className="jx-clean-tip">也可直接勾选字段，支持多列。</p>}
-      {onReviewCorrection && step.corrections?.map(/* 展示原始行列和人工修正值供再次核实。 */ (correction) => (
+      {step.corrections?.map(/* 展示原始行列和人工修正值供再次核实。 */ (correction) => (
         <div className="jx-clean-replay-correction" key={correction.inputRow + ':' + correction.column}>
           <label>
             输入表第 {correction.inputRow + 1} 行 · {headers[correction.column]}
@@ -54,7 +51,6 @@ export function StepEditor({
               ) })}
             />
           </label>
-          <button type="button" className="secondary" onClick={/* 点击时，通知调用方执行 onReviewCorrection。 */ () => onReviewCorrection(correction)}>核对原值</button>
           <button type="button" className="secondary" onClick={/* 仅移除所选的人工修正规则。 */ () =>
             set({ corrections: step.corrections?.filter(/* 保留满足“entry不等于correction”的记录。 */ (entry) => entry !== correction) })
           }>移除此修正</button>

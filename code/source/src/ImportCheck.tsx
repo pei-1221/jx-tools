@@ -5,14 +5,10 @@ import { Attendance } from './Attendance'
 import { Statistics } from './Statistics'
 import { QueryWorkbench } from './cleaning/QueryWorkbench'
 import { queryHistory } from './cleaning/table-query'
-import { CleaningPanel } from './CleaningPanel'
-import { CleaningWorkbench } from './cleaning/CleaningWorkbench'
-import { cleaningReviewSource } from './cleaning/reviews'
+import { recoveredQuery } from './cleaning/recovered-query'
 import { cleaningVersionHistory } from './cleaning/version-history'
 import { planCleaningRollback } from './cleaning/rollback'
 import {
-  saveCleaningPlan,
-  executeCleaningPlan,
   restoreCleaningResult,
 } from './cleaning/project-actions'
 import { DataPreview } from './DataPreview'
@@ -22,7 +18,6 @@ import { fileDownloads, saveDownload } from './project-ui/file-downloads'
 import { useDataTask } from './workers/useDataTask'
 import { dataTask } from './workers/client'
 import { upgradeReviewState } from './domain/review-state'
-import { changeReviews } from './domain/review-state'
 import type { Cell, TableFormat } from './domain/spreadsheet'
 import {
   bindVersion,
@@ -33,7 +28,6 @@ import {
   dataRows,
   emptyCleaningDraft,
   latestVersionUpdate,
-  manualCorrectionConfig,
   resultVersion,
   toolNames,
   versionById,
@@ -74,8 +68,6 @@ export function ImportCheck({
   const importField = useRef<HTMLInputElement>(null)
   const [projectPanel, setProjectPanel] = useState(false)
   const [transferId, setTransferId] = useState('')
-  const [manualEntryId, setManualEntryId] = useState<string>()
-  const [guidedInput, setGuidedInput] = useState<string>()
   const [cleaningSession, setCleaningSession] = useState(0)
   const [rollbackError, setRollbackError] = useState('')
   const onHome = mode === 'home'
@@ -86,7 +78,6 @@ export function ImportCheck({
       : undefined
   const inputSource = project && input ? sourceForVersion(project, input.id) : undefined
   const inputFileName = inputSource?.fileName ?? ''
-  const reviewSource = project && input && tool === 'cleaning' ? cleaningReviewSource(project, input) : undefined
   const cleaningResult = project?.modules.cleaning.resultId
     ? versionById(project, project.modules.cleaning.resultId)
     : undefined
@@ -132,7 +123,6 @@ export function ImportCheck({
       )
     )
       return
-    if (target === 'cleaning') setManualEntryId(undefined)
     setRollbackError('')
     void store.run(/* 保存跨模块输入绑定和清洗上下文后，再导航到目标工具。 */ async () => {
       await store.commit(/* 提交状态，将工具绑定到选定输入版本。 */ (current) => {
@@ -163,29 +153,6 @@ export function ImportCheck({
       if (cancelReplay) setCleaningSession(/* 切换清洗编辑会话，使旧预览失效。 */ (value) => value + 1)
       setTransferId('')
       onContinue(target)
-    })
-  }
-
-  /** 切换当前查看的清洗结果。 */
-  function selectCleaningResult(forManualCorrection: boolean) {
-    const id = cleaningResult?.id
-    if (!id) return
-    void store.run(/* 核实选中的清洗结果仍为当前版本，再切换到查看或手工纠错。 */ async () => {
-      setManualEntryId(forManualCorrection ? id : undefined)
-      await store.commit(/* 提交状态，将工具绑定到选定输入版本。 */ (current) => {
-        if (current.modules.cleaning.resultId !== id)
-          throw new Error('清洗结果已变化，请重新操作。')
-        const next = bindVersion(current, 'cleaning', id)
-        if (forManualCorrection || !next.modules.cleaning.context) return next
-        return {
-          ...next,
-          modules: {
-            ...next.modules,
-            cleaning: { ...next.modules.cleaning, context: undefined },
-          },
-        }
-      })
-      setTransferId('')
     })
   }
 
@@ -394,7 +361,6 @@ export function ImportCheck({
         return plan.next
       })
       setCleaningSession(/* 切换清洗编辑会话，使旧预览失效。 */ (value) => value + 1)
-      setManualEntryId(undefined)
       setTransferId('')
     } catch (cause) {
       setRollbackError(cause instanceof Error ? cause.message : '回退失败，已保留现有版本。')
@@ -429,11 +395,11 @@ export function ImportCheck({
   const attendanceProjectOpen = projectPanel && tool === 'attendance'
   const fromAttendance = tool === 'cleaning' && project?.modules.cleaning.context === 'attendance'
   const cleaningState = project?.modules.cleaning
-  const useTable = tool === 'cleaning' && !!input && !fromAttendance && !replayTarget &&
-    !cleaningState?.pipeline && !cleaningState?.redoId && !cleaningState?.draft?.edits.length &&
-    !cleaningState?.draft?.previewed && manualEntryId !== input.id &&
-    (!cleaningResult || !!queryHistory(cleaningResult))
-  const showTable = useTable && guidedInput !== input?.id
+  const selectedResult=cleaningResult ?? (input?.kind==='cleaning' && !cleaningState?.pipeline && !cleaningState?.draft?.edits.length && !replayTarget && !cleaningState?.redoId ? input : undefined)
+  const parent=tool==='cleaning' && selectedResult?.parentId && project ? versionById(project,selectedResult.parentId) : input
+  const restored=tool==='cleaning' && parent && cleaningState ? recoveredQuery(parent,cleaningState,selectedResult) : undefined
+  const editableResult=selectedResult && (queryHistory(selectedResult)||restored) ? selectedResult : undefined
+  const workInput=editableResult ? parent : selectedResult??input
   const projectActions = (
     <div className="project-actions">
       <div className="project-actions-main">
@@ -541,20 +507,16 @@ export function ImportCheck({
               >
                 <summary>数据与项目</summary>
                 <div className="project-tools-content">
-                  {tool !== 'cleaning' && originalSheet && sheetVersions.length > 1 && (
-                    <label className="project-history-picker">
-                      当前工作表的数据版本
-                      <select
-                        value={input.id}
-                        disabled={busy}
-                        onChange={/* 输入或选择改变时，将目标工具绑定到指定数据版本后切换页面。 */ (event) => move(tool, event.target.value)}
-                      >
-                        {sheetVersions.map(/* 转换 sheetVersions 中的每一项，生成下拉选项。 */ (version) => (
-                          <option key={version.id} value={version.id}>{versionLabel(version)}</option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
+                  {tool==='cleaning' && <>{versionPicker}
+                    {canRollback && <button className="secondary" onClick={()=>void rollback()}>回退到此版本</button>}
+                    {rollbackError && <p role="alert">{rollbackError}</p>}
+                    {cleaningResult && <button className="secondary" onClick={()=>void store.run(async()=>{
+                      await store.commit(current=>restoreCleaningResult(current,input.id,'undo'))
+                    })}>撤销上次结果</button>}
+                    {cleaningState?.redoId && <button className="secondary" onClick={()=>void store.run(async()=>{
+                      await store.commit(current=>restoreCleaningResult(current,input.id,'redo'))
+                    })}>恢复上次结果</button>}
+                  </>}
                   {transfer && project && tool && (
                     <details className="transfer-panel">
                       <summary>用于其他工具</summary>
@@ -641,132 +603,22 @@ export function ImportCheck({
     <ToolPage key={tool} tool={definition} loaded={!!input} controls={controls} ready={store.ready} existing={!!input || !!store.recent}>
       {project && input && tool && (
         <div className="tool-content">
-          {showTable && <QueryWorkbench key={input.id} input={input} result={cleaningResult}
+          {tool==='cleaning' && workInput && <QueryWorkbench key={[project.id,input.id,workInput.id,selectedResult?.id,replayTarget?.id,cleaningSession].join(':')}
+            input={workInput} result={editableResult} restored={restored}
             fileName={inputFileName} sourceBytes={inputSource?.bytes} sheets={originalSheets} busy={busy || saving}
-            onGuide={() => {
-              if (cleaningResult) {
-                setGuidedInput(cleaningResult.id)
-                selectCleaningResult(false)
-              } else setGuidedInput(input.id)
-            }}
+            recovery={fromAttendance && <button className="secondary" disabled={busy || saving}
+              onClick={()=>move('attendance',(selectedResult??input).id)}>返回考勤核对</button>}
             onSave={(tableSteps, output) => store.transact(current => {
-              if (current.revision !== project.revision || current.modules.cleaning.inputId !== input.id)
+              if (current.id!==project.id || current.revision !== project.revision || current.modules.cleaning.inputId !== input.id)
                 throw new Error('当前项目已变化，请重新预览。')
-              const version = resultVersion(input, 'cleaning', output.rows, 'cleaning', {tableSteps}, '表格工作台')
+              const version = resultVersion(workInput, 'cleaning', output.rows, 'cleaning', {tableSteps}, '表格工作台')
               version.sourceRows = output.sourceRows
               return {...current, lastTool:'cleaning', versions:[...current.versions,version], modules:{
-                ...current.modules, cleaning:{...current.modules.cleaning, resultId:version.id, redoId:undefined, draft:undefined}
+                ...current.modules, cleaning:{...current.modules.cleaning,inputId:workInput.id,resultId:version.id,
+                  pipeline:undefined,replayVersionId:undefined,redoId:undefined,draft:undefined}
               }}
             })}
             onExport={(rows,format,dates) => downloadRows(rows,input.sheetName,'jx-cleaning.xlsx',format,dates)} />}
-          {useTable && !showTable && <button className="secondary" onClick={() => setGuidedInput(undefined)}>返回表格工作台</button>}
-          {tool === 'cleaning' && !showTable && reviewSource && (
-            <CleaningWorkbench
-              key={JSON.stringify([project.id, input.id, cleaningSession])}
-              reviews={new Map(project.cleaningReviews?.find(/* 查找首个满足“sourceVersionId等于标识”的记录。 */ r => r.sourceVersionId === reviewSource.id)?.entries ?? [])}
-              onReviews={/* 响应 onReviews，将相关变更放到同一笔项目更新中。 */ (change) => store.transact(/* 一并提交项目变更，将人工核对变更合入当前状态。 */ current => changeReviews(current, reviewSource.id, change))}
-              reviewSource={reviewSource}
-              input={input}
-              fileName={inputFileName}
-              sourceBytes={inputSource?.bytes}
-              state={project.modules.cleaning}
-              result={cleaningResult}
-              replayTarget={replayTarget}
-              versionHistory={cleaningHistory}
-              versionPicker={versionPicker}
-              onRollback={canRollback ? rollback : undefined}
-              rollbackError={rollbackError}
-              startInManualCorrection={input.id === manualEntryId}
-              busy={busy || saving}
-              onApply={/* 响应 onApply，将相关变更放到同一笔项目更新中。 */ (steps, baseline) =>
-                store.transact(/* 一并提交项目变更，按计划产生并登记清洗结果版本，将清洗计划保存到项目。 */ (current) => {
-                  if (current.modules.cleaning !== baseline)
-                    throw new Error('清洗输入或已保存结果已变化，请重新预览。')
-                  return executeCleaningPlan(
-                    saveCleaningPlan(current, input.id, steps), input.id, steps, baseline.pipeline
-                  )
-                })
-              }
-              onHistory={/* 响应 onHistory，将相关变更放到同一笔项目更新中。 */ (action) =>
-                store.transact(/* 一并提交项目变更，把选定结果恢复为项目当前使用的清洗版本。 */ (current) => restoreCleaningResult(current, input.id, action))
-              }
-              onContinue={/* 继续下一步时，将目标工具绑定到指定数据版本后切换页面。 */ () => {
-                if (cleaningResult) move('cleaning', cleaningResult.id)
-              }}
-              onEditResult={/* 响应 onEditResult，切换当前查看的清洗结果。 */ () => selectCleaningResult(true)}
-              onExport={/* 确认导出时，将指定数据行导出为电子表格。 */ (rows, format, name) =>
-                downloadRows(rows, input.sheetName, name ?? 'jx-cleaning.xlsx', format)
-              }
-            >
-              <CleaningPanel
-                input={input}
-                state={project.modules.cleaning}
-                result={cleaningResult}
-                busy={busy}
-                onDraft={/* 把草稿编辑交给项目存储，以便之后回到当前清洗进度。 */ (change) =>
-                  store.edit(/* 验证编辑目标仍是当前输入，再保存清洗草稿。 */ (current) => {
-                    const cleaning = current.modules.cleaning
-                    if (cleaning.inputId !== input.id) throw new Error('清洗输入已变更。')
-                    const draft = change(cleaning.draft ?? emptyCleaningDraft)
-                    return {
-                      ...current,
-                      lastTool: 'cleaning',
-                      modules: {
-                        ...current.modules,
-                        cleaning: {
-                          ...cleaning,
-                          config: draft.previewed ? manualCorrectionConfig : cleaning.config,
-                          draft,
-                          redoId: undefined,
-                        },
-                      },
-                    }
-                  })
-                }
-                onApply={/* 响应 onApply，将相关变更放到同一笔项目更新中。 */ (data, baseline) =>
-                  store.transact(/* 一并提交项目变更，组装包含lastTool、各版本、模块的记录。 */ (current) => {
-                    if (current.modules.cleaning !== baseline)
-                      throw new Error('输入或修正草稿已变化，请重新预览。')
-                    return {
-                      ...current,
-                      lastTool: 'cleaning',
-                      versions: [...current.versions, data],
-                      modules: {
-                        ...current.modules,
-                        cleaning: {
-                          ...current.modules.cleaning,
-                          resultId: data.id,
-                          pipeline: undefined,
-                          redoId: undefined,
-                          draft: undefined,
-                        },
-                      },
-                    }
-                  })
-                }
-                onUndo={/* 用户撤销当前清洗结果时更新项目中的结果引用。 */ () =>
-                  store.edit(/* 只调整清洗模块的撤销和重做状态。 */ (current) => ({
-                    ...current,
-                    modules: {
-                      ...current.modules,
-                      cleaning: {
-                        ...current.modules.cleaning,
-                        redoId: current.modules.cleaning.resultId,
-                        resultId: undefined,
-                      },
-                    },
-                  }))
-                }
-                onReturnToCleaning={/* 响应 onReturnToCleaning，切换当前查看的清洗结果。 */ () => selectCleaningResult(false)}
-                onReturnToAttendance={/* 响应 onReturnToAttendance，将目标工具绑定到指定数据版本后切换页面。 */ () => {
-                  if (cleaningResult) move('attendance', cleaningResult.id)
-                }}
-                onExport={/* 确认导出时，将指定数据行导出为电子表格。 */ (rows, format) =>
-                  downloadRows(rows, input.sheetName, 'jx-cleaning.xlsx', format)
-                }
-              />
-            </CleaningWorkbench>
-          )}
           {(tool === 'statistics' || tool === 'chart') && (
             <Statistics
               view={tool}

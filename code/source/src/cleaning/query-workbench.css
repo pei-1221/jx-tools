@@ -7,8 +7,6 @@
 .jq-col span {color:#596b80}
 .jq-workbench th {background:#f1f5fa;white-space:nowrap}
 .jq-workbench .table-scroll {max-height:62vh;overflow:auto}
-.jq-workbench .jq-menu {position:fixed;z-index:96;display:grid;width:176px;background:#fff;border:1px solid #ccd6e1;border-radius:7px;padding:4px;box-shadow:0 7px 22px #182a451f}
-.jq-menu button.secondary {border:0;text-align:left;min-height:34px}
 .jq-dismiss {position:fixed;inset:0;z-index:95}
 .jq-editor,.jq-history {margin:.8rem 0;padding:.8rem;border:1px solid #ced9e6;border-radius:6px;background:#f8faff;min-width:0}
 .jq-editor > label,.jq-formula label {display:grid;gap:.25rem;font-size:.87rem}
@@ -34,15 +32,15 @@
 .jq-workbench .jq-col:focus-visible {outline-offset:-3px}
 .jq-workbench .jq-col[aria-expanded=true] svg {color:inherit}
 .jq-workbench .jq-col small {color:#986600}
-.jq-subgroup {position:relative}
-.jq-menu .jq-subgroup > button {width:100%;display:flex;justify-content:space-between}
-.jq-submenu {position:absolute;bottom:0;width:156px;padding:4px;display:grid;background:white;
-  box-shadow:0 5px 18px #182a4522;border:1px solid #ccd6e1;border-radius:6px;}
-.jq-fly-left {right:100%}.jq-fly-right {left:100%}
-.jq-menu button.secondary {font-size:14px;line-height:1.35;padding:7px 12px}
-.jq-menu button[aria-expanded=true] {background:#e7f0ff;color:#164b9e}
-.jq-check {margin:.65rem 0;display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
-@media(max-width:365px){.jq-menu .jq-submenu {position:static;width:auto}.jq-workbench .jq-menu {max-height:65vh;overflow:auto}}
+/* 每个层级独立对齐到触发项，选项中的箭头仅由实际展开方向决定。 */
+.jq-flyout {position:fixed;z-index:96;box-sizing:border-box;padding:4px;background:#fff;border:1px solid #ccd6e1;border-radius:6px;box-shadow:0 5px 18px #182a4522;max-height:calc(100dvh - 8px);overflow-y:auto}
+.jq-flyout button.secondary {width:100%;height:34px;min-height:0;display:flex;align-items:center;gap:7px;padding:0 9px;margin:0;border:0;border-radius:4px;text-align:left;font-size:14px;white-space:nowrap}
+.jq-flyout .jq-menu-label {flex:1}
+.jq-flyout button[aria-expanded=true] {background:#e7f0ff;color:#164b9e}
+.jq-row-tools {position:relative}
+.jq-row-trigger {display:inline-flex;align-items:center;gap:.35rem}
+.jq-row-trigger[aria-expanded=true] svg {transform:rotate(180deg)}
+.jq-row-tools>div {position:absolute;top:100%;left:0;z-index:3;display:grid;background:white;border:1px solid #dbe2ea;min-width:145px}
 .jq-attention{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;margin:.6rem 0;padding:.55rem .75rem;background:#fff8e9;color:#855000;border-radius:5px}
 .jq-attention button{background:transparent;color:#2454a4;text-decoration:underline;border:0;padding:.25rem}
 .jq-attention small{margin-left:auto}.jq-attention select{max-width:50vw}
@@ -54,3 +52,15 @@
 .jq-issue-editor p{margin:.45rem 0;color:#895700}.jq-issue-editor input{width:100%;padding:.4rem;box-sizing:border-box}
 .jq-issue-editor footer{justify-content:flex-end;margin-top:.45rem}
 .jq-workbench .jq-duplicate-row td,.jq-workbench th:has([data-warning]){background:#fff6df}
+
+.jq-workbench .jq-editable {width:100%;background:#f5f8fc;border:1px solid #cdd9e8;color:inherit;text-align:left;padding:.3rem .45rem}
+.jq-workbench .jx-clean-editor {border:1px solid #dbe2ea;padding:.6rem;min-width:0}
+.jq-workbench .jx-clean-error {color:#9d3029;background:#fff3f1;padding:.6rem}
+
+.jq-feedback {display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;font-size:.9rem}
+.jq-feedback[data-passed] {color:#207346}
+.jq-feedback button {background:transparent;color:#2059ac;padding:.25rem .35rem;text-decoration:underline}
+.jq-workbench td.jq-changed,.jq-workbench th .jq-col[data-changed] {background:#e6f0ff;color:#15385c;box-shadow:inset 3px 0 #3975d9}
+.jq-workbench td.jq-changed:focus {outline:2px solid #326ac4;outline-offset:-2px}
+.jq-workbench tr.jq-added-row td {background:#edf4ff}
+.jq-workbench tr.jq-added-row td:first-child {box-shadow:inset 3px 0 #3975d9}

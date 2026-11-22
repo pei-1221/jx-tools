@@ -4,16 +4,23 @@ import type { Cell } from '../domain/spreadsheet.ts'
 import { checkTableShape, limits } from '../domain/resource-limits.ts'
 import { convertColumn, deduplicate, validReview } from './query-review.ts'
 import type { Decision, Review } from './query-review.ts'
+import { runCleaning } from './engine.ts'
+import { validateCleaningSteps } from './validation.ts'
+import type { CleaningStep } from './types.ts'
 import { compileFormula, numeric } from './arithmetic.ts'
 
 export const queryLabels = {
+  saved:'已保存的清洗规则',collapseSpaces:'合并连续空格',removeSpaces:'删除全部空格',invisible:'清除不可见字符',
+  upper:'转为大写',lower:'转为小写',halfWidth:'转为半角',fullWidth:'转为全角',
+  percent:'百分比转数值',time:'统一时间格式',removeEmptyRows:'删除完全空白行',markDuplicates:'标记重复记录',
+  formatPhone:'整理手机号',formatCertificate:'整理证件号',formatEmail:'整理邮箱',manual:'修正单元格',
   required:'检查必填',phone:'检查手机号',certificate:'检查身份证号',email:'检查邮箱',rename:'修改列名',filter: '筛选', sort: '排序', trim: '去除首尾空格', replace: '替换值', type: '转换类型',
   distinct: '按此列去重', combine: '合并列', unique: '组合去重', formula: '计算列',
   group: '分组汇总', tables: '合并表', amount:'去除金额单位', number:'文本转数字', round:'四舍五入', date:'统一日期格式',
 } as const
 export type Action = keyof typeof queryLabels
 export type Query = {
-  review?: boolean; decisions?: Decision[]; keepRows?: {key:string;id:number}[]
+  rules?:CleaningStep[]; review?: boolean; decisions?: Decision[]; keepRows?: {key:string;id:number}[]
   action: Action; columns: string[]; mode: string; value: string; target: string; extra: string; sheet: string
 }
 export type Grid = { rows: Cell[][]; sourceRows: number[]; headers: string[] }
@@ -71,6 +78,10 @@ export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date190
       return [...Array.from({ length: headers.length }, (_, j) => row[j] ?? null), value]
     })] }
   }
+  if (q.action === 'saved') {
+    const result=runCleaning({rows,sourceRows,date1904},q.rules??[],true)
+    return {headers:columnNames(result.rows[0]),rows:result.rows,sourceRows:result.sourceRows}
+  }
   if (q.action === 'formula') return append(q.target, compileFormula(q.value, headers))
   if (q.action === 'tables') {
     const source = sources.find(s => s.id === q.sheet)
@@ -92,13 +103,24 @@ export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date190
       if (lookup.has(id)) throw new Error('匹配表的键有重复：' + id)
       lookup.set(id, row[field] ?? null)
     }
-    return append(q.target, row => lookup.get(first(row)) ?? null)
+    if (review) review.matched = 0
+    return append(q.target, row => {
+      const key = first(row)
+      if (review && lookup.has(key)) review.matched = (review.matched ?? 0) + 1
+      return lookup.get(key) ?? null
+    })
   }
+  if (q.action === 'removeEmptyRows') return select(indices.filter(i=>data[i].some(value=>value!=null && value!=='')))
   if (!columns.length) throw new Error('请选择处理列。')
   if (q.action === 'combine' || q.action === 'unique') {
     if (columns.length < 2) throw new Error('请至少选择两列。')
   }
   switch (q.action) {
+    case 'markDuplicates': {
+      const counts=new Map<string,number>()
+      data.forEach(row=>counts.set(key(row),(counts.get(key(row))??0)+1))
+      return append(q.target,row=>counts.get(key(row))!>1?'重复':'')
+    }
     case 'combine': return append(q.target, row => columns.map(i => row[i] ?? '').join(q.value))
     case 'sort': {
       const collator = new Intl.Collator('zh-CN', {numeric:true})
@@ -144,6 +166,9 @@ export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date190
     }
     case 'required': case 'phone': case 'certificate': case 'email':
     case 'amount': case 'number': case 'round': case 'date':
+    case 'collapseSpaces': case 'removeSpaces': case 'invisible': case 'manual':
+    case 'upper': case 'lower': case 'halfWidth': case 'fullWidth': case 'time': case 'percent':
+    case 'formatPhone': case 'formatCertificate': case 'formatEmail':
     case 'trim': case 'replace': case 'type': {
       if (q.action === 'replace' && !q.value) throw new Error('请填写要查找的文字。')
       return convertColumn(grid,q,c,date1904,review)
@@ -170,10 +195,12 @@ export function validateQueryPlan(plan: unknown): asserts plan is Query[] {
   if (!Array.isArray(plan) || plan.length > 40) throw new Error('清洗步骤格式无效。')
   const modes: Record<string,string[]> = {
     round:['0','1','2','3','4','5','6'], date:['YYYY-MM-DD','YYYY/MM/DD','YYYY年MM月DD日'],
+    time:['HH:mm:ss','HH:mm'],formatPhone:['local','international','generic'],formatCertificate:['cn','generic'],
     type:['text','number','date'], sort:['asc','desc'], filter:['equals','contains','empty'],
     group:['sum','count'], tables:['append','match'],
   }
   for (const step of plan) {
+    if(step?.action==='saved')validateCleaningSteps(step.rules,limits.columns,limits.dataRows)
     if (!step || typeof step.action !== 'string' || !Object.hasOwn(queryLabels,step.action) ||
         !validReview(step) || !Array.isArray(step.columns) || step.columns.length > limits.columns ||
         !step.columns.every((c:unknown) => typeof c === 'string') ||

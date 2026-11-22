@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ReactNode } from 'react'
+import type { ComponentPropsWithRef, ReactNode } from 'react'
 import type { Cell } from './domain/spreadsheet'
 
 /** 按传入表头和数据行显示表格预览。 */
@@ -12,9 +12,11 @@ export function DataPreview({
   pageSize = 20,
   pagination,
   rowClass,
+  cellProps,
 }: {
   rows: Cell[][]
   pagination?: {page:number; change:(page:number)=>void}
+  cellProps?: (row:number,column:number)=>ComponentPropsWithRef<'td'>|undefined
   rowClass?: (row:number)=>string|undefined
   caption?: boolean
   renderHeader?: (column: number, cell: Cell) => ReactNode
@@ -53,7 +55,7 @@ export function DataPreview({
                 {(rows[0] ?? []).map(/* 按表头顺序渲染该行单元格，交由已注册的格式化逻辑显示。 */ (_, column) => {
                   const cell = row[column] ?? null
                   return (
-                    <td key={column}>
+                    <td key={column} {...cellProps?.(start+offset,column)}>
                       {onEdit ? (
                         <input
                           aria-label={`第 ${start + offset + 1} 行第 ${column + 1} 列`}

@@ -1,0 +1,76 @@
+import type { Cell } from '../domain/spreadsheet.ts'
+import type { Grid, Query } from './table-query.ts'
+import type { Review } from './query-review.ts'
+
+export type Feedback = {
+  message: string
+  passed?: boolean
+  first?: number
+  column?: number
+  header?: number
+  appendedFrom?: number
+  marked?: boolean
+}
+
+const checks = new Set(['required','phone','certificate','email'])
+
+/** 汇总本步骤在整张表上的实际效果，行位置变化与值变化分别处理。 */
+export function previewFeedback(before: Grid, after: Grid, q: Query, review: Review): Feedback {
+  const count = before.rows.length - 1
+  const remaining = after.rows.length - 1
+  const removed = count - remaining
+  const column = before.headers.indexOf(q.columns[0])
+  const newColumn = after.headers.length - 1
+  switch (q.action) {
+    case 'filter': return {message: '保留 ' + remaining + ' 行，共 ' + count + ' 行'}
+    case 'sort': {
+      const moved = after.rows.reduce((sum,row,i)=>sum + Number(row !== before.rows[i]),0)
+      return moved ? {message: moved+' 行顺序将调整'} : {message:'原顺序已符合要求',passed:true}
+    }
+    case 'distinct': case 'unique':
+      return removed ? {message:'发现 '+review.duplicates.length+' 组重复，将移除 '+removed+' 行'} : {message:'没有重复记录',passed:true}
+    case 'removeEmptyRows':
+      return removed ? {message:'将删除 '+removed+' 个完全空白行'} : {message:'没有完全空白行',passed:true}
+    case 'group': return {message:count+' 行汇总为 '+remaining+' 组',header:newColumn}
+    case 'rename':
+      return before.rows[0][column] === after.rows[0][column] ? {message:'列名未变',passed:true}
+        : {message:'列名由「'+(before.rows[0][column] || '空白')+'」改为「'+q.target.trim()+'」',header:column}
+    case 'markDuplicates': {
+      const marked=after.rows.slice(1).filter(row=>row[newColumn]==='重复').length
+      return {message:'将新增「'+after.headers[newColumn]+'」列，'+marked+' 条记录重复',header:newColumn,marked:true}
+    }
+    case 'formula': case 'combine': return {message:'将新增「'+after.headers[newColumn]+'」列',header:newColumn}
+    case 'tables':
+      if(q.mode==='append') return {message:'将追加 '+(remaining-count)+' 行',appendedFrom:count+1}
+      return {message:'匹配 '+review.matched+' 行，'+(count-(review.matched??0))+' 行未匹配',header:newColumn}
+    case 'saved': return {message:'历史规则预览 · '+remaining+' 行，'+after.headers.length+' 列'}
+  }
+  let changed=0, first: number|undefined
+  for(let row=1;row<after.rows.length;row++){
+    if((before.rows[row][column]??null) !== (after.rows[row][column]??null)){
+      changed++
+      first ??= row
+    }
+  }
+  const kept=q.decisions?.filter(d=>d.value===undefined).length??0
+  const keptText=kept?'，已确认保留 '+kept+' 处原值':''
+  if(changed) return {message:'预览将修改 '+changed+' 个单元格'+keptText,column,first}
+  if(review.issues.length || kept) return {message:'已检查 '+count+' 行'+keptText}
+  if(!count) return {message:'当前没有数据行'}
+  if(checks.has(q.action)) return {message:'已检查 '+count+' 行，'+q.columns[0]+(q.action==='required'?'列没有空值':'列未发现格式异常'),passed:true}
+  return {message:'无需修改',passed:true}
+}
+
+/** 将看似相同的文本、数字和隐藏字符差异转成可读的提示。 */
+export function changeDescription(original:Cell, next:Cell, action:Query['action'], shownOriginal?:string, shownNext?:string){
+  const label=(v:Cell)=>v===null?'空白':typeof v==='number'?'数字':typeof v==='boolean'?'布尔值':'文本'
+  const visible=(v:Cell,shown?:string)=>String(shown??v??'').replace(/ /g,'␣').replace(/\u3000/g,'〔全角空格〕').replace(/\u00a0/g,'〔不换行空格〕').replace(/\t/g,'〔制表符〕').replace(/\n/g,'〔换行〕')||'空白'
+  if(action==='invisible' && typeof original==='string' && typeof next==='string'){
+    const removed=Array.from(original).filter(c=>!next.includes(c))
+    const zero=removed.every(c=>c==='\u200b'||c==='\ufeff')
+    return '移除 '+removed.length+' 个'+(zero?'零宽字符':'不可见字符')
+  }
+  const a=visible(original,shownOriginal), b=visible(next,shownNext)
+  if(a===b && typeof original!==typeof next) return a+'（'+label(original)+' → '+label(next)+'）'
+  return a+' → '+b
+}

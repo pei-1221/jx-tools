@@ -138,7 +138,7 @@ export function latestVersionUpdate(project: Project, input: DataVersion): DataV
 }
 
 /** 提取参与业务处理的数据行。 */
-export function dataRows(data: DataVersion): Cell[][] {
+export function dataRows(data: Pick<DataVersion,'rows'|'footerRows'>): Cell[][] {
   return data.footerRows ? data.rows.slice(0, -data.footerRows) : data.rows
 }
 

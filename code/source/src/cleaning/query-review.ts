@@ -8,7 +8,7 @@ import type { CleaningOperation, CleaningStep } from './types.ts'
 export type Decision = { id: number; original: Cell; value?: string }
 export type Issue = { row: number; column: number; id: number; original: Cell; reason: string }
 export type Duplicate = { key: string; rows: number[] }
-export type Review = { issues: Issue[]; duplicates: Duplicate[] }
+export type Review = { matched?: number; issues: Issue[]; duplicates: Duplicate[] }
 
 /** 来源行在排序、分页后保持稳定；汇总或追加形成的结果行单独编号。 */
 export function rowKey(grid: Grid, row: number) {
@@ -24,9 +24,11 @@ export function address(grid: Grid, row: number, col: number, origin?: {r:number
 /** 对原值或用户输入使用同一个校验器；仅检查的字段保持原始格式。 */
 export function converter(q: Query, date1904: boolean) {
   const operation = q.action === 'type' ? q.mode === 'date' ? 'date' : 'number' : q.action as CleaningOperation
-  const rule: CleaningStep = {id:'column', operation, columns:[], value:q.action==='amount'?'auto':q.value,
+  const formats={formatPhone:'phone',formatCertificate:'certificate',formatEmail:'email'} as const
+  const rule: CleaningStep = {id:'column', operation:Object.hasOwn(formats,q.action)?formats[q.action as keyof typeof formats]:operation, columns:[], value:q.action==='amount'?'auto':q.value,
     replacement:q.extra, digits:q.action==='round'?Number(q.mode):undefined, dateTime:'preserve',
-    format:q.action==='date'?q.mode:'YYYY-MM-DD'}
+    phoneRegion:q.mode==='generic'?'generic':'cn',phoneOutput:q.mode==='international'?'international':'local',
+    certificateMode:q.mode==='generic'?'generic':'cn',format:q.action==='date'||q.action==='time'?q.mode:'YYYY-MM-DD'}
   const checkOnly = ['required','phone','certificate','email'].includes(q.action)
   return (cell:Cell, correcting=false):Cell => {
     if (q.action==='type' && q.mode==='text') return cell===null?null:String(cell)

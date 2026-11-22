@@ -8,7 +8,7 @@ export function IssueEditor({issue,location,serial,q,date1904,resolve,close}:{
   issue:Issue; location:string; serial:string; q:Query; date1904:boolean
   resolve:(value?:string)=>void; close:()=>void
 }){
-  const [value,setValue]=useState('')
+  const [value,setValue]=useState(q.action==='manual'?String(issue.original??''):'')
   const panel=useRef<HTMLDivElement>(null)
   const field=useRef<HTMLInputElement>(null)
   useLayoutEffect(()=>{
@@ -32,7 +32,7 @@ export function IssueEditor({issue,location,serial,q,date1904,resolve,close}:{
   if(value.trim()){
     try{converter(q,date1904)(value,true)}catch(e){message=e instanceof Error?e.message:'格式无效'}
   }
-  const valid=!!value.trim()&&!message
+  const valid=q.action==='manual'?value!==String(issue.original??''):!!value.trim()&&!message
   return <div className="jq-issue-editor" role="dialog" aria-label="核对异常值" ref={panel}
     onKeyDown={e=>{if(e.key==='Escape')close();if(e.key==='Enter'&&e.target===field.current&&valid)resolve(value)}}>
     <div><strong>{location}{serial && ' · 序号 '+serial}</strong><button type="button" aria-label="关闭修正框" onClick={close}>×</button></div>
