@@ -7,6 +7,7 @@ import { applyQuery, gridOf, queryHistory, replayQuery, queryLabels } from './ta
 import type { Action, Grid, Query } from './table-query'
 import { address, rowKey } from './query-review'
 import type { Issue, Review } from './query-review'
+import { WorkbenchPopover } from './WorkbenchPopover'
 import { StepEditor } from './StepEditor'
 import { previewFeedback, changeDescription } from './query-feedback'
 import { ColumnMenu } from './ColumnMenu'
@@ -50,7 +51,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
   const [editor,setEditor] = useState<{index:number; q: Query; headers:string[]} | null>(()=>!result && restored?.length ?
     {index:0,q:restored[0],headers:gridOf(input).headers}:null)
   const [preview,setPreview] = useState<Grid>()
-  const [history,setHistory] = useState(!!restored?.length), [error,setError] = useState('')
+  const [error,setError] = useState('')
   const [menu,setMenu] = useState<{column:string; right:number; bottom:number}>()
   const [rowMenu,setRowMenu] = useState(false)
   const rowTrigger = useRef<HTMLButtonElement>(null)
@@ -211,34 +212,47 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
             disabled={locked || !!editor} onClick={()=>open(action)}>{queryLabels[action]}</button>)}
         </div>}</div></div>
       <div className="jq-more">
-        <button className="secondary" aria-expanded={history} onClick={() => setHistory(!history)}>步骤（{plan.length}）</button>
+        <WorkbenchPopover className="jq-step-list" label={`步骤（${plan.length}）`} trigger={`步骤（${plan.length}）`}>
+          {close => <><strong>已应用步骤</strong>
+            {!plan.length && <p>暂无步骤</p>}
+            <ol>{plan.map((step,i) => <li key={i}>
+              <span>{i+1}. {stepTitle(step)} · {step.columns.join('、') || step.target}</span>
+              <button type="button" className="secondary" disabled={locked || !!editor}
+                onClick={() => {close(); open(step.action,undefined,i)}}>编辑</button>
+              <WorkbenchPopover className="jq-step-more" label={`第 ${i+1} 步更多操作`} trigger="⋯" disabled={locked || !!editor}>
+                {dismiss => <button type="button" className="secondary" onClick={() => {dismiss(); close(); void remove(i)}}>移除</button>}
+              </WorkbenchPopover>
+            </li>)}</ol>
+          </>}
+        </WorkbenchPopover>
         <TableExport label="导出" disabled={locked || !!editor} onExport={exportResult} /></div>
     </div>
     {recovery}
-    {history && <div className="jq-history"><strong>已应用步骤</strong>
-      {!plan.length && <span>暂无步骤</span>}
-      {plan.map((step,i) => <div key={i}><span>{i+1}. {stepTitle(step)} · {step.columns.join('、') || step.target}</span>
-        <button className="secondary" disabled={locked || !!editor} onClick={() => open(step.action,undefined,i)}>编辑</button>
-        <button className="secondary" disabled={locked || !!editor} onClick={() => void remove(i)}>移除</button></div>)}</div>}
-    {editor && q && <fieldset className="jq-editor" disabled={locked}>
-      <legend>{stepTitle(q)}{q.columns.length===1 && ' · '+q.columns[0]}</legend>
+    {editor && q && <fieldset className="jq-editor" disabled={locked} aria-labelledby="jq-editor-title">
+      <strong id="jq-editor-title">{stepTitle(q)}{!multi.includes(q.action) && q.columns.length===1 && ' · '+q.columns[0]}</strong>
+      <div className="jq-fields">
       {q.action==='manual' && <span>点击要修改的单元格</span>}
       {q.action==='saved' && q.rules?.map((rule,i)=><StepEditor key={rule.id} headers={names} disabled={locked} step={rule}
         onChange={updated=>patch({rules:q.rules!.map((original,j)=>j===i?updated:original)})}/>)}
-      {modes[q.action] && <label>方式<select value={q.mode} onChange={e=>patch({mode:e.target.value})}>
+      {['combine','unique','group','markDuplicates'].includes(q.action) && <div className="jq-field">
+        <span>{q.action==='combine'?'要合并的列':q.action==='group'?'分组依据':'选择列'}</span>
+        <WorkbenchPopover className="jq-picker" label={q.action==='combine'?'要合并的列':q.action==='group'?'分组依据':'选择列'}
+          trigger={<><span>{q.columns.join(q.action==='combine'?' → ':'、') || '请选择'}</span><span aria-hidden="true">⌄</span></>}>
+          {() => names.map(name => <label key={name}><input type="checkbox" checked={q.columns.includes(name)}
+            onChange={e => patch({columns:e.target.checked ? [...q.columns,name] : q.columns.filter(n => n!==name)})}/>{name}</label>)}
+        </WorkbenchPopover>
+      </div>}
+      {modes[q.action] && <label>{q.action==='group'?'统计方式':'方式'}<select value={q.mode} onChange={e=>patch({mode:e.target.value})}>
       {modes[q.action]!.map(([key,text])=><option key={key} value={key}>{text}</option>)}</select></label>}
-      {['combine','unique','group','markDuplicates'].includes(q.action) && <div className="jq-columns" aria-label="选择列">{names.map(name=><label key={name}>
-        <input type="checkbox" checked={q.columns.includes(name)} onChange={e=>patch({columns:e.target.checked ?
-          [...q.columns,name] : q.columns.filter(n=>n!==name)})}/>{name}</label>)}</div>}
-      {q.action==='formula' && <div className="jq-formula">
+      {q.action==='formula' && <><div className="jq-formula">
         <select aria-label="插入字段" value="" onChange={e=>patch({value:q.value+'['+e.target.value.replaceAll(']',']]')+']'})}>
           <option value="">插入字段</option>{names.map(name=><option key={name}>{name}</option>)}</select>
-        {['+','-','*','/','(',')'].map(op=><button type="button" className="secondary" key={op} onClick={()=>patch({value:q.value+op})}>{op}</button>)}
-        <label>公式<input value={q.value} onChange={e=>patch({value:e.target.value})} placeholder="[数量] * [单价]" /></label></div>}
+        {['+','-','*','/','(',')'].map((op,i)=><button type="button" className="secondary" key={op} onClick={()=>patch({value:q.value+op})}>{['+','−','×','÷','(',')'][i]}</button>)}
+        </div><label className="jq-expression">公式<input value={q.value} onChange={e=>patch({value:e.target.value})} placeholder="[数量] * [单价]" /></label></>}
       {(q.action==='replace' || q.action==='combine' || (q.action==='filter' && q.mode!=='empty')) &&
         <label>{q.action==='combine'?'分隔符':q.action==='replace'?'查找文字':'筛选值'}<input value={q.value} onChange={e=>patch({value:e.target.value})}/></label>}
       {q.action==='replace' && <label>替换为<input value={q.extra} onChange={e=>patch({extra:e.target.value})}/></label>}
-      {q.action==='group' && q.mode==='sum' && <label>求和字段<select value={q.value} onChange={e=>patch({value:e.target.value})}>{choices(names)}</select></label>}
+      {q.action==='group' && q.mode==='sum' && <label>求和列<select value={q.value} onChange={e=>patch({value:e.target.value})}>{choices(names)}</select></label>}
       {q.action==='tables' && <><label>另一张表<select value={q.sheet} onChange={e=>patch({sheet:e.target.value,value:'',extra:''})}>
         <option value="">选择工作表</option>{otherSheets.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
         {!other && <span>请导入含两张工作表的工作簿。</span>}
@@ -253,6 +267,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
       </div>}
       <div className="jq-editor-actions"><button className="secondary" onClick={()=>{if(!result && restored?.length)setDismissedDraft(true);setEditor(null);setManual(undefined);setPreview(undefined);setError('')}}>取消</button>
         {preview ? <button onClick={applyPreview}>应用</button> : <button onClick={()=>calculate()}>预览</button>}</div>
+      </div>
     </fieldset>}
     {error && <p role="alert" className="jx-clean-error">{error}</p>}
     {checking && checking.issues.length>0 && <div className="jq-attention" role="status">

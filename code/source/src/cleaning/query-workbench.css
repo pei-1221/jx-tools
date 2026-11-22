@@ -1,5 +1,5 @@
 .jq-workbench {min-width:0;width:100%;padding:1rem;color:#182638}
-.jq-bar,.jq-tools,.jq-more,.jq-editor,.jq-formula,.jq-columns,.jq-editor-actions {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+.jq-bar,.jq-tools,.jq-more,.jq-formula,.jq-editor-actions {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
 .jq-bar {justify-content:space-between;padding-bottom:.8rem;border-bottom:1px solid #dce3eb}
 .jq-workbench button.secondary {background:#fff;color:#1e344b;border:1px solid #dbe2ea}
 .jq-workbench button:hover:not(:disabled) {background:#eaf2ff;color:#194698}
@@ -8,14 +8,45 @@
 .jq-workbench th {background:#f1f5fa;white-space:nowrap}
 .jq-workbench .table-scroll {max-height:62vh;overflow:auto}
 .jq-dismiss {position:fixed;inset:0;z-index:95}
-.jq-editor,.jq-history {margin:.8rem 0;padding:.8rem;border:1px solid #ced9e6;border-radius:6px;background:#f8faff;min-width:0}
-.jq-editor > label,.jq-formula label {display:grid;gap:.25rem;font-size:.87rem}
-.jq-editor input:not([type=checkbox]),.jq-editor select {min-height:34px;max-width:100%;border:1px solid #bdc9d7;background:white;border-radius:4px;padding:.3rem .55rem}
-.jq-editor legend,.jq-history strong {font-weight:600}
-.jq-formula {flex:1 1 100%}.jq-formula label {flex:1 1 210px}
-.jq-columns {flex:1 1 100%}.jq-columns label {display:inline-flex;align-items:center;gap:.25rem}
-.jq-editor-actions {margin-left:auto;align-self:flex-end}
-.jq-history > div {display:flex;align-items:center;gap:.4rem;padding:.25rem}.jq-history > div span {flex:1}.jq-history > span {margin-left:.8rem}
+.jq-editor {margin:.8rem 0;padding:12px;border:1px solid #ced9e6;border-radius:6px;background:#f8faff;min-width:0}
+.jq-editor > strong {display:block;font-weight:600;margin-bottom:8px}
+.jq-fields {display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;min-width:0}
+.jq-fields > label,.jq-field {display:grid;gap:4px;font-size:.87rem;min-width:0;max-width:100%}
+.jq-fields > label > input,.jq-fields select,.jq-picker > button.secondary {
+  height:36px;min-width:0;max-width:100%;box-sizing:border-box;border:1px solid #bdc9d7;background:white;border-radius:4px;padding:0 9px
+}
+.jq-fields > label > input {width:165px}
+.jq-fields > label > select {min-width:96px}
+.jq-fields > .jq-expression {width:min(390px,100%)}
+.jq-fields > .jq-expression > input {width:100%}
+.jq-formula {flex-basis:100%;gap:6px}
+.jq-formula button,.jq-editor-actions button {height:36px;min-height:36px;margin:0}
+.jq-formula button {min-width:34px;padding:0 8px}
+.jq-editor-actions {flex-wrap:nowrap;align-items:center}
+.jq-fields > .jq-feedback {align-self:center}
+
+.jq-popover {position:relative;min-width:0}
+.jq-pop-content {position:absolute;z-index:15;top:calc(100% + 4px);background:white;border:1px solid #ccd6e1;border-radius:6px;box-shadow:0 5px 18px #182a4522}
+.jq-picker {width:min(210px,100%)}
+.jq-picker > button.secondary {width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font:inherit}
+.jq-picker > button > span:first-child {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jq-picker > .jq-pop-content {left:0;width:100%;max-height:min(260px,45vh);overflow:auto;padding:4px}
+.jq-picker label {display:flex;align-items:center;gap:7px;padding:5px;overflow-wrap:anywhere;cursor:pointer}
+.jq-picker label:hover,.jq-picker label:focus-within {background:#eaf2ff}
+.jq-picker input {margin:0;flex-shrink:0}
+.jq-step-list > .jq-pop-content {right:0;width:min(356px,calc(100vw - 36px));box-sizing:border-box;padding:12px}
+.jq-step-list ol {list-style:none;max-height:min(320px,45vh);overflow:auto;margin:6px 0 0;padding:0}
+.jq-step-list ol:empty {display:none}
+.jq-step-list p {margin:8px 0 0}
+.jq-step-list li {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;padding:5px 0}
+.jq-step-list li + li {border-top:1px solid #e2e8ef}
+.jq-step-list li > span {overflow-wrap:anywhere}
+.jq-step-list li button.secondary {min-height:28px;padding:3px 8px;margin:0}
+.jq-step-more > .jq-pop-content {top:0;right:calc(100% + 3px);white-space:nowrap}
+@media (max-width:640px) {
+  .jq-more {width:100%}
+  .jq-step-list > .jq-pop-content {left:0;right:auto;width:min(340px,calc(100vw - 80px))}
+}
 
 /* 让表头按钮承担全部留白，指针在内边距或箭头上都作用于同一列。 */
 .jq-workbench thead th {padding:0;height:46px}
