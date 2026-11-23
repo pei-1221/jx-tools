@@ -42,7 +42,7 @@ export function previewFeedback(before: Grid, after: Grid, q: Query, review: Rev
     }
     case 'formula': case 'combine': return {message:'将新增「'+after.headers[newColumn]+'」列',header:newColumn}
     case 'tables':
-      if(q.mode==='append') return {message:'将追加 '+(remaining-count)+' 行',appendedFrom:count+1}
+      if(q.mode==='append') return {message:'将追加 '+(remaining-count)+' 行，合计 '+remaining+' 行',appendedFrom:count+1}
       return {message:'匹配 '+review.matched+' 行，'+(count-(review.matched??0))+' 行未匹配',header:newColumn}
     case 'saved': return {message:'历史规则预览 · '+remaining+' 行，'+after.headers.length+' 列'}
   }

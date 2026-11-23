@@ -1,5 +1,7 @@
 import { useMemo, useEffect, useRef, useState } from 'react'
-import type { DataVersion } from '../domain/project'
+import {dataTask} from '../workers/client'
+import {limits} from '../domain/resource-limits'
+import type { DataVersion, Project } from '../domain/project'
 import type { Cell, TableFormat, ExportDates } from '../domain/spreadsheet'
 import { DataPreview } from '../DataPreview'
 import { TableExport } from '../TableExport'
@@ -47,14 +49,20 @@ function stepTitle(q:Query){
 }
 
 type Props = {
-  fileName:string; sourceBytes?:Uint8Array; input: DataVersion; result?: DataVersion; sheets: DataVersion[]; busy: boolean
-  onSave: (plan: Query[], output: Grid) => Promise<void>
+  mergeOwnerId?:string; fileName:string; sourceBytes?:Uint8Array; input: DataVersion; result?: DataVersion; sheets: DataVersion[]; busy: boolean
+  onSave: (plan: Query[], output: Grid, file?:Project) => Promise<void>
   onExport: (rows: Cell[][], format: TableFormat, dates?:ExportDates) => void
   restored?: Query[]; recovery?: import('react').ReactNode
 }
 
 /** 表头与工具栏共用同一草稿。确认前显示完整输出，确认后随项目保存。 */
-export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, busy, onSave, onExport, recovery, restored }: Props) {
+export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerId, fileName, sourceBytes, busy, onSave, onExport, recovery, restored }: Props) {
+  const [stagedFile,setStagedFile]=useState<Project>()
+  const [reading,setReading]=useState(false)
+  const fileInput=useRef<HTMLInputElement>(null)
+  const fileRequest=useRef<AbortController|undefined>(undefined)
+  useEffect(()=>()=>fileRequest.current?.abort(),[])
+  const sheets=useMemo(()=>stagedFile?[...storedSheets,...stagedFile.versions]:storedSheets,[storedSheets,stagedFile])
   const [dismissedDraft,setDismissedDraft]=useState(false)
   const plan = useMemo(() => queryHistory(result) ?? (dismissedDraft ? undefined : restored) ?? [], [result, restored, dismissedDraft])
   const [editor,setEditor] = useState<{index:number; q: Query; headers:string[]} | null>(()=>!result && restored?.length ?
@@ -73,7 +81,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
   const trigger = useRef<HTMLButtonElement | null>(null)
   const [saving,setSaving] = useState(false)
   const saveLock = useRef(false)
-  const locked = busy || saving
+  const locked = busy || saving || reading
   const current = useMemo(()=>gridOf(result??input),[result,input])
   const checking=preview?review:undefined
   const duplicate=checking?.duplicates[group]
@@ -82,6 +90,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
     return replayQuery(input,plan.slice(0,editor.index),sheets)
   },[input,sheets,editor,plan])
   const visible=duplicate && checking?checking.before:preview??manualInput??current
+  const appendedText=useMemo(()=>new Map(visible.dateCells?.map(([r,c,,text])=>[r*limits.columns+c,text])),[visible.dateCells])
   const issues=useMemo(()=>new Map(checking?.issues.map(i=>[i.row,i])),[checking])
   const issue=active!==undefined?checking?.issues[active]:undefined
   const peers=useMemo(()=>new Set(duplicate?.rows),[duplicate])
@@ -134,6 +143,26 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
     setPreview(undefined)
     setError('')
   }
+  /** 解析第二份文件到草稿，应用前保留主表和当前项目。 */
+  async function selectFile(file?:File) {
+    if (!file || !mergeOwnerId || !editor) return
+    fileRequest.current?.abort()
+    const request=new AbortController()
+    fileRequest.current=request
+    setReading(true)
+    setStagedFile(undefined)
+    patch({sheet:''})
+    try {
+      const loaded=await dataTask('create',{file,tool:'cleaning',mergeOwnerId},request.signal)
+      if(request.signal.aborted)return
+      setStagedFile(loaded)
+      patch({sheet:loaded.versions[0].id})
+    } catch(cause) {
+      if(!request.signal.aborted)setError(cause instanceof Error?cause.message:'文件读取失败。')
+    } finally {
+      if(!request.signal.aborted)setReading(false)
+    }
+  }
   function pending() {
     const next = [...plan]
     if (editor) next[editor.index] = editor.q
@@ -160,7 +189,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
   }
   /** 导出时保留原单元格的日期、时间数值及显示格式。 */
   function exportResult(format:TableFormat){
-    const cells:ExportDates['cells']=[]
+    const cells:ExportDates['cells']=[...(current.dateCells??[])]
     if(display)current.rows.forEach((row,i)=>{
       if(!i)return
       row.forEach((cell,c)=>{
@@ -181,7 +210,8 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
     saveLock.current = true
     setSaving(true)
     try {
-      await onSave(next,output)
+      await onSave(next,output,stagedFile)
+      setStagedFile(undefined)
       setPreview(undefined); setEditor(null); setError('')
     } catch(e) { setError(e instanceof Error ? e.message : '保存失败，请重试。') }
     finally { saveLock.current = false; setSaving(false) }
@@ -260,7 +290,8 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
       {tool && modes[tool] && <label>{tool==='group'?'统计方式':tool==='split'?'分隔符':'方式'}<select
         value={isContactCheck(q.action) ? q.action : q.mode} onChange={e=>{
           const mode=e.target.value
-          patch(isContactCheck(mode) ? {action:mode,mode:''} : {action:tool,mode,...(tool==='split' && {outputNames:undefined})})
+          patch(isContactCheck(mode) ? {action:mode,mode:''} : {action:tool,mode,...(tool==='split' && {outputNames:undefined}),
+            ...(tool==='tables' && mode==='match' && other?.mergeOwnerId && {sheet:otherSheets.find(s=>!s.mergeOwnerId)?.id??''})})
         }}>
         {modes[tool].map(([key,text])=><option key={key} value={key}>{text}</option>)}</select></label>}
       {q.action==='split' && <>
@@ -279,8 +310,13 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
       {q.action==='replace' && <label>替换为<input value={q.extra} onChange={e=>patch({extra:e.target.value})}/></label>}
       {q.action==='group' && q.mode==='sum' && <label>求和列<select value={q.value} onChange={e=>patch({value:e.target.value})}>{choices(names)}</select></label>}
       {q.action==='tables' && <><label>另一张表<select value={q.sheet} onChange={e=>patch({sheet:e.target.value,value:'',extra:''})}>
-        <option value="">选择工作表</option>{otherSheets.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
-        {!other && <span>请导入含两张工作表的工作簿。</span>}
+        <option value="">选择工作表</option>{otherSheets.filter(s=>q.mode==='append' || !s.mergeOwnerId).map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+        {q.mode==='append' && mergeOwnerId && <>
+          <input ref={fileInput} type="file" accept=".xlsx,.xls,.csv" aria-label="选择追加文件" hidden
+            onChange={e=>{const file=e.target.files?.[0];e.target.value='';void selectFile(file)}}/>
+          <button type="button" className="secondary" onClick={()=>fileInput.current?.click()}>{reading?'正在读取…':'从文件选择'}</button>
+        </>}
+        {!other && (q.mode!=='append' || !mergeOwnerId) && <span>请导入含两张工作表的工作簿。</span>}
         {q.mode==='match' && <><label>本表匹配列<select value={q.columns[0]??''} onChange={e=>patch({columns:[e.target.value]})}>{choices(names)}</select></label>
           <label>对方匹配列<select value={q.value} onChange={e=>patch({value:e.target.value})}>{choices(otherNames)}</select></label>
           <label>带入字段<select value={q.extra} onChange={e=>patch({extra:e.target.value})}>{choices(otherNames)}</select></label></>}</>}
@@ -291,7 +327,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
         <span>{feedback.passed && <span aria-hidden="true">✓ </span>}{feedback.message}</span>
         {feedback.first!==undefined && <button type="button" onClick={locateChange}>定位首处</button>}
       </div>}
-      <div className="jq-editor-actions"><button className="secondary" onClick={()=>{if(!result && restored?.length)setDismissedDraft(true);setEditor(null);setManual(undefined);setPreview(undefined);setError('')}}>取消</button>
+      <div className="jq-editor-actions"><button className="secondary" onClick={()=>{if(!result && restored?.length)setDismissedDraft(true);setStagedFile(undefined);setEditor(null);setManual(undefined);setPreview(undefined);setError('')}}>取消</button>
         {preview ? <button onClick={applyPreview}>应用</button> : <button onClick={()=>calculate()}>预览</button>}</div>
       </div>
     </fieldset>}
@@ -333,7 +369,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
       }}
       renderCell={(row,column,cell)=>{
         const item=issues.get(row)
-        const text=display?.(visible.sourceRows[row-1],visible.sourceColumns?.[column]??column,cell)??String(cell??'')
+        const text=appendedText.get(row*limits.columns+column)??display?.(visible.sourceRows[row-1],visible.sourceColumns?.[column]??column,cell)??String(cell??'')
         if(q?.action==='manual' && visible.headers[column]===q.columns[0]){
           const original=(checking?.before??manualInput??current).rows[row]?.[column]??null
           return <button className="jq-editable" id={'jq-issue-'+row} onClick={()=>setManual({row,column,id:rowKey(visible,row),original,reason:''})}>{text||'空白'}</button>

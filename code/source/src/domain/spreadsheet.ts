@@ -13,7 +13,7 @@ export type Cell = string | number | boolean | null
 export function importWorkbook(
   bytes: Uint8Array,
   name: string,
-  dateDisplaySheet?: string
+  dateDisplaySheet?: string | true
 ): WorkBook {
   const extension = name.toLowerCase().split('.').at(-1)
   checkFileSize(bytes.length)
@@ -34,7 +34,7 @@ export function importWorkbook(
     type: 'array',
     ...(dateDisplaySheet !== undefined && {
       cellNF: true,
-      sheets: dateDisplaySheet,
+      ...(typeof dateDisplaySheet === 'string' && {sheets:dateDisplaySheet}),
       dateNF: 'yyyy/m/d',
       bookFiles: xlsx,
     }),
@@ -65,10 +65,23 @@ function validateWorkbook(workbook: WorkBook): WorkBook {
 }
 
 /** 保留空行、空值和原始单元格类型读取所选工作表，表名无效时中止。 */
-export function readWorksheet(workbook: WorkBook, name: string): Cell[][] {
+export function readWorksheet(workbook: WorkBook, name: string, preserveSerials = false): Cell[][] {
   const sheet = workbook.Sheets[name]
   if (!sheet) throw new Error('找不到该工作表。')
-  return utils.sheet_to_json<Cell[]>(sheet, { header: 1, raw: true, defval: null, blankrows: true })
+  const rows = utils.sheet_to_json<Cell[]>(sheet, { header: 1, raw: true, defval: null, blankrows: true })
+  if (preserveSerials && sheet['!ref']) {
+    const start = utils.decode_range(sheet['!ref']).s
+    // SheetJS 在读取带日期格式的数字时会生成 Date，保留原数值供排序、计算和导出。
+    for (const [r, row] of rows.entries()) {
+      for (const [c, value] of row.entries()) {
+        if (typeof value === 'object' && value !== null) {
+          const original = sheet[utils.encode_cell({ r: start.r + r, c: start.c + c })]
+          if (original?.t === 'n') row[c] = original.v
+        }
+      }
+    }
+  }
+  return rows
 }
 
 type DateDisplay = { value: number; text: string; format:string }
@@ -147,6 +160,11 @@ export function worksheetDateEntries(
     // A restored project can still use its saved rows if source formatting is unavailable.
     return undefined
   }
+  return workbookDateEntries(workbook,sheetName)
+}
+
+/** 从已解析的工作簿取出日期格式，跨文件追加时所有工作表共用一次解析。 */
+export function workbookDateEntries(workbook: WorkBook, sheetName: string) {
   const sheet = workbook.Sheets[sheetName]
   if (!sheet?.['!ref']) return undefined
 

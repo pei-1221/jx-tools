@@ -9,6 +9,7 @@ import { validateCleaningSteps } from './validation.ts'
 import type { CleaningStep } from './types.ts'
 import { compileFormula, numeric } from './arithmetic.ts'
 
+import { appendWorksheet, carryDateCells } from './append-worksheet.ts'
 import { delimiters, splitColumn } from './split-column.ts'
 
 export const queryLabels = {
@@ -27,7 +28,7 @@ export type Query = {
   rules?:CleaningStep[]; review?: boolean; decisions?: Decision[]; keepRows?: {key:string;id:number}[]
   action: Action; columns: string[]; mode: string; value: string; target: string; extra: string; sheet: string
 }
-export type Grid = { sourceColumns?:number[]; rows: Cell[][]; sourceRows: number[]; headers: string[] }
+export type Grid = { dateCells?:DataVersion['dateCells']; sourceColumns?:number[]; rows: Cell[][]; sourceRows: number[]; headers: string[] }
 
 /** 为同名及空白表头分配可稳定引用的名称，保留原表头用于导出。 */
 export function gridOf(data: DataVersion): Grid {
@@ -37,7 +38,7 @@ export function gridOf(data: DataVersion): Grid {
   const mapping = config?.sourceColumns
   const valid = Array.isArray(mapping) && mapping.length === headers.length &&
     mapping.every(c => Number.isInteger(c) && c >= -1 && c < limits.columns)
-  return { ...(valid ? {sourceColumns:mapping as number[]} : {}), rows, headers, sourceRows: data.sourceRows.slice(0, rows.length - 1) }
+  return { ...(data.dateCells && {dateCells:data.dateCells}), ...(valid ? {sourceColumns:mapping as number[]} : {}), rows, headers, sourceRows: data.sourceRows.slice(0, rows.length - 1) }
 }
 
 /** 为原始及改名后的表头生成一致的引用名称。 */
@@ -61,6 +62,13 @@ function atRow<T>(index: number, fn: () => T): T {
 
 /** 在完整数据上执行一步，结构变换沿用项目原有的行列及容量限制。 */
 export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date1904: boolean, review?:Review): Grid {
+  const result = executeQuery(grid,q,sources,date1904,review)
+  if (!grid.dateCells?.length || (q.action==='tables' && q.mode==='append')) return result
+  return {...result,dateCells:carryDateCells(grid,result,q)}
+}
+
+/** 执行清洗计算；外部工作簿的日期位置由调用方随结果更新。 */
+function executeQuery(grid: Grid, q: Query, sources: DataVersion[], date1904:boolean, review?:Review): Grid {
   const { headers, rows, sourceRows } = grid
   const data = rows.slice(1), head = rows[0] ?? []
   const columns = q.columns.map(name => {
@@ -95,13 +103,7 @@ export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date190
     const source = sources.find(s => s.id === q.sheet)
     if (!source) throw new Error('请选择项目中的另一张工作表。')
     const other = gridOf(source)
-    if (q.mode === 'append') {
-      const order = headers.map(h => other.headers.indexOf(h))
-      if (order.includes(-1) || headers.length !== other.headers.length) throw new Error('追加时两张表的字段名必须一致，排列顺序可以不同。')
-      checkTableShape(rows.length + other.rows.length - 1, headers.length, '追加结果')
-      const added = other.rows.slice(1).map(row => order.map(i => row[i] ?? null))
-      return { ...grid, rows: [...rows, ...added], sourceRows: [...sourceRows, ...added.map(() => 0)] }
-    }
+    if (q.mode === 'append') return appendWorksheet(grid,other,source,date1904)
     const match = other.headers.indexOf(q.value), field = other.headers.indexOf(q.extra)
     if (c === undefined || match < 0 || field < 0) throw new Error('请选择两表匹配列和带入列。')
     const lookup = new Map<Cell, Cell>()

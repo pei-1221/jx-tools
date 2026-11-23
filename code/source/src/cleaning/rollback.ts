@@ -35,7 +35,7 @@ export function planCleaningRollback(project: Project, targetId: string) {
   const tableSteps=queryHistory(target)
   if(tableSteps && target.parentId){
     const parent=versionById(project,target.parentId)
-    const restored=replayQuery(parent,tableSteps,moduleVersions(project,'cleaning'))
+    const restored=replayQuery(parent,tableSteps,project.versions.filter(v=>v.kind==='source'))
     if(JSON.stringify(restored.rows)!==JSON.stringify(dataRows(target)) || JSON.stringify(restored.sourceRows)!==JSON.stringify(target.sourceRows))
       throw new Error('保存的步骤与选定版本不一致，无法回退。')
     const bound=bindVersion(project,'cleaning',parent.id)

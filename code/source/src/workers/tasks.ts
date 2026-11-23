@@ -8,7 +8,7 @@ import { checkFileSize } from '../domain/resource-limits.ts'
 import { inspectBulk } from '../domain/attendance-bulk.ts'
 
 export type Inputs = {
-  create: { file: File; tool: Tool }
+  create: { file: File; tool: Tool; mergeOwnerId?:string }
   prepare: { project: ProjectSnapshot }
   validate: { project: ProjectSnapshot }
   export: { rows: Cell[][]; name: string; format: TableFormat; dates?:ExportDates }
@@ -38,7 +38,7 @@ export async function executeTask(job: Request): Promise<Outputs[keyof Outputs]>
   switch (job.kind) {
     case 'create': {
       checkFileSize(job.input.file.size)
-      return createProject(new Uint8Array(await job.input.file.arrayBuffer()), job.input.file.name, job.input.tool)
+      return createProject(new Uint8Array(await job.input.file.arrayBuffer()), job.input.file.name, job.input.tool, job.input.mergeOwnerId)
     }
     case 'prepare': validateProject(job.input.project); return migrateProject(job.input.project)
     case 'validate': validateProject(job.input.project); return true

@@ -16,6 +16,7 @@ import { useLocalProject } from './useLocalProject'
 import { attendanceExportName } from './domain/attendance-export'
 import { fileDownloads, saveDownload } from './project-ui/file-downloads'
 import { useDataTask } from './workers/useDataTask'
+import {attachMergeFile} from './cleaning/append-worksheet'
 import { dataTask } from './workers/client'
 import { upgradeReviewState } from './domain/review-state'
 import type { Cell, TableFormat } from './domain/spreadsheet'
@@ -605,15 +606,17 @@ export function ImportCheck({
         <div className="tool-content">
           {tool==='cleaning' && workInput && <QueryWorkbench key={[project.id,input.id,workInput.id,selectedResult?.id,replayTarget?.id,cleaningSession].join(':')}
             input={workInput} result={editableResult} restored={restored}
-            fileName={inputFileName} sourceBytes={inputSource?.bytes} sheets={originalSheets} busy={busy || saving}
+            fileName={inputFileName} sourceBytes={inputSource?.bytes} mergeOwnerId={inputSource?.id} sheets={[...originalSheets,...project.versions.filter(v=>v.kind==='source' && v.mergeOwnerId && v.mergeOwnerId===inputSource?.id)]} busy={busy || saving}
             recovery={fromAttendance && <button className="secondary" disabled={busy || saving}
               onClick={()=>move('attendance',(selectedResult??input).id)}>返回考勤核对</button>}
-            onSave={(tableSteps, output) => store.transact(current => {
+            onSave={(tableSteps, output, file) => store.transact(current => {
               if (current.id!==project.id || current.revision !== project.revision || current.modules.cleaning.inputId !== input.id)
                 throw new Error('当前项目已变化，请重新预览。')
               const version = resultVersion(workInput, 'cleaning', output.rows, 'cleaning', {tableSteps,sourceColumns:output.sourceColumns}, '表格工作台')
               version.sourceRows = output.sourceRows
-              return {...current, lastTool:'cleaning', versions:[...current.versions,version], modules:{
+              if(output.dateCells?.length)version.dateCells=output.dateCells
+              const merged=attachMergeFile(current,file,tableSteps)
+              return {...merged, lastTool:'cleaning', versions:[...merged.versions,version], modules:{
                 ...current.modules, cleaning:{...current.modules.cleaning,inputId:workInput.id,resultId:version.id,
                   pipeline:undefined,replayVersionId:undefined,redoId:undefined,draft:undefined}
               }}

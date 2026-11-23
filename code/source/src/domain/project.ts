@@ -1,7 +1,7 @@
 import type { CleaningStep } from '../cleaning/types.ts'
 import type { AttendanceWorkspace } from './attendance-workbench/types.ts'
-import { importWorkbook, readWorksheet } from './spreadsheet.ts'
-import type { Cell } from './spreadsheet.ts'
+import { importWorkbook, readWorksheet, workbookDateEntries } from './spreadsheet.ts'
+import type { Cell, ExportDates } from './spreadsheet.ts'
 
 export type Tool = 'cleaning' | 'statistics' | 'chart' | 'attendance'
 export const toolNames: Record<Tool, string> = {
@@ -20,6 +20,8 @@ export type LegacyProject = {
 }
 
 export type DataVersion = {
+  mergeOwnerId?: string
+  dateCells?: ExportDates['cells']
   id: string
   label: string
   sheetName: string
@@ -181,15 +183,22 @@ export function defaultAttendance(data: DataVersion): AttendanceState {
 }
 
 /** 创建项目并登记初始数据版本。 */
-export function createProject(bytes: Uint8Array, fileName: string, tool: Tool): Project {
+export function createProject(bytes: Uint8Array, fileName: string, tool: Tool, mergeOwnerId?:string): Project {
   const sourceId = crypto.randomUUID()
-  const workbook = importWorkbook(bytes, fileName)
+  const workbook = importWorkbook(bytes, fileName, mergeOwnerId ? true : undefined)
   if (!workbook.SheetNames.length) throw new Error('文件中没有可用工作表。')
   const versions: DataVersion[] = workbook.SheetNames.map(/* 转换 SheetNames 中的每一项，从指定工作表读取单元格行列，生成随机标识。 */ (sheetName) => {
-    const rows = readWorksheet(workbook, sheetName)
+    const rows = readWorksheet(workbook, sheetName, !!mergeOwnerId)
+    const dateCells: ExportDates['cells'] = []
+    if (mergeOwnerId && /\.xlsx?$/i.test(fileName)) {
+      for (const [col, entries] of workbookDateEntries(workbook,sheetName)?.dates ?? [])
+        for (const [row, cell] of entries)
+          if (row > 1) dateCells.push([row-1,col,cell.format,cell.text])
+    }
     return {
+      ...(mergeOwnerId && {mergeOwnerId}), ...(dateCells.length && {dateCells}),
       id: crypto.randomUUID(),
-      label: sheetName + ' · 原始数据',
+      label: mergeOwnerId ? fileName + ' · ' + sheetName : sheetName + ' · 原始数据',
       sheetName,
       kind: 'source',
       sourceId,
