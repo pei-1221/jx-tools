@@ -110,3 +110,9 @@
 .jq-workbench td.jq-changed:focus {outline:2px solid #326ac4;outline-offset:-2px}
 .jq-workbench tr.jq-added-row td {background:#edf4ff}
 .jq-workbench tr.jq-added-row td:first-child {box-shadow:inset 3px 0 #3975d9}
+
+.jq-fields > .jq-keep-original {display:inline-flex;align-items:center;gap:6px;min-height:36px}
+.jq-fields > .jq-keep-original > input {height:16px;width:16px;margin:0}
+.jq-workbench td.jq-split-result,.jq-workbench .jq-split-heading {background:#e6f0ff}
+.jq-split-heading {display:flex;align-items:center;padding:5px 12px;box-sizing:border-box;min-height:46px}
+.jq-split-heading input {width:100%;min-width:6em;box-sizing:border-box;height:32px;padding:0 8px;border:1px solid #bdc9d7;border-radius:4px;color:inherit;background:white;font:inherit}

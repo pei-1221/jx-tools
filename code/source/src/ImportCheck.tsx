@@ -611,7 +611,7 @@ export function ImportCheck({
             onSave={(tableSteps, output) => store.transact(current => {
               if (current.id!==project.id || current.revision !== project.revision || current.modules.cleaning.inputId !== input.id)
                 throw new Error('当前项目已变化，请重新预览。')
-              const version = resultVersion(workInput, 'cleaning', output.rows, 'cleaning', {tableSteps}, '表格工作台')
+              const version = resultVersion(workInput, 'cleaning', output.rows, 'cleaning', {tableSteps,sourceColumns:output.sourceColumns}, '表格工作台')
               version.sourceRows = output.sourceRows
               return {...current, lastTool:'cleaning', versions:[...current.versions,version], modules:{
                 ...current.modules, cleaning:{...current.modules.cleaning,inputId:workInput.id,resultId:version.id,

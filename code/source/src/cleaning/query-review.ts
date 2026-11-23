@@ -18,7 +18,8 @@ export function rowKey(grid: Grid, row: number) {
 /** 只在可追溯到工作簿时显示原表坐标。 */
 export function address(grid: Grid, row: number, col: number, origin?: {r:number;c:number}, sourceWidth = Infinity) {
   const source = grid.sourceRows[row-1]
-  return source && origin && col < sourceWidth ? utils.encode_cell({r:source-1+origin.r,c:col+origin.c}) : '结果 '+utils.encode_cell({r:row,c:col})
+  const original = grid.sourceColumns?.[col] ?? col
+  return source && origin && original >= 0 && original < sourceWidth ? utils.encode_cell({r:source-1+origin.r,c:original+origin.c}) : '结果 '+utils.encode_cell({r:row,c:col})
 }
 
 /** 对原值或用户输入使用同一个校验器；仅检查的字段保持原始格式。 */

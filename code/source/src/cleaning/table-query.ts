@@ -9,10 +9,12 @@ import { validateCleaningSteps } from './validation.ts'
 import type { CleaningStep } from './types.ts'
 import { compileFormula, numeric } from './arithmetic.ts'
 
+import { delimiters, splitColumn } from './split-column.ts'
+
 export const queryLabels = {
   saved:'已保存的清洗规则',collapseSpaces:'合并连续空格',removeSpaces:'删除全部空格',invisible:'清除不可见字符',
   upper:'转为大写',lower:'转为小写',halfWidth:'转为半角',fullWidth:'转为全角',
-  fillDown:'向下填充',fillUp:'向上填充',fillValue:'填入指定值',
+  split:'拆分列',fillDown:'向下填充',fillUp:'向上填充',fillValue:'填入指定值',
   percent:'百分比转数值',time:'统一时间格式',removeEmptyRows:'删除完全空白行',markDuplicates:'标记重复记录',
   formatPhone:'整理手机号',formatCertificate:'整理证件号',formatEmail:'整理邮箱',manual:'修正单元格',
   required:'检查必填',phone:'检查手机号',certificate:'检查身份证号',email:'检查邮箱',rename:'修改列名',filter: '筛选', sort: '排序', trim: '去除首尾空格', replace: '替换值', type: '转换类型',
@@ -21,16 +23,21 @@ export const queryLabels = {
 } as const
 export type Action = keyof typeof queryLabels
 export type Query = {
+  keepOriginal?:boolean; outputNames?:string[]
   rules?:CleaningStep[]; review?: boolean; decisions?: Decision[]; keepRows?: {key:string;id:number}[]
   action: Action; columns: string[]; mode: string; value: string; target: string; extra: string; sheet: string
 }
-export type Grid = { rows: Cell[][]; sourceRows: number[]; headers: string[] }
+export type Grid = { sourceColumns?:number[]; rows: Cell[][]; sourceRows: number[]; headers: string[] }
 
 /** 为同名及空白表头分配可稳定引用的名称，保留原表头用于导出。 */
 export function gridOf(data: DataVersion): Grid {
   const rows = dataRows(data)
   const headers=columnNames(rows[0]??[])
-  return { rows, headers, sourceRows: data.sourceRows.slice(0, rows.length - 1) }
+  const config = data.operation?.config as {sourceColumns?:unknown} | undefined
+  const mapping = config?.sourceColumns
+  const valid = Array.isArray(mapping) && mapping.length === headers.length &&
+    mapping.every(c => Number.isInteger(c) && c >= -1 && c < limits.columns)
+  return { ...(valid ? {sourceColumns:mapping as number[]} : {}), rows, headers, sourceRows: data.sourceRows.slice(0, rows.length - 1) }
 }
 
 /** 为原始及改名后的表头生成一致的引用名称。 */
@@ -67,13 +74,13 @@ export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date190
   const key = (r: Cell[]) => JSON.stringify(columns.map(i => r[i] ?? null))
   const indices = data.map((_, i) => i)
   function select(order: number[]): Grid {
-    return { headers, rows: [head, ...order.map(i => data[i])], sourceRows: order.map(i => sourceRows[i]) }
+    return { ...grid, rows: [head, ...order.map(i => data[i])], sourceRows: order.map(i => sourceRows[i]) }
   }
   function append(name: string, calc: (row: Cell[]) => Cell): Grid {
     const title = name.trim()
     if (!title || headers.includes(title)) throw new Error('请填写未使用的新列名。')
     checkTableShape(rows.length, headers.length + 1, '结果')
-    return { headers: [...headers, title], sourceRows, rows: [[...head, title], ...data.map((row, i) => {
+    return { sourceColumns:[...(grid.sourceColumns ?? headers.map((_,i)=>i)),-1], headers: [...headers, title], sourceRows, rows: [[...head, title], ...data.map((row, i) => {
       const value = atRow(i, () => calc(row))
       if (typeof value === 'string' && value.length > limits.textLength) throw new Error('合并内容超过单元格长度上限。')
       return [...Array.from({ length: headers.length }, (_, j) => row[j] ?? null), value]
@@ -81,7 +88,7 @@ export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date190
   }
   if (q.action === 'saved') {
     const result=runCleaning({rows,sourceRows,date1904},q.rules??[],true)
-    return {headers:columnNames(result.rows[0]),rows:result.rows,sourceRows:result.sourceRows}
+    return {...grid, ...(grid.sourceColumns && {sourceColumns:result.rows[0].map((_,i)=>grid.sourceColumns?.[i] ?? -1)}),headers:columnNames(result.rows[0]),rows:result.rows,sourceRows:result.sourceRows}
   }
   if (q.action === 'formula') return append(q.target, compileFormula(q.value, headers))
   if (q.action === 'tables') {
@@ -93,7 +100,7 @@ export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date190
       if (order.includes(-1) || headers.length !== other.headers.length) throw new Error('追加时两张表的字段名必须一致，排列顺序可以不同。')
       checkTableShape(rows.length + other.rows.length - 1, headers.length, '追加结果')
       const added = other.rows.slice(1).map(row => order.map(i => row[i] ?? null))
-      return { headers, rows: [...rows, ...added], sourceRows: [...sourceRows, ...added.map(() => 0)] }
+      return { ...grid, rows: [...rows, ...added], sourceRows: [...sourceRows, ...added.map(() => 0)] }
     }
     const match = other.headers.indexOf(q.value), field = other.headers.indexOf(q.extra)
     if (c === undefined || match < 0 || field < 0) throw new Error('请选择两表匹配列和带入列。')
@@ -117,6 +124,16 @@ export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date190
     if (columns.length < 2) throw new Error('请至少选择两列。')
   }
   switch (q.action) {
+    case 'split': {
+      const output = splitColumn(grid,q,c)
+      // 位置变化后，空白及重名表头的引用与重新打开项目时保持一致。
+      const resolved = columnNames(output.rows[0])
+      const start = c + Number(q.keepOriginal !== false)
+      const count = resolved.length - headers.length + Number(q.keepOriginal === false)
+      if (resolved.slice(start,start+count).some((name,i)=>name!==output.headers[start+i]))
+        throw new Error('结果列名与已有字段冲突。')
+      return {...output,headers:resolved}
+    }
     case 'fillDown':
     case 'fillUp':
     case 'fillValue': {
@@ -185,7 +202,7 @@ export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date190
       })
       const names = [...q.columns, label]
       checkTableShape(groups.size + 1, names.length, '汇总结果')
-      return { headers:names, rows:[names, ...groups.values()], sourceRows:Array(groups.size).fill(0) }
+      return { sourceColumns:names.map(()=>-1), headers:names, rows:[names, ...groups.values()], sourceRows:Array(groups.size).fill(0) }
     }
     case 'required': case 'phone': case 'certificate': case 'email':
     case 'amount': case 'number': case 'round': case 'date':
@@ -217,12 +234,17 @@ export function replayQuery(source: DataVersion, plan: Query[], sources: DataVer
 export function validateQueryPlan(plan: unknown): asserts plan is Query[] {
   if (!Array.isArray(plan) || plan.length > 40) throw new Error('清洗步骤格式无效。')
   const modes: Record<string,string[]> = {
-    round:['0','1','2','3','4','5','6'], date:['YYYY-MM-DD','YYYY/MM/DD','YYYY年MM月DD日'],
+    split:Object.keys(delimiters), round:['0','1','2','3','4','5','6'], date:['YYYY-MM-DD','YYYY/MM/DD','YYYY年MM月DD日'],
     time:['HH:mm:ss','HH:mm'],formatPhone:['local','international','generic'],formatCertificate:['cn','generic'],
     type:['text','number','date'], sort:['asc','desc'], filter:['equals','contains','empty'],
     group:['sum','count'], tables:['append','match'],
   }
   for (const step of plan) {
+    if (step?.action === 'split' && (
+      (step.keepOriginal !== undefined && typeof step.keepOriginal !== 'boolean') ||
+      (step.outputNames !== undefined && (!Array.isArray(step.outputNames) || step.outputNames.length > limits.columns ||
+        !step.outputNames.every((name:unknown) => typeof name === 'string' && !!name.trim() && name.length <= limits.textLength))) ||
+      step.columns?.length !== 1)) throw new Error('已保存的拆分列配置无效。')
     if(step?.action==='saved')validateCleaningSteps(step.rules,limits.columns,limits.dataRows)
     if (!step || typeof step.action !== 'string' || !Object.hasOwn(queryLabels,step.action) ||
         !validReview(step) || !Array.isArray(step.columns) || step.columns.length > limits.columns ||

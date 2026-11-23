@@ -23,6 +23,7 @@ const immediatePreview = new Set<Action>([
   'distinct','removeEmptyRows','fillDown','fillUp',
 ])
 const modes: Partial<Record<Action, [string,string][]>> = {
+  split:[['slash','斜杠 /'],['comma','逗号 ,'],['chineseComma','中文逗号 ，'],['semicolon','分号 ;'],['space','空格'],['tab','制表符'],['custom','自定义']],
   time:[['HH:mm:ss','时:分:秒'],['HH:mm','时:分']],
   formatPhone:[['local','大陆手机号'],['international','带 +86'],['generic','仅整理分隔符'],['phone','仅检查大陆手机号']],
   formatCertificate:[['cn','居民身份证'],['generic','通用证件'],['certificate','仅检查居民身份证']],
@@ -163,8 +164,8 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
     if(display)current.rows.forEach((row,i)=>{
       if(!i)return
       row.forEach((cell,c)=>{
-        const src=current.sourceRows[i-1],pattern=display.format(src,c,cell)
-        if(pattern)cells.push([i,c,pattern,display(src,c,cell)!])
+        const src=current.sourceRows[i-1],original=current.sourceColumns?.[c] ?? c,pattern=display.format(src,original,cell)
+        if(pattern)cells.push([i,c,pattern,display(src,original,cell)!])
       })
     })
     onExport(current.rows,format,cells.length?{date1904:input.date1904,cells}:undefined)
@@ -195,6 +196,10 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
   const q = editor?.q, names = editor?.headers ?? []
   const tool = q && (isContactCheck(q.action) ? contactTools[q.action] : q.action)
   const feedback = useMemo(()=>checking && preview && q ? previewFeedback(checking.before,preview,q,checking) : undefined,[checking,preview,q])
+  const splitStart = q?.action === 'split' && preview && checking
+    ? checking.before.headers.indexOf(q.columns[0]) + Number(q.keepOriginal !== false) : -1
+  const splitWidth = splitStart >= 0 && preview && checking
+    ? preview.headers.length - checking.before.headers.length + Number(q?.keepOriginal === false) : 0
   const firstChange = useRef<HTMLTableCellElement | null>(null)
   function locateChange(){
     if(!feedback?.first)return
@@ -252,12 +257,17 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
             onChange={e => patch({columns:e.target.checked ? [...q.columns,name] : q.columns.filter(n => n!==name)})}/>{name}</label>)}
         </WorkbenchPopover>
       </div>}
-      {tool && modes[tool] && <label>{tool==='group'?'统计方式':'方式'}<select
+      {tool && modes[tool] && <label>{tool==='group'?'统计方式':tool==='split'?'分隔符':'方式'}<select
         value={isContactCheck(q.action) ? q.action : q.mode} onChange={e=>{
           const mode=e.target.value
-          patch(isContactCheck(mode) ? {action:mode,mode:''} : {action:tool,mode})
+          patch(isContactCheck(mode) ? {action:mode,mode:''} : {action:tool,mode,...(tool==='split' && {outputNames:undefined})})
         }}>
         {modes[tool].map(([key,text])=><option key={key} value={key}>{text}</option>)}</select></label>}
+      {q.action==='split' && <>
+        {q.mode==='custom' && <label>自定义分隔符<input value={q.value} onChange={e=>patch({value:e.target.value,outputNames:undefined})}/></label>}
+        <label className="jq-keep-original"><input type="checkbox" checked={q.keepOriginal!==false}
+          onChange={e=>patch({keepOriginal:e.target.checked})}/>保留原列</label>
+      </>}
       {q.action==='formula' && <><div className="jq-formula">
         <select aria-label="插入字段" value="" onChange={e=>patch({value:q.value+'['+e.target.value.replaceAll(']',']]')+']'})}>
           <option value="">插入字段</option>{names.map(name=><option key={name}>{name}</option>)}</select>
@@ -311,18 +321,19 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
       rowClass={row=>peers.has(row)?'jq-duplicate-row':feedback?.appendedFrom && row>=feedback.appendedFrom?'jq-added-row':undefined}
       cellProps={(row,column)=>{
         if(!checking || !q || !feedback)return
+        if(splitStart>=0 && column>=splitStart && column<splitStart+splitWidth)return {className:'jq-split-result'}
         const next=visible.rows[row][column]??null
         if(feedback.marked && column===feedback.header && next==='重复')return {className:'jq-changed'}
         if(column!==feedback.column)return
         const original=checking.before.rows[row][column]??null
         if(next===original)return
         const source=visible.sourceRows[row-1]
-        const title=changeDescription(original,next,q.action,display?.(source,column,original),display?.(source,column,next))
+        const title=changeDescription(original,next,q.action,display?.(source,visible.sourceColumns?.[column]??column,original),display?.(source,visible.sourceColumns?.[column]??column,next))
         return {className:'jq-changed',title,tabIndex:0,ref:row===feedback.first?firstChange:undefined}
       }}
       renderCell={(row,column,cell)=>{
         const item=issues.get(row)
-        const text=display?.(visible.sourceRows[row-1],column,cell)??String(cell??'')
+        const text=display?.(visible.sourceRows[row-1],visible.sourceColumns?.[column]??column,cell)??String(cell??'')
         if(q?.action==='manual' && visible.headers[column]===q.columns[0]){
           const original=(checking?.before??manualInput??current).rows[row]?.[column]??null
           return <button className="jq-editable" id={'jq-issue-'+row} onClick={()=>setManual({row,column,id:rowKey(visible,row),original,reason:''})}>{text||'空白'}</button>
@@ -330,6 +341,17 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
         if(!item || item.column!==column)return text
         return <button id={'jq-issue-'+row} className="jq-issue-cell" onClick={()=>locate(checking!.issues.indexOf(item))}>{text||'空白'} <span>✎</span></button>
       }} renderHeader={(i,cell)=>{
+      if(editor && preview && splitStart>=0 && i>=splitStart && i<splitStart+splitWidth){
+        const offset=i-splitStart
+        const titles=editor.q.outputNames ?? preview.headers.slice(splitStart,splitStart+splitWidth)
+        return <div className="jq-split-result jq-split-heading"><input aria-label={'第 '+(offset+1)+' 个结果列名'}
+          disabled={locked} value={titles[offset]} onChange={e=>{
+            const outputNames=[...titles]
+            outputNames[offset]=e.target.value
+            setEditor({...editor,q:{...editor.q,outputNames}})
+            setError('')
+          }}/></div>
+      }
       const label = visible.headers[i]
       const raw = String(cell ?? '').trim()
       const warning = !raw ? '表头为空' : visible.rows[0].some((v,j)=>j!==i && String(v??'').trim()===raw) ? '表头重名' : ''

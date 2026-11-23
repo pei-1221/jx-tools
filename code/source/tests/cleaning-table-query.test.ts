@@ -99,3 +99,50 @@ void test('指定值保留前导零，只覆盖空格、空串和缺失单元格
     assert.deepEqual(replayQuery(blank,[step(action,{columns:['部门']})],[]).rows,blank.rows)
   }
 })
+
+void test('按分隔符拆分列，保留首尾和中间空段、不同段数及前导零', () => {
+  const source:DataVersion = {...input, rows:[['单号','地区','金额'],['A','华东/上海/浦东',1200],
+    ['B','华东//浦东',860],['C','/北京/',0],['D','001',20],['E'],['F',false,8]],
+    sourceRows:[2,3,4,5,6,7]}
+  const split=step('split',{columns:['地区'],mode:'slash',outputNames:['大区','城市','区县']})
+  const result=replayQuery(source,[split],[])
+  assert.deepEqual(result.headers,['单号','地区','大区','城市','区县','金额'])
+  assert.deepEqual(result.rows.slice(1).map(r=>r.slice(2,5)),[
+    ['华东','上海','浦东'],['华东',null,'浦东'],[null,'北京',null],['001',null,null],[null,null,null],[false,null,null]])
+  assert.deepEqual(result.sourceColumns,[0,1,-1,-1,-1,2])
+  assert.deepEqual(result.sourceRows,source.sourceRows)
+  assert.equal(source.rows[2][1],'华东//浦东')
+  const replaced=replayQuery(source,[{...split,keepOriginal:false},step('sort',{columns:['金额'],mode:'desc'})],[])
+  assert.deepEqual(replaced.headers,['单号','大区','城市','区县','金额'])
+  assert.deepEqual(replaced.sourceColumns,[0,-1,-1,-1,2])
+  assert.equal(replaced.rows[1][4],1200)
+})
+
+void test('自定义分隔符按字面值匹配，整表决定宽度，默认列名避让已有字段', () => {
+  const rows=[['地区','地区.1'],...Array.from({length:21},()=>['华东']),['001.*02.*03']]
+  const source:DataVersion={...input,rows,sourceRows:rows.slice(1).map((_,i)=>i+2)}
+  const split=step('split',{columns:['地区'],mode:'custom',value:'.*'})
+  const result=replayQuery(source,[split],[])
+  assert.deepEqual(result.headers,['地区','地区.1 (2)','地区.2','地区.3','地区.1'])
+  assert.deepEqual(result.rows.at(-1)?.slice(1,4),['001','02','03'])
+  for(const outputNames of [['地区','城市','区县'],['大区','城市',' 城市 '],['大区','','区县'],['大区']]){
+    assert.throws(()=>replayQuery(source,[{...split,outputNames}],[]),/列名|配置/)
+  }
+  assert.throws(()=>replayQuery(source,[{...split,value:''}],[]),/分隔符/)
+  assert.throws(()=>replayQuery(source,[{...split,value:'#'}],[]),/没有找到/)
+  const wide:DataVersion={...source,rows:[['地区'],['/'.repeat(256)]],sourceRows:[2]}
+  assert.throws(()=>replayQuery(wide,[{...split,mode:'slash'}],[]),/上限/)
+})
+
+void test('拆分后的时间来源列和异常地址在保存恢复、排序后仍指向原列', async () => {
+  const {address}=await import('../src/cleaning/query-review.ts')
+  const source:DataVersion={...input,rows:[['地区','交易时间'],['华东/上海',0.375]],sourceRows:[2]}
+  const split=step('split',{columns:['地区'],mode:'slash',outputNames:['大区','城市']})
+  const output=replayQuery(source,[split],[])
+  const reopened=gridOf({...source,rows:output.rows,operation:{module:'cleaning',config:{tableSteps:[split],sourceColumns:output.sourceColumns},reason:'表格工作台'}})
+  assert.deepEqual(reopened,output)
+  assert.equal(reopened.rows[1][3],0.375)
+  assert.equal(reopened.sourceColumns?.[3],1)
+  assert.equal(address(reopened,1,3,{r:0,c:0},2),'B2')
+  assert.equal(address(reopened,1,1,{r:0,c:0},2),'结果 B2')
+})
