@@ -7,6 +7,7 @@ import type { Panel, Side } from './menu-placement'
 
 type Entry = Action | {label:string; items:Entry[]}
 const entries = (rename:boolean):Entry[] => ['filter','sort','replace','distinct',
+  {label:'填充空值',items:['fillDown','fillUp','fillValue']},
   {label:'文本整理',items:[
     {label:'空格处理',items:['trim','collapseSpaces','removeSpaces']},
     'invisible',{label:'大小写转换',items:['upper','lower']},{label:'全角与半角',items:['halfWidth','fullWidth']},

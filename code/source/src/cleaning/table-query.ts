@@ -12,6 +12,7 @@ import { compileFormula, numeric } from './arithmetic.ts'
 export const queryLabels = {
   saved:'已保存的清洗规则',collapseSpaces:'合并连续空格',removeSpaces:'删除全部空格',invisible:'清除不可见字符',
   upper:'转为大写',lower:'转为小写',halfWidth:'转为半角',fullWidth:'转为全角',
+  fillDown:'向下填充',fillUp:'向上填充',fillValue:'填入指定值',
   percent:'百分比转数值',time:'统一时间格式',removeEmptyRows:'删除完全空白行',markDuplicates:'标记重复记录',
   formatPhone:'整理手机号',formatCertificate:'整理证件号',formatEmail:'整理邮箱',manual:'修正单元格',
   required:'检查必填',phone:'检查手机号',certificate:'检查身份证号',email:'检查邮箱',rename:'修改列名',filter: '筛选', sort: '排序', trim: '去除首尾空格', replace: '替换值', type: '转换类型',
@@ -116,6 +117,28 @@ export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date190
     if (columns.length < 2) throw new Error('请至少选择两列。')
   }
   switch (q.action) {
+    case 'fillDown':
+    case 'fillUp':
+    case 'fillValue': {
+      const fixed = q.action === 'fillValue'
+      if (fixed && !q.value.trim()) throw new Error('请输入填充值。')
+      if (fixed && q.value.length > limits.textLength) throw new Error('填充值超过单元格长度上限。')
+      const output = rows.slice()
+      const upward = q.action === 'fillUp'
+      let donor: Cell = fixed ? q.value : null
+      // 按当前表格顺序跨页查找来源，遇到第一个可用值之前保留原样。
+      for (let i = upward ? rows.length - 1 : 1; i > 0 && i < rows.length; i += upward ? -1 : 1) {
+        const value = rows[i][c]
+        const empty = value == null || (typeof value === 'string' && !value.trim())
+        if (!empty) {
+          if (!fixed) donor = value
+        } else if (donor !== null) {
+          output[i] = rows[i].slice()
+          output[i][c] = donor
+        }
+      }
+      return { ...grid, rows: output }
+    }
     case 'markDuplicates': {
       const counts=new Map<string,number>()
       data.forEach(row=>counts.set(key(row),(counts.get(key(row))??0)+1))

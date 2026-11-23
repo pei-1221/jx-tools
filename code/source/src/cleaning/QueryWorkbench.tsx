@@ -20,7 +20,7 @@ const multi: Action[] = ['combine','unique','formula','group','tables']
 const immediatePreview = new Set<Action>([
   'trim','collapseSpaces','removeSpaces','invisible','upper','lower','halfWidth','fullWidth',
   'amount','number','percent','type','required',
-  'distinct','removeEmptyRows',
+  'distinct','removeEmptyRows','fillDown','fillUp',
 ])
 const modes: Partial<Record<Action, [string,string][]>> = {
   time:[['HH:mm:ss','时:分:秒'],['HH:mm','时:分']],
@@ -265,6 +265,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
         </div><label className="jq-expression">公式<input value={q.value} onChange={e=>patch({value:e.target.value})} placeholder="[数量] * [单价]" /></label></>}
       {(q.action==='replace' || q.action==='combine' || (q.action==='filter' && q.mode!=='empty')) &&
         <label>{q.action==='combine'?'分隔符':q.action==='replace'?'查找文字':'筛选值'}<input value={q.value} onChange={e=>patch({value:e.target.value})}/></label>}
+      {q.action==='fillValue' && <label>填充值（文本）<input value={q.value} onChange={e=>patch({value:e.target.value})}/></label>}
       {q.action==='replace' && <label>替换为<input value={q.extra} onChange={e=>patch({extra:e.target.value})}/></label>}
       {q.action==='group' && q.mode==='sum' && <label>求和列<select value={q.value} onChange={e=>patch({value:e.target.value})}>{choices(names)}</select></label>}
       {q.action==='tables' && <><label>另一张表<select value={q.sheet} onChange={e=>patch({sheet:e.target.value,value:'',extra:''})}>

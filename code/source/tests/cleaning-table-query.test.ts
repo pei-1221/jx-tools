@@ -71,3 +71,31 @@ void test('四舍五入时显式保留文本原值，可在人工修正后转换
   const change=replayQuery(sample,[{...rounding,decisions:[{...decision,value:'3.14'}]}],[])
   assert.deepEqual(change.rows.slice(1),[[3.1],[3.1]])
 })
+
+void test('填充按当前行序跨页，保留空白边界、布尔值和数字类型', () => {
+  const values = [null, 0, ...Array<string>(21).fill(' '), false, '', '采购', null]
+  const source: DataVersion = {...input, rows: [['部门','行号'], ...values.map((v,i) => [v,i])],
+    sourceRows: values.map((_,i) => i + 2)}
+  const run = (action: Action) => replayQuery(source, [step(action, {columns:['部门']})], [])
+  const down = run('fillDown')
+  assert.deepEqual(down.rows.slice(1).map(r => r[0]), [null, ...Array<number>(22).fill(0), false, false, '采购', '采购'])
+  const up = run('fillUp')
+  assert.deepEqual(up.rows.slice(1).map(r => r[0]), [0, 0, ...Array<boolean>(22).fill(false), '采购', '采购', null])
+  const sorted = replayQuery(source, [step('sort', {columns:['行号'],mode:'desc'}), step('fillDown', {columns:['部门']})], [])
+  assert.deepEqual(sorted.rows.slice(1).reverse(), up.rows.slice(1))
+  assert.deepEqual(down.sourceRows, source.sourceRows)
+  assert.deepEqual(down.rows.slice(1).map(r => r[1]), values.map((_,i) => i))
+  assert.deepEqual(source.rows.slice(1).map(r => r[0]), values)
+})
+
+void test('指定值保留前导零，只覆盖空格、空串和缺失单元格', () => {
+  const source: DataVersion = {...input, rows:[['员工','分组'],['甲'],['乙','\t'],['丙',''],['丁',0],['戊',false]],sourceRows:[2,3,4,5,6]}
+  const fill = (value: string) => replayQuery(source, [step('fillValue', {columns:['分组'],value})], [])
+  assert.deepEqual(fill('001').rows.slice(1).map(r => r[1]), ['001','001','001',0,false])
+  assert.throws(() => fill('　 '), /输入填充值/)
+  assert.throws(() => fill('a'.repeat(32768)), /长度上限/)
+  const blank: DataVersion = {...input,rows:[['部门'],[null],[' ']],sourceRows:[2,3]}
+  for (const action of ['fillDown','fillUp'] as const) {
+    assert.deepEqual(replayQuery(blank,[step(action,{columns:['部门']})],[]).rows,blank.rows)
+  }
+})
