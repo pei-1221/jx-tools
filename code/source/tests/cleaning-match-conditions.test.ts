@@ -6,6 +6,7 @@ import { exportWorksheet } from '../src/domain/spreadsheet.ts'
 import { createProject, migrateProject, resultVersion } from '../src/domain/project.ts'
 import { packProject, unpackProject } from '../src/domain/project-package.ts'
 import { attachMergeFile } from '../src/cleaning/append-worksheet.ts'
+import { nextMatchTitle } from '../src/cleaning/match-worksheet.ts'
 import type { Review } from '../src/cleaning/query-review.ts'
 import { applyQuery, gridOf, replayQuery, validateQueryPlan, type Query } from '../src/cleaning/table-query.ts'
 
@@ -82,4 +83,38 @@ void test('日期作为第二个条件时可跨纪年匹配，带入的时间仍
   assert.equal(result.rows[1][3],0.375)
   const book=read(exportWorksheet(result.rows,'结果','xlsx',{date1904:false,cells:result.dateCells!}),{type:'array',cellNF:true})
   assert.equal(book.Sheets['结果'].D2.w,'9:00:00')
+})
+
+void test('一次匹配可按勾选顺序带回多列，可改名，未匹配行的所有带入字段均留空',async()=>{
+  const base=project({流水:main},'流水.xlsx')
+  const extended=orders.map((row,i)=>[...row,['客户名称','甲公司','乙公司'][i],['已付',0,100][i]])
+  const file=project({订单:extended},'订单.xlsx',base.sources![0].id)
+  const step:Query={...match(file.versions[0].id),extra:'',target:'',matchOutputs:[
+    ['客户名称','客户名称'],['项目名称','所属项目'],['已付','已付金额'],
+  ]}
+  const review:Review={issues:[],duplicates:[]}
+  const result=applyQuery(gridOf(base.versions[0]),step,file.versions,false,review)
+  assert.equal(review.matched,2)
+  assert.deepEqual(result.rows.map(r=>r.slice(4)),[
+    ['客户名称','所属项目','已付金额'],['甲公司','装修项目',0],['乙公司','设备项目',100],[null,null,null],
+  ])
+  const attached=attachMergeFile(base,file,[step])
+  const saved=resultVersion(base.versions[0],'cleaning',result.rows,'cleaning',{tableSteps:[step],sourceColumns:result.sourceColumns},'匹配')
+  const restored=migrateProject(await unpackProject(await packProject({...attached,versions:[...attached.versions,saved]})))
+  const config=restored.versions.at(-1)!.operation!.config as {tableSteps:Query[]}
+  assert.deepEqual(replayQuery(restored.versions[0],config.tableSteps,restored.versions).rows,result.rows)
+  const out=read(exportWorksheet(result.rows,'结果'),{type:'array'}).Sheets['结果']
+  assert.deepEqual([out.E2.v,out.F2.v,out.G2.v,out.E4,out.F4,out.G4],['甲公司','装修项目',0,undefined,undefined,undefined])
+})
+
+void test('带入结果列可避开多重同名，重复、缺字段及无效别名不会覆盖主表',()=>{
+  assert.equal(nextMatchTitle('项目',['项目','项目（匹配）']),'项目（匹配 2）')
+  const data=project({流水:main,订单:orders},'同簿.xlsx')
+  const run=(fields:[string,string][])=>replayQuery(data.versions[0],[{...match(data.versions[1].id),matchOutputs:fields}],data.versions)
+  assert.deepEqual(run([['销售单号','订单号（匹配）'],['项目名称','项目名称']]).rows[1].slice(-2),['A01','装修项目'])
+  assert.throws(()=>run([['项目名称','甲'],['项目名称','乙']]),/选择一次/)
+  assert.throws(()=>run([['项目名称','同名'],['销售单号',' 同名 ']]),/新列名/)
+  assert.throws(()=>run([['销售单号','订单号']]),/新列名/)
+  assert.throws(()=>run([['销售单号','  ']]),/新列名/)
+  assert.throws(()=>run([['不存在','新增']]),/带入的字段/)
 })

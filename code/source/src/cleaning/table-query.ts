@@ -25,6 +25,7 @@ export const queryLabels = {
 } as const
 export type Action = keyof typeof queryLabels
 export type Query = {
+  matchOutputs?: [string, string][]
   additionalMatchPairs?: [string, string][]
   keepOriginal?:boolean; outputNames?:string[]
   rules?:CleaningStep[]; review?: boolean; decisions?: Decision[]; keepRows?: {key:string;id:number}[]
@@ -235,6 +236,11 @@ export function validateQueryPlan(plan: unknown): asserts plan is Query[] {
       (step.outputNames !== undefined && (!Array.isArray(step.outputNames) || step.outputNames.length > limits.columns ||
         !step.outputNames.every((name:unknown) => typeof name === 'string' && !!name.trim() && name.length <= limits.textLength))) ||
       step.columns?.length !== 1)) throw new Error('已保存的拆分列配置无效。')
+    if (step?.matchOutputs !== undefined && (step.action !== 'tables' || step.mode !== 'match' ||
+        !Array.isArray(step.matchOutputs) || !step.matchOutputs.length || step.matchOutputs.length > limits.columns ||
+        !step.matchOutputs.every((pair:unknown) => Array.isArray(pair) && pair.length === 2 &&
+          pair.every(name => typeof name === 'string' && name.length <= limits.textLength))))
+      throw new Error('带入字段配置无效。')
     if (step?.additionalMatchPairs !== undefined && (step.action !== 'tables' || step.mode !== 'match' ||
         !Array.isArray(step.additionalMatchPairs) || step.additionalMatchPairs.length >= limits.columns ||
         !step.additionalMatchPairs.every((pair:unknown) => Array.isArray(pair) && pair.length === 2 &&

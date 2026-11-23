@@ -12,7 +12,7 @@ import type { Issue, Review } from './query-review'
 import { WorkbenchPopover } from './WorkbenchPopover'
 import { StepEditor } from './StepEditor'
 import { previewFeedback, changeDescription } from './query-feedback'
-import { matchPairs } from './match-worksheet'
+import { matchPairs, matchOutputs, nextMatchTitle } from './match-worksheet'
 import { ColumnMenu } from './ColumnMenu'
 import { IssueEditor } from './IssueEditor'
 import { useDateDisplay } from './useDateDisplay'
@@ -152,12 +152,12 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     fileRequest.current=request
     setReading(true)
     setStagedFile(undefined)
-    patch({sheet:'',value:'',extra:'',additionalMatchPairs:undefined})
+    patch({sheet:'',value:'',extra:'',matchOutputs:undefined,additionalMatchPairs:undefined})
     try {
       const loaded=await dataTask('create',{file,tool:'cleaning',mergeOwnerId},request.signal)
       if(request.signal.aborted)return
       setStagedFile(loaded)
-      patch({sheet:loaded.versions[0].id,value:'',extra:'',additionalMatchPairs:undefined})
+      patch({sheet:loaded.versions[0].id,value:'',extra:'',matchOutputs:undefined,additionalMatchPairs:undefined})
     } catch(cause) {
       if(!request.signal.aborted)setError(cause instanceof Error?cause.message:'文件读取失败。')
     } finally {
@@ -243,6 +243,8 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     })
   }
   const matching = q?.action === 'tables' && q.mode === 'match'
+  const outputs = matching ? matchOutputs(q) : []
+  const matchStart = matching && preview && checking ? checking.before.headers.length : -1
   const pairs = matching ? matchPairs(q) : []
   function changePairs(updated:[string,string][]) {
     const [[left,right], ...additionalMatchPairs] = updated
@@ -305,7 +307,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
         value={isContactCheck(q.action) ? q.action : q.mode} onChange={e=>{
           const mode=e.target.value
           patch(isContactCheck(mode) ? {action:mode,mode:''} : {action:tool,mode,...(tool==='split' && {outputNames:undefined}),
-            ...(tool==='tables' && {columns:[],value:'',extra:'',additionalMatchPairs:undefined})})
+            ...(tool==='tables' && {columns:[],value:'',extra:'',matchOutputs:undefined,additionalMatchPairs:undefined})})
         }}>
         {modes[tool].map(([key,text])=><option key={key} value={key}>{text}</option>)}</select></label>}
       {q.action==='split' && <>
@@ -323,7 +325,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       {q.action==='fillValue' && <label>填充值（文本）<input value={q.value} onChange={e=>patch({value:e.target.value})}/></label>}
       {q.action==='replace' && <label>替换为<input value={q.extra} onChange={e=>patch({extra:e.target.value})}/></label>}
       {q.action==='group' && q.mode==='sum' && <label>求和列<select value={q.value} onChange={e=>patch({value:e.target.value})}>{choices(names)}</select></label>}
-      {q.action==='tables' && <><label>另一张表<select value={q.sheet} onChange={e=>patch({sheet:e.target.value,value:'',extra:'',additionalMatchPairs:undefined})}>
+      {q.action==='tables' && <><label>另一张表<select value={q.sheet} onChange={e=>patch({sheet:e.target.value,value:'',extra:'',matchOutputs:undefined,additionalMatchPairs:undefined})}>
         <option value="">选择工作表</option>{otherSheets.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
         {mergeOwnerId && <>
           <input ref={fileInput} type="file" accept=".xlsx,.xls,.csv" aria-label={matching?'选择匹配文件':'选择追加文件'} hidden
@@ -344,12 +346,19 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
             <button type="button" className="jq-add-condition" disabled={pairs.length>=limits.columns}
               onClick={()=>changePairs([...pairs,['','']])}>＋ 添加匹配条件</button>
           </div>
-          <div className="jq-fields jq-match-output">
-            <label>带入字段<select value={q.extra} onChange={e=>{
-              const field=e.target.value
-              patch({extra:field,...((q.target==='合并结果' || q.target===q.extra || !q.target) && {target:names.includes(field)?field+'（匹配）':field})})
-            }}>{choices(otherNames)}</select></label>
-            <label>结果列名<input value={q.target} onChange={e=>patch({target:e.target.value})}/></label>
+          <div className="jq-field">
+            <span>带入字段</span>
+            <WorkbenchPopover className="jq-picker" label="带入字段" disabled={!otherNames.length || locked}
+              trigger={<><span>{outputs.map(([field])=>field).join('、') || '请选择'}</span><span aria-hidden="true">⌄</span></>}>
+              {()=>otherNames.map(field=><label key={field}><input type="checkbox"
+                checked={outputs.some(([name])=>name===field)}
+                onChange={e=>{
+                  const selected:[string,string][] = e.target.checked
+                    ? [...outputs,[field,nextMatchTitle(field,[...names,...outputs.map(([,title])=>title)])]]
+                    : outputs.filter(([name])=>name!==field)
+                  patch({matchOutputs:selected,extra:'',target:''})
+                }}/>{field}</label>)}
+            </WorkbenchPopover>
           </div>
         </div>}</>}
       {['formula','combine','group','rename'].includes(q.action) &&
@@ -409,14 +418,19 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
         if(!item || item.column!==column)return text
         return <button id={'jq-issue-'+row} className="jq-issue-cell" onClick={()=>locate(checking!.issues.indexOf(item))}>{text||'空白'} <span>✎</span></button>
       }} renderHeader={(i,cell)=>{
-      if(editor && preview && splitStart>=0 && i>=splitStart && i<splitStart+splitWidth){
-        const offset=i-splitStart
-        const titles=editor.q.outputNames ?? preview.headers.slice(splitStart,splitStart+splitWidth)
+      const outputStart = matchStart >= 0 ? matchStart : splitStart
+      const outputCount = matchStart >= 0 ? outputs.length : splitWidth
+      if(editor && preview && outputStart>=0 && i>=outputStart && i<outputStart+outputCount){
+        const offset=i-outputStart
+        const titles=matching ? outputs.map(([,title])=>title)
+          : editor.q.outputNames ?? preview.headers.slice(outputStart,outputStart+outputCount)
         return <div className="jq-split-result jq-split-heading"><input aria-label={'第 '+(offset+1)+' 个结果列名'}
           disabled={locked} value={titles[offset]} onChange={e=>{
-            const outputNames=[...titles]
-            outputNames[offset]=e.target.value
-            setEditor({...editor,q:{...editor.q,outputNames}})
+            const title=e.target.value
+            const change=matching
+              ? {matchOutputs:outputs.map(([field,old],j):[string,string]=>[field,j===offset?title:old])}
+              : {outputNames:titles.map((old,j)=>j===offset?title:old)}
+            setEditor({...editor,q:{...editor.q,...change}})
             setError('')
           }}/></div>
       }
