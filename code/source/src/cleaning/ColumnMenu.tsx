@@ -6,7 +6,7 @@ import { menuTop, placeChild } from './menu-placement'
 import type { Panel, Side } from './menu-placement'
 
 type Entry = Action | {label:string; items:Entry[]}
-const entries = (rename:boolean):Entry[] => ['filter','sort','replace','distinct','split',
+const entries = (rename:boolean):Entry[] => ['filter','sort','replace','distinct','split','dateOffset',
   {label:'填充空值',items:['fillDown','fillUp','fillValue']},
   {label:'文本整理',items:[
     {label:'空格处理',items:['trim','collapseSpaces','removeSpaces']},

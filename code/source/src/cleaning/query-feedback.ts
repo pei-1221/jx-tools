@@ -28,6 +28,7 @@ export function previewFeedback(before: Grid, after: Grid, q: Query, review: Rev
       return moved ? {message:moved+' 列的位置将调整'} : {message:'列顺序未变',passed:true}
     }
     case 'split': return {message:'预览将新增 '+(after.headers.length-before.headers.length+Number(q.keepOriginal===false))+' 列'}
+    case 'dateOffset': return {message:'新增 1 列',header:column+1}
     case 'filter': return {message: '保留 ' + remaining + ' 行，共 ' + count + ' 行'}
     case 'sort': {
       const moved = after.rows.reduce((sum,row,i)=>sum + Number(row !== before.rows[i]),0)

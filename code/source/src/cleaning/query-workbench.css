@@ -141,3 +141,10 @@
 @container (max-width:680px) {
   .jq-editor-layout[data-wide-fields] {grid-template-columns:1fr;grid-template-areas:"fields" "feedback" "actions"}
 }
+
+.jq-filter-picker > .jq-pop-content {width:min(290px,75vw);padding:8px}
+.jq-filter-picker input[type=search] {width:100%;margin-bottom:6px}
+.jq-filter-options {max-height:230px;overflow:auto}
+.jq-filter-options label {display:flex;align-items:center;gap:7px}
+.jq-filter-options label span {overflow-wrap:anywhere}
+.jq-filter-options small {margin-left:auto;white-space:nowrap}

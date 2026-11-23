@@ -14,6 +14,7 @@ import { StepEditor } from './StepEditor'
 import { previewFeedback, changeDescription } from './query-feedback'
 import { matchPairs, matchOutputs, nextMatchTitle } from './match-worksheet'
 import { ColumnLayoutEditor } from './ColumnLayoutEditor'
+import { FilterValuePicker } from './FilterValuePicker'
 import { ColumnMenu } from './ColumnMenu'
 import { IssueEditor } from './IssueEditor'
 import { useDateDisplay } from './useDateDisplay'
@@ -37,7 +38,8 @@ const modes: Partial<Record<Action, [string,string][]>> = {
   formatCertificate:[['cn','居民身份证'],['generic','通用证件'],['certificate','仅检查居民身份证']],
   formatEmail:[['','统一邮箱格式'],['email','仅检查邮箱格式']],
   round:['2','0','1','3','4','5','6'].map(n=>[n,n+' 位小数']), date:['YYYY-MM-DD','YYYY/MM/DD','YYYY年MM月DD日'].map(f=>[f,f]),
-  filter:[['equals','等于'],['contains','包含'],['empty','为空']],
+  filter:[['equals','等于'],['contains','包含'],['notContains','不包含'],['empty','为空'],['notEmpty','不为空']],
+  dateOffset:[['add','加'],['subtract','减']],
   sort:[['asc','升序'],['desc','降序']],
   group:[['sum','求和'],['count','计数']], tables:[['append','上下追加'],['match','按键匹配']],
 }
@@ -71,7 +73,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
   const sheets=useMemo(()=>stagedFile?[...storedSheets,...stagedFile.versions]:storedSheets,[storedSheets,stagedFile])
   const [dismissedDraft,setDismissedDraft]=useState(false)
   const plan = useMemo(() => queryHistory(result) ?? (dismissedDraft ? undefined : restored) ?? [], [result, restored, dismissedDraft])
-  const [editor,setEditor] = useState<{index:number; q: Query; headers:string[]} | null>(()=>!result && restored?.length ?
+  const [editor,setEditor] = useState<{index:number; q: Query; headers:string[]; before?:Grid} | null>(()=>!result && restored?.length ?
     {index:0,q:restored[0],headers:gridOf(input).headers}:null)
   const [preview,setPreview] = useState<Grid>()
   const [error,setError] = useState('')
@@ -131,9 +133,10 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       const before = index === plan.length && (result || !plan.length) ? current : replayQuery(input,plan.slice(0,index),sheets)
       const headers = before.headers
       const q = plan[index] ?? { action, columns: action === 'keepColumns' || action === 'orderColumns' ? [...headers] : column ? [column] : [], mode:action==='type'?'text':modes[action]?.[0][0] ?? '',
-        value:'', extra:'', target:action === 'markDuplicates' ? '重复标记' : action === 'group' ? '汇总结果' : action === 'formula' ? '计算结果' : '合并结果',
+        ...(action==='filter' && {filterValues:[],filterDisplay:true}),
+        value:action==='dateOffset'?'10':'', extra:'', target:action==='dateOffset' ? (column==='发货时间'?'预计确认时间':column+'计算结果') : action === 'markDuplicates' ? '重复标记' : action === 'group' ? '汇总结果' : action === 'formula' ? '计算结果' : '合并结果',
         sheet:otherSheets[0]?.id ?? '' }
-      const draft = {index,q:{...q,review:true,...(action==='rename' && !plan[index]?{target:String(before.rows[0][headers.indexOf(column??'')]??'')}:{})},headers}
+      const draft = {index,q:{...q,review:true,...(action==='rename' && !plan[index]?{target:String(before.rows[0][headers.indexOf(column??'')]??'')}:{})},headers,before}
       setEditor(draft)
       setPreview(undefined)
       if(immediatePreview.has(action)) calculate(draft.q,draft,before)
@@ -229,6 +232,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     } catch (e) { setError(e instanceof Error ? e.message : '后续步骤仍在使用该字段。') }
   }
   const q = editor?.q, names = editor?.headers ?? []
+  const filterInput = editor?.before ?? current
   const tool = q && (isContactCheck(q.action) ? contactTools[q.action] : q.action)
   const feedback = useMemo(()=>checking && preview && q ? previewFeedback(checking.before,preview,q,checking) : undefined,[checking,preview,q])
   const splitStart = q?.action === 'split' && preview && checking
@@ -305,10 +309,11 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
             onChange={e => patch({columns:e.target.checked ? [...q.columns,name] : q.columns.filter(n => n!==name)})}/>{name}</label>)}
         </WorkbenchPopover>
       </div>}
-      {tool && modes[tool] && <label>{tool==='group'?'统计方式':tool==='split'?'分隔符':'方式'}<select
+      {tool && modes[tool] && <label>{tool==='dateOffset'?'方向':tool==='group'?'统计方式':tool==='split'?'分隔符':'方式'}<select
         value={isContactCheck(q.action) ? q.action : q.mode} onChange={e=>{
           const mode=e.target.value
           patch(isContactCheck(mode) ? {action:mode,mode:''} : {action:tool,mode,...(tool==='split' && {outputNames:undefined}),
+            ...(tool==='filter' && {filterValues:mode==='equals'?[]:undefined,filterDisplay:true,value:''}),
             ...(tool==='tables' && {columns:[],value:'',extra:'',matchOutputs:undefined,additionalMatchPairs:undefined})})
         }}>
         {modes[tool].map(([key,text])=><option key={key} value={key}>{text}</option>)}</select></label>}
@@ -322,7 +327,11 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
           <option value="">插入字段</option>{names.map(name=><option key={name}>{name}</option>)}</select>
         {['+','-','*','/','(',')'].map((op,i)=><button type="button" className="secondary" key={op} onClick={()=>patch({value:q.value+op})}>{['+','−','×','÷','(',')'][i]}</button>)}
         </div><label className="jq-expression">公式<input value={q.value} onChange={e=>patch({value:e.target.value})} placeholder="[数量] * [单价]" /></label></>}
-      {(q.action==='replace' || q.action==='combine' || (q.action==='filter' && q.mode!=='empty')) &&
+      {q.action==='filter' && q.mode==='equals' && <FilterValuePicker grid={filterInput} column={q.columns[0]}
+        values={q.filterValues ?? [q.value]} change={filterValues=>patch({filterValues,filterDisplay:true})}/>}
+      {q.action==='dateOffset' && <label>天数<input type="number" min="0" step="1" value={q.value}
+        onChange={e=>patch({value:e.target.value})}/></label>}
+      {(q.action==='replace' || q.action==='combine' || (q.action==='filter' && ['contains','notContains'].includes(q.mode))) &&
         <label>{q.action==='combine'?'分隔符':q.action==='replace'?'查找文字':'筛选值'}<input value={q.value} onChange={e=>patch({value:e.target.value})}/></label>}
       {q.action==='fillValue' && <label>填充值（文本）<input value={q.value} onChange={e=>patch({value:e.target.value})}/></label>}
       {q.action==='replace' && <label>替换为<input value={q.extra} onChange={e=>patch({extra:e.target.value})}/></label>}
@@ -363,7 +372,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
             </WorkbenchPopover>
           </div>
         </div>}</>}
-      {['formula','combine','group','rename'].includes(q.action) &&
+      {['formula','combine','group','rename','dateOffset'].includes(q.action) &&
         <label>{q.action==='rename'?'新列名':'结果列名'}<input value={q.target} onChange={e=>patch({target:e.target.value})}/></label>}
       </div>
       {feedback && <div className="jq-feedback" role="status" data-passed={feedback.passed||undefined}>
@@ -379,7 +388,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       <strong>{checking.issues.length} {q?.action==='date'?'个日期':'处'}待核对</strong>
       <button onClick={()=>locate(active??0)}>定位 {coordinate(checking.issues[active??0].row,checking.issues[active??0].column)}</button>
       {checking.issues.length>1&&<><button onClick={()=>locate((active??0)-1)}>上一处</button><button onClick={()=>locate((active??-1)+1)}>下一处</button></>}
-      <small>应用时保留未修正的原值</small></div>}
+      <small>{q?.action==='dateOffset'?'未修正的日期，其结果留空':'应用时保留未修正的原值'}</small></div>}
     {duplicate && checking && q && <div className="jq-attention"><strong>重复组 {group+1} / {checking.duplicates.length}</strong>
       <button disabled={!group} onClick={()=>{setGroup(group-1);setPage(Math.floor((checking.duplicates[group-1].rows[0]-1)/20))}}>上一组</button>
       <button disabled={group+1>=checking.duplicates.length} onClick={()=>{setGroup(group+1);setPage(Math.floor((checking.duplicates[group+1].rows[0]-1)/20))}}>下一组</button>
@@ -400,6 +409,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       rowClass={row=>peers.has(row)?'jq-duplicate-row':feedback?.appendedFrom && row>=feedback.appendedFrom?'jq-added-row':undefined}
       cellProps={(row,column)=>{
         if(!checking || !q || !feedback)return
+        if(q.action==='dateOffset' && column===feedback.header)return {className:'jq-split-result'}
         if(splitStart>=0 && column>=splitStart && column<splitStart+splitWidth)return {className:'jq-split-result'}
         const next=visible.rows[row][column]??null
         if(feedback.marked && column===feedback.header && next==='重复')return {className:'jq-changed'}

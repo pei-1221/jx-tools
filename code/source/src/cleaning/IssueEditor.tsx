@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { offsetDate } from './date-offset'
 import { converter } from './query-review'
 import type { Issue } from './query-review'
 import type { Query } from './table-query'
@@ -30,7 +31,10 @@ export function IssueEditor({issue,location,serial,q,date1904,resolve,close}:{
   },[issue.row])
   let message=''
   if(value.trim()){
-    try{converter(q,date1904)(value,true)}catch(e){message=e instanceof Error?e.message:'格式无效'}
+    try{
+      if(q.action==='dateOffset') offsetDate(value,Number(q.value)*(q.mode==='subtract'?-1:1),date1904)
+      else converter(q,date1904)(value,true)
+    }catch(e){message=e instanceof Error?e.message:'格式无效'}
   }
   const valid=q.action==='manual'?value!==String(issue.original??''):!!value.trim()&&!message
   return <div className="jq-issue-editor" role="dialog" aria-label="核对异常值" ref={panel}

@@ -9,12 +9,14 @@ import { validateCleaningSteps } from './validation.ts'
 import type { CleaningStep } from './types.ts'
 import { compileFormula, numeric } from './arithmetic.ts'
 
+import { columnFilterValues } from './filter-values.ts'
+import { addDateOffset } from './date-offset.ts'
 import { appendWorksheet, carryDateCells } from './append-worksheet.ts'
 import { matchWorksheet } from './match-worksheet.ts'
 import { delimiters, splitColumn } from './split-column.ts'
 
 export const queryLabels = {
-  saved:'已保存的清洗规则',collapseSpaces:'合并连续空格',removeSpaces:'删除全部空格',invisible:'清除不可见字符',
+  dateOffset:'日期加减',saved:'已保存的清洗规则',collapseSpaces:'合并连续空格',removeSpaces:'删除全部空格',invisible:'清除不可见字符',
   upper:'转为大写',lower:'转为小写',halfWidth:'转为半角',fullWidth:'转为全角',
   keepColumns:'选择保留列',orderColumns:'调整列顺序',
   split:'拆分列',fillDown:'向下填充',fillUp:'向上填充',fillValue:'填入指定值',
@@ -26,6 +28,7 @@ export const queryLabels = {
 } as const
 export type Action = keyof typeof queryLabels
 export type Query = {
+  filterValues?:string[]; filterDisplay?:boolean
   matchOutputs?: [string, string][]
   additionalMatchPairs?: [string, string][]
   keepOriginal?:boolean; outputNames?:string[]
@@ -67,7 +70,7 @@ function atRow<T>(index: number, fn: () => T): T {
 /** 在完整数据上执行一步，结构变换沿用项目原有的行列及容量限制。 */
 export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date1904: boolean, review?:Review): Grid {
   const result = executeQuery(grid,q,sources,date1904,review)
-  if (!grid.dateCells?.length || q.action==='tables' || q.action==='keepColumns' || q.action==='orderColumns') return result
+  if (!grid.dateCells?.length || q.action==='dateOffset' || q.action==='tables' || q.action==='keepColumns' || q.action==='orderColumns') return result
   return {...result,dateCells:carryDateCells(grid,result,q)}
 }
 
@@ -138,6 +141,12 @@ function executeQuery(grid: Grid, q: Query, sources: DataVersion[], date1904:boo
     if (columns.length < 2) throw new Error('请至少选择两列。')
   }
   switch (q.action) {
+    case 'dateOffset': {
+      const output = addDateOffset(grid,q,c,date1904,review)
+      const headers = columnNames(output.rows[0])
+      if (headers[c+1] !== q.target.trim()) throw new Error('结果列名与已有字段冲突。')
+      return {...output,headers}
+    }
     case 'split': {
       const output = splitColumn(grid,q,c)
       // 位置变化后，空白及重名表头的引用与重新打开项目时保持一致。
@@ -184,11 +193,25 @@ function executeQuery(grid: Grid, q: Query, sources: DataVersion[], date1904:boo
         return q.mode === 'desc' ? -comparison : comparison
       }))
     }
-    case 'filter':
+    case 'filter': {
+      // 旧项目的单值筛选继续按原始值重放。新步骤按表格中的显示值匹配。
+      const values = q.filterDisplay || q.filterValues ? columnFilterValues(grid,c) : data.map(r=>String(first(r) ?? ''))
+      const selected = q.filterValues && new Set(q.filterValues)
+      if (selected && !selected.size) throw new Error('请至少选择一个筛选值。')
+      if ((q.filterDisplay || q.mode === 'notContains') && ['contains','notContains'].includes(q.mode) && !q.value)
+        throw new Error('请输入筛选文字。')
       return select(indices.filter(i => {
-        const cell = String(first(data[i]) ?? '')
-        return q.mode === 'empty' ? !cell.trim() : q.mode === 'contains' ? cell.includes(q.value) : cell === q.value
+        const value = values[i]
+        switch (q.mode) {
+          case 'equals': return selected ? selected.has(value) : value === q.value
+          case 'empty': return !value.trim()
+          case 'notEmpty': return !!value.trim()
+          case 'contains': return value.includes(q.value)
+          case 'notContains': return !value.includes(q.value)
+          default: throw new Error('筛选方式无效。')
+        }
       }))
+    }
     case 'unique': case 'distinct': {
       return deduplicate(grid,columns,q,review)
     }
@@ -256,10 +279,18 @@ export function validateQueryPlan(plan: unknown): asserts plan is Query[] {
   const modes: Record<string,string[]> = {
     split:Object.keys(delimiters), round:['0','1','2','3','4','5','6'], date:['YYYY-MM-DD','YYYY/MM/DD','YYYY年MM月DD日'],
     time:['HH:mm:ss','HH:mm'],formatPhone:['local','international','generic'],formatCertificate:['cn','generic'],
-    type:['text','number','date'], sort:['asc','desc'], filter:['equals','contains','empty'],
+    type:['text','number','date'], sort:['asc','desc'], filter:['equals','contains','notContains','empty','notEmpty'],dateOffset:['add','subtract'],
     group:['sum','count'], tables:['append','match'],
   }
   for (const step of plan) {
+    if (step?.filterDisplay !== undefined && (step.action !== 'filter' || typeof step.filterDisplay !== 'boolean'))
+      throw new Error('筛选显示方式无效。')
+    if (step?.filterValues !== undefined && (step.action !== 'filter' || step.mode !== 'equals' ||
+        !Array.isArray(step.filterValues) || !step.filterValues.length || step.filterValues.length > limits.dataRows ||
+        !step.filterValues.every((v:unknown)=>typeof v === 'string' && v.length <= limits.textLength)))
+      throw new Error('筛选值配置无效。')
+    if (step?.action === 'dateOffset' && (step.columns?.length !== 1 || !/^\d+$/.test(step.value) || !Number.isSafeInteger(Number(step.value))))
+      throw new Error('日期加减配置无效。')
     if (step?.action === 'split' && (
       (step.keepOriginal !== undefined && typeof step.keepOriginal !== 'boolean') ||
       (step.outputNames !== undefined && (!Array.isArray(step.outputNames) || step.outputNames.length > limits.columns ||
