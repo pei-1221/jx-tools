@@ -5,7 +5,7 @@ import type { Action } from './table-query'
 import { menuTop, placeChild } from './menu-placement'
 import type { Panel, Side } from './menu-placement'
 
-type Entry = Action | {label:string; items:Entry[]}
+type Entry = 'toggleTotal' | Action | {label:string; items:Entry[]}
 const entries = (rename:boolean):Entry[] => ['filter','sort','replace','distinct','split','dateOffset',
   {label:'填充空值',items:['fillDown','fillUp','fillValue']},
   {label:'文本整理',items:[
@@ -17,12 +17,14 @@ const entries = (rename:boolean):Entry[] => ['filter','sort','replace','distinct
   'required','manual']
 
 /** 在表头旁展开分组，用同一计算结果定位面板和绘制该分组唯一的箭头。 */
-export function ColumnMenu({column,anchor,rename,choose,close}:{
+export function ColumnMenu({column,anchor,rename,choose,close,totalShown,toggleTotal}:{
+  totalShown:boolean; toggleTotal:()=>void
   column:string;anchor:{right:number;bottom:number};rename:boolean;choose:(action:Action)=>void;close:()=>void
 }) {
   const [path,setPath]=useState<string[]>([])
   const viewport={width:window.innerWidth,height:window.innerHeight}
   const root:Entry[]=rename?['rename',...entries(true)]:entries(false)
+  root.push('toggleTotal')
   const width=Math.min(176,viewport.width-8)
   const left=Math.max(4,Math.min(anchor.right-width,viewport.width-width-4))
   const rootPanel={left,top:menuTop(anchor.bottom,root.length,viewport.height),width}
@@ -44,12 +46,12 @@ export function ColumnMenu({column,anchor,rename,choose,close}:{
     return <div className="jq-flyout" data-panel={level} aria-label={label} style={{left:panel.left,top:panel.top,width:panel.width}}>
       {items.map((entry,index)=>{
         const group=typeof entry==='object'?entry:undefined
-        const title=typeof entry==='string'?(entry==='type'?'转为文本':queryLabels[entry]):entry.label
+        const title=typeof entry==='string'?(entry==='toggleTotal'?(totalShown?'隐藏合计':'显示合计'):entry==='type'?'转为文本':queryLabels[entry]):entry.label
         const child=placeChild(panel,panel.top+5+index*34,group?.items.length??0,viewport,preferred)
         const expanded=!!group && path[level]===title
         return <div key={title}><button type="button" className="secondary" aria-expanded={group?expanded:undefined}
           onPointerEnter={e=>{if(e.pointerType==='mouse')show(group?.label)}}
-          onClick={()=>{if(typeof entry==='string')choose(entry);else show(title)}}
+          onClick={()=>{if(entry==='toggleTotal')toggleTotal();else if(typeof entry==='string')choose(entry);else show(title)}}
           onKeyDown={e=>{
             navigate(e)
             if(group && e.key===(child.side==='left'?'ArrowLeft':'ArrowRight')){

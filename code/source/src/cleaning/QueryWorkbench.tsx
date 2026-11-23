@@ -15,6 +15,7 @@ import { previewFeedback, changeDescription } from './query-feedback'
 import { matchPairs, matchOutputs, nextMatchTitle } from './match-worksheet'
 import { ColumnLayoutEditor } from './ColumnLayoutEditor'
 import { FilterValuePicker } from './FilterValuePicker'
+import { columnTotal, formatTotal, groupedSumColumn } from './table-totals'
 import { ColumnMenu } from './ColumnMenu'
 import { IssueEditor } from './IssueEditor'
 import { useDateDisplay } from './useDateDisplay'
@@ -96,6 +97,31 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     return replayQuery(input,plan.slice(0,editor.index),sheets)
   },[input,sheets,editor,plan])
   const visible=duplicate && checking?checking.before:preview??manualInput??current
+  const totalKey = 'jx-cleaning-totals:' + input.id
+  const [totalChoices,setTotalChoices] = useState<Map<string,boolean>>(() => {
+    try { return new Map(JSON.parse(sessionStorage.getItem(totalKey) ?? '[]')) }
+    catch { return new Map() }
+  })
+  const defaultTotal = useMemo(() => {
+    if (!editor || (!preview && !manualInput)) return groupedSumColumn(result ? plan : [])
+    const steps = plan.slice(0,editor.index)
+    if (preview && !duplicate) steps.push(editor.q)
+    return groupedSumColumn(steps)
+  },[editor,preview,manualInput,result,plan,duplicate])
+  const totals = useMemo(() => {
+    const values = new Map<number,string>()
+    visible.headers.forEach((name,index) => {
+      if (totalChoices.get(name) ?? (name === defaultTotal)) values.set(index,columnTotal(visible,index))
+    })
+    return values
+  },[visible,totalChoices,defaultTotal])
+  function toggleTotal(name:string) {
+    const next = new Map(totalChoices)
+    next.set(name,!totals.has(visible.headers.indexOf(name)))
+    setTotalChoices(next)
+    try { sessionStorage.setItem(totalKey,JSON.stringify([...next])) } catch { /* 当前页面仍可核对 */ }
+    setMenu(undefined)
+  }
   const appendedText=useMemo(()=>new Map(visible.dateCells?.map(([r,c,,text])=>[r*limits.columns+c,text])),[visible.dateCells])
   const issues=useMemo(()=>new Map(checking?.issues.map(i=>[i.row,i])),[checking])
   const issue=active!==undefined?checking?.issues[active]:undefined
@@ -405,7 +431,10 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     {issue && q && <IssueEditor key={issue.id} issue={issue} location={(coordinate(issue.row,issue.column).startsWith('结果')?'':'原表 ')+coordinate(issue.row,issue.column)}
       serial={String(visible.rows[issue.row][visible.headers.indexOf('序号')]??'')} q={q} date1904={input.date1904}
       resolve={value=>resolveIssue(issue,value)} close={()=>setActive(undefined)}/>}
-    <DataPreview rows={visible.rows} pagination={{page,change:n=>{setPage(n);setActive(undefined);setManual(undefined)}}}
+    <DataPreview rows={visible.rows}
+      footer={totals.size > 0 && <tr>{visible.headers.map((name,i)=><td key={name}>
+        {i === 0 && <strong>合计（{visible.rows.length-1} 行）</strong>}{totals.get(i)}
+      </td>)}</tr>} pagination={{page,change:n=>{setPage(n);setActive(undefined);setManual(undefined)}}}
       rowClass={row=>peers.has(row)?'jq-duplicate-row':feedback?.appendedFrom && row>=feedback.appendedFrom?'jq-added-row':undefined}
       cellProps={(row,column)=>{
         if(!checking || !q || !feedback)return
@@ -422,7 +451,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       }}
       renderCell={(row,column,cell)=>{
         const item=issues.get(row)
-        const text=appendedText.get(row*limits.columns+column)??display?.(visible.sourceRows[row-1],visible.sourceColumns?.[column]??column,cell)??String(cell??'')
+        const text=appendedText.get(row*limits.columns+column)??display?.(visible.sourceRows[row-1],visible.sourceColumns?.[column]??column,cell)??(visible.headers[column]===defaultTotal && typeof cell==='number' ? formatTotal(cell) : String(cell??''))
         if(q?.action==='manual' && visible.headers[column]===q.columns[0]){
           const original=(checking?.before??manualInput??current).rows[row]?.[column]??null
           return <button className="jq-editable" id={'jq-issue-'+row} onClick={()=>setManual({row,column,id:rowKey(visible,row),original,reason:''})}>{text||'空白'}</button>
@@ -458,6 +487,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
       </button>}}/>
     {menu && <ColumnMenu column={menu.column} anchor={menu}
+      totalShown={totals.has(visible.headers.indexOf(menu.column))} toggleTotal={()=>toggleTotal(menu.column)}
       rename={!String(visible.rows[0][visible.headers.indexOf(menu.column)]??'').trim() || visible.rows[0].filter(v=>String(v??'').trim()===String(visible.rows[0][visible.headers.indexOf(menu.column)]??'').trim()).length>1}
       choose={action=>open(action,menu.column)} close={()=>setMenu(undefined)}/>}
   </section>

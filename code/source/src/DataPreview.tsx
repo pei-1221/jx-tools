@@ -13,7 +13,9 @@ export function DataPreview({
   pagination,
   rowClass,
   cellProps,
+  footer,
 }: {
+  footer?: ReactNode
   rows: Cell[][]
   pagination?: {page:number; change:(page:number)=>void}
   cellProps?: (row:number,column:number)=>ComponentPropsWithRef<'td'>|undefined
@@ -75,6 +77,7 @@ export function DataPreview({
               </tr>
             ))}
           </tbody>
+          {footer && <tfoot>{footer}</tfoot>}
         </table>
       </div>
       {lastPage > 0 && (

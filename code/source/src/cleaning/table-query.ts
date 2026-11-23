@@ -7,6 +7,7 @@ import type { Decision, Review } from './query-review.ts'
 import { runCleaning } from './engine.ts'
 import { validateCleaningSteps } from './validation.ts'
 import type { CleaningStep } from './types.ts'
+import { DecimalSum } from './decimal-sum.ts'
 import { compileFormula, numeric } from './arithmetic.ts'
 
 import { columnFilterValues } from './filter-values.ts'
@@ -251,23 +252,25 @@ function executeQuery(grid: Grid, q: Query, sources: DataVersion[], date1904:boo
       const dates = selectedDates(grid,columns)
       const dateCells:ExportDates['cells'] = []
       const groups = new Map<string, Cell[]>()
+      const sums = new Map<string, DecimalSum>()
       data.forEach((row, i) => {
         const id = key(row)
         let output = groups.get(id)
         if (!output) {
           output = [...columns.map(j => row[j] ?? null), 0]
           groups.set(id,output)
+          if (q.mode === 'sum') sums.set(id,new DecimalSum())
           // 每组按首条记录提供键值及显示格式，汇总列始终是数值。
           columns.forEach((c,dest) => {
             const date = dates.get((i+1)*limits.columns+c)
             if (date) dateCells.push([groups.size,dest,date[2],date[3]])
           })
         }
-        const total = Number(output[columns.length]) + (q.mode === 'count' ? 1 : atRow(i, () => numeric(row[valueIndex])))
-        if (!Number.isFinite(total)) throw new Error('汇总结果超出数值范围。')
-        output[columns.length] = total
+        if (q.mode === 'sum') sums.get(id)!.add(atRow(i, () => numeric(row[valueIndex])))
+        else output[columns.length] = Number(output[columns.length]) + 1
       })
-      const names = [...q.columns, label]
+      for (const [id,sum] of sums) groups.get(id)![columns.length] = sum.value()
+      const names = [...q.columns,label]
       checkTableShape(groups.size + 1, names.length, '汇总结果')
       return { ...(grid.dateCells?.length && {dateCells}), sourceColumns:names.map(()=>-1), headers:names, rows:[names, ...groups.values()], sourceRows:Array(groups.size).fill(0) }
     }
