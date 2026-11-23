@@ -15,6 +15,23 @@ export function rowKey(grid: Grid, row: number) {
   return grid.sourceRows[row-1] || -row
 }
 
+/** 重放前验证依赖原值的人工决定，避免新版金额导致历史修正被跳过。 */
+export function checkDecisions(grid:Grid, step:Query) {
+  if (step.decisions?.length) {
+    const originals = new Map<number,unknown>()
+    const column = grid.headers.indexOf(step.columns[0])
+    for (let i=1;i<grid.rows.length;i++) originals.set(rowKey(grid,i),grid.rows[i][column] ?? null)
+    if (step.decisions.some(d=>!originals.has(d.id) || originals.get(d.id)!==d.original))
+      throw new Error('人工修正所依据的原值已变化')
+  }
+  if (step.keepRows?.length) {
+    const cols=step.columns.map(name=>grid.headers.indexOf(name))
+    const keys=new Map<number,string>()
+    for (let i=1;i<grid.rows.length;i++) keys.set(rowKey(grid,i),JSON.stringify(cols.map(c=>grid.rows[i][c]??null)))
+    if (step.keepRows.some(k=>keys.get(k.id)!==k.key)) throw new Error('去重步骤的保留记录已变化')
+  }
+}
+
 /** 只在可追溯到工作簿时显示原表坐标。 */
 export function address(grid: Grid, row: number, col: number, origin?: {r:number;c:number}, sourceWidth = Infinity) {
   const source = grid.sourceRows[row-1]

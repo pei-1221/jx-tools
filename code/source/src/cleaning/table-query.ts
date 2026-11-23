@@ -2,7 +2,7 @@ import type { DataVersion } from '../domain/project.ts'
 import { dataRows } from '../domain/project.ts'
 import type { Cell, ExportDates } from '../domain/spreadsheet.ts'
 import { checkTableShape, limits } from '../domain/resource-limits.ts'
-import { convertColumn, deduplicate, validReview } from './query-review.ts'
+import { checkDecisions, convertColumn, deduplicate, validReview } from './query-review.ts'
 import type { Decision, Review } from './query-review.ts'
 import { runCleaning } from './engine.ts'
 import { validateCleaningSteps } from './validation.ts'
@@ -294,11 +294,14 @@ export function queryHistory(result?: DataVersion): Query[] | undefined {
 }
 
 /** 重放时校验每一步的引用和选项，拒绝残缺的历史配置。 */
-export function replayQuery(source: DataVersion, plan: Query[], sources: DataVersion[]): Grid {
+export function replayQuery(source: DataVersion, plan: Query[], sources: DataVersion[], verifyDecisions = false): Grid {
   if (plan.length > 40) throw new Error('每个版本最多 40 步。')
   validateQueryPlan(plan)
   return plan.reduce((grid, step, i) => {
-    try { return applyQuery(grid, step, sources, source.date1904) }
+    try {
+      if (verifyDecisions) checkDecisions(grid,step)
+      return applyQuery(grid, step, sources, source.date1904)
+    }
     catch (cause) {
       throw new Error('第 ' + (i+1) + ' 步「' + queryLabels[step.action] + '」：' +
         (cause instanceof Error ? cause.message : '无法执行'), {cause})

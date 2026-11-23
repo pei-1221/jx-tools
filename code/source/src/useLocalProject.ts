@@ -93,12 +93,12 @@ export function useLocalProject() {
 
   /** 校验并升级待打开的项目；按是否来自当前设备最近快照决定恢复流程。 */
   async function open(snapshot: ProjectSnapshot, restoringRecent: boolean) {
-    const prepared = await dataTask('prepare', { project: snapshot })
+    const {project:prepared,changed:sumsUpdated} = await dataTask('prepare', { project: snapshot })
     const base = await upgradeReviewState(prepared, restoringRecent)
     const migrated = upgradeAttendancePolicy(base)
     const policyChanged = migrated !== base
     if (restoringRecent) durable.current = snapshot
-    const needsWrite = !restoringRecent || snapshot.version !== migrated.version || policyChanged
+    const needsWrite = !restoringRecent || snapshot.version !== migrated.version || policyChanged || sumsUpdated
     const previousRevision =
       durable.current && durable.current.version !== 1 && durable.current.id === migrated.id
         ? durable.current.revision

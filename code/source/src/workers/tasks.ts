@@ -1,3 +1,4 @@
+import { restoreCleaningSums } from '../cleaning/restore-sums.ts'
 import { createProject, migrateProject } from '../domain/project.ts'
 import type { Project, ProjectSnapshot, Tool } from '../domain/project.ts'
 import { exportWorksheet, exportTables, worksheetDateEntries } from '../domain/spreadsheet.ts'
@@ -21,7 +22,7 @@ export type Inputs = {
 }
 export type Outputs = {
   create: Project
-  prepare: Project
+  prepare: ReturnType<typeof restoreCleaningSums>
   validate: boolean
   export: Uint8Array
   exportTables: Uint8Array
@@ -40,7 +41,7 @@ export async function executeTask(job: Request): Promise<Outputs[keyof Outputs]>
       checkFileSize(job.input.file.size)
       return createProject(new Uint8Array(await job.input.file.arrayBuffer()), job.input.file.name, job.input.tool, job.input.mergeOwnerId)
     }
-    case 'prepare': validateProject(job.input.project); return migrateProject(job.input.project)
+    case 'prepare': validateProject(job.input.project); return restoreCleaningSums(migrateProject(job.input.project))
     case 'validate': validateProject(job.input.project); return true
     case 'export': return exportWorksheet(job.input.rows, job.input.name, job.input.format, job.input.dates)
     case 'exportTables': return exportTables(job.input.tables)

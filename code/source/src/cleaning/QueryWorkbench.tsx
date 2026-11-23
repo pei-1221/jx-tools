@@ -15,6 +15,7 @@ import { previewFeedback, changeDescription } from './query-feedback'
 import { matchPairs, matchOutputs, nextMatchTitle } from './match-worksheet'
 import { ColumnLayoutEditor } from './ColumnLayoutEditor'
 import { FilterValuePicker } from './FilterValuePicker'
+import { sumReview } from './restore-sums'
 import { columnTotal, formatTotal, groupedSumColumn } from './table-totals'
 import { ColumnMenu } from './ColumnMenu'
 import { IssueEditor } from './IssueEditor'
@@ -88,6 +89,8 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
   const trigger = useRef<HTMLButtonElement | null>(null)
   const [saving,setSaving] = useState(false)
   const saveLock = useRef(false)
+  const parentReview = sumReview(input)
+  const recoveryIssue = parentReview ?? sumReview(result)
   const locked = busy || saving || reading
   const current = useMemo(()=>gridOf(result??input),[result,input])
   const checking=preview?review:undefined
@@ -235,12 +238,12 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
   }
   function applyPreview(){
     try {
-      const steps=pending(), output=replayQuery(input,steps,sheets)
+      const steps=pending(), output=replayQuery(input,steps,sheets,!!recoveryIssue)
       void save(steps,output)
     }catch(e){setError(e instanceof Error?e.message:'后续步骤无法应用。')}
   }
   async function save(next: Query[], output: Grid) {
-    if (saveLock.current || locked) return
+    if (saveLock.current || locked || parentReview) return
     saveLock.current = true
     setSaving(true)
     try {
@@ -253,7 +256,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
   async function remove(index: number) {
     const next = plan.filter((_,i) => i !== index)
     try {
-      const output = replayQuery(input,next,sheets)
+      const output = replayQuery(input,next,sheets,!!recoveryIssue)
       if (window.confirm('移除这一步并重新计算后续步骤？')) await save(next,output)
     } catch (e) { setError(e instanceof Error ? e.message : '后续步骤仍在使用该字段。') }
   }
@@ -294,9 +297,9 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
   return <section className="jq-workbench card" aria-label="表格工作台">
     <div className="jq-bar">
       <div className="jq-tools">{multi.map(action => <button type="button" className="secondary" key={action}
-        disabled={locked || !!editor} onClick={() => open(action)}>{queryLabels[action]}</button>)}
+        disabled={locked || !!editor || !!recoveryIssue} onClick={() => open(action)}>{queryLabels[action]}</button>)}
         {toolGroups.map(group => <WorkbenchPopover key={group.label} className="jq-tool-group" label={group.label}
-          disabled={locked || !!editor} trigger={<>{group.label}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none">
+          disabled={locked || !!editor || !!recoveryIssue} trigger={<>{group.label}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none">
             <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></>}>
           {close => group.actions.map(action => <button type="button" className="secondary" key={action}
             onClick={() => {close(); open(action)}}>{queryLabels[action]}</button>)}
@@ -307,17 +310,18 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
             {!plan.length && <p>暂无步骤</p>}
             <ol>{plan.map((step,i) => <li key={i}>
               <span>{i+1}. {stepTitle(step)} · {step.columns.join('、') || step.target}</span>
-              <button type="button" className="secondary" disabled={locked || !!editor}
+              <button type="button" className="secondary" disabled={locked || !!editor || !!parentReview}
                 onClick={() => {close(); open(step.action,undefined,i)}}>编辑</button>
-              <WorkbenchPopover className="jq-step-more" label={`第 ${i+1} 步更多操作`} trigger="⋯" disabled={locked || !!editor}>
+              <WorkbenchPopover className="jq-step-more" label={`第 ${i+1} 步更多操作`} trigger="⋯" disabled={locked || !!editor || !!parentReview}>
                 {dismiss => <button type="button" className="secondary" onClick={() => {dismiss(); close(); void remove(i)}}>移除</button>}
               </WorkbenchPopover>
             </li>)}</ol>
           </>}
         </WorkbenchPopover>
-        <TableExport label="导出" disabled={locked || !!editor || loadingFormats} onExport={exportResult} /></div>
+        <TableExport label="导出" disabled={locked || !!editor || loadingFormats || !!recoveryIssue} onExport={exportResult} /></div>
     </div>
     {recovery}
+    {recoveryIssue && <p className="jx-clean-error" role="alert">历史汇总待核对：{recoveryIssue}。{parentReview?'请先核对上游版本。':'请在「步骤」中复核后应用。'}</p>}
     {editor && q && <fieldset className="jq-editor" disabled={locked} aria-labelledby="jq-editor-title">
       <strong id="jq-editor-title">{isContactCheck(q.action) ? queryLabels[contactTools[q.action]] : stepTitle(q)}{!multi.includes(q.action) && !columnLayout && q.columns.length===1 && ' · '+q.columns[0]}</strong>
       <div className="jq-editor-layout" data-wide-fields={matching || columnLayout || undefined} data-feedback={feedback ? true : undefined}>
@@ -478,7 +482,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       const label = visible.headers[i]
       const raw = String(cell ?? '').trim()
       const warning = !raw ? '表头为空' : visible.rows[0].some((v,j)=>j!==i && String(v??'').trim()===raw) ? '表头重名' : ''
-      return <button type="button" className="jq-col" disabled={locked || !!editor} aria-label={label+' 列操作'}
+      return <button type="button" className="jq-col" disabled={locked || !!editor || !!recoveryIssue} aria-label={label+' 列操作'}
         data-changed={i===feedback?.header || (q?.action==='orderColumns' && checking && checking.before.headers[i]!==label) || undefined} data-warning={warning||undefined} title={warning || undefined} aria-expanded={menu?.column===label} onClick={e=>{
           trigger.current=e.currentTarget
           const box=e.currentTarget.getBoundingClientRect()
