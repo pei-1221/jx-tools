@@ -1,3 +1,4 @@
+import { headerIndex, selectSheetHeader } from './sheet-header.ts'
 import { bindVersion, cleaningWorksheetVersions, dataRows, moduleVersions, toolNames, versionById } from '../domain/project.ts'
 import type { CellEdit, DataVersion, Project } from '../domain/project.ts'
 import { queryHistory, replayQuery } from './table-query.ts'
@@ -32,6 +33,10 @@ export function planCleaningRollback(project: Project, targetId: string) {
   if (dependencies.size)
     throw new Error('无法回退。以下结果仍引用待删除版本：' + [...dependencies].join('；') + '。')
 
+  if (headerIndex(target)!==undefined) {
+    return {next:selectSheetHeader({...project,versions:retained},versionById(project,target.parentId!),headerIndex(target)!),
+      targetLabel:versionLabels.get(target.id)!,removedLabels:removed.map(data=>versionLabels.get(data.id)!)}
+  }
   const tableSteps=queryHistory(target)
   if(tableSteps && target.parentId){
     const parent=versionById(project,target.parentId)

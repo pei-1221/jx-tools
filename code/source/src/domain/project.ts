@@ -20,6 +20,8 @@ export type LegacyProject = {
 }
 
 export type DataVersion = {
+  sheetStartRow?:number
+  cleaningHeaderIndex?:number
   mergeOwnerId?: string
   dateCells?: ExportDates['cells']
   id: string
@@ -197,6 +199,7 @@ export function createProject(bytes: Uint8Array, fileName: string, tool: Tool, m
           if (row > 1) dateCells.push([row-1,col,cell.format,cell.text])
     }
     return {
+      ...(tool==='cleaning' && {sheetStartRow:Number(workbook.Sheets[sheetName]['!ref']?.match(/^[A-Z]+(\d+)/)?.[1]??1)}),
       ...(mergeOwnerId && {mergeOwnerId}), ...(dateCells.length && {dateCells}),
       id: crypto.randomUUID(),
       label: mergeOwnerId ? fileName + ' · ' + sheetName : sheetName + ' · 原始数据',

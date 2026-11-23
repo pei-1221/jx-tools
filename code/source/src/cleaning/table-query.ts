@@ -11,6 +11,7 @@ import { DecimalSum } from './decimal-sum.ts'
 import { compileFormula, numeric } from './arithmetic.ts'
 
 import { columnFilterValues } from './filter-values.ts'
+import { withSheetHeader } from './sheet-header.ts'
 import { calendarKey, type CalendarGroup } from './calendar-group.ts'
 import { addDateOffset } from './date-offset.ts'
 import { appendWorksheet, carryDateCells } from './append-worksheet.ts'
@@ -30,6 +31,7 @@ export const queryLabels = {
 } as const
 export type Action = keyof typeof queryLabels
 export type Query = {
+  sheetHeaderIndex?:number
   calendarGroup?:CalendarGroup
   filterValues?:string[]; filterDisplay?:boolean
   matchOutputs?: [string, string][]
@@ -146,7 +148,7 @@ function executeQuery(grid: Grid, q: Query, sources: DataVersion[], date1904:boo
   if (q.action === 'tables') {
     const source = sources.find(s => s.id === q.sheet)
     if (!source) throw new Error('请选择项目中的另一张工作表。')
-    const other = gridOf(source)
+    const other = gridOf(withSheetHeader(source,q.sheetHeaderIndex??0))
     if (q.mode === 'append') return appendWorksheet(grid,other,source,date1904)
     return matchWorksheet(grid, other, q, source.date1904, date1904, review)
   }
@@ -351,6 +353,8 @@ export function validateQueryPlan(plan: unknown): asserts plan is Query[] {
     group:['sum','count'], tables:['append','match'],
   }
   for (const step of plan) {
+    if (step?.sheetHeaderIndex!==undefined && (step.action!=='tables' || !Number.isSafeInteger(step.sheetHeaderIndex) ||
+        step.sheetHeaderIndex<0 || step.sheetHeaderIndex>limits.dataRows)) throw new Error('关联表的表头行无效。')
     if (step?.calendarGroup !== undefined && (step.action!=='group' || !step.calendarGroup ||
         !['day','month'].includes(step.calendarGroup.unit) || typeof step.calendarGroup.column!=='string' ||
         !Array.isArray(step.columns) || !step.columns.includes(step.calendarGroup.column))) throw new Error('日期分组粒度无效。')

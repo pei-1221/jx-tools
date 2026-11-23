@@ -5,6 +5,8 @@ import type { ChangeEvent } from 'react'
 import { Attendance } from './Attendance'
 import { Statistics } from './Statistics'
 import { QueryWorkbench } from './cleaning/QueryWorkbench'
+import { HeaderRowPicker } from './cleaning/HeaderRowPicker'
+import { activeHeaderIndex, headerIndex, preferredHeader, selectSheetHeader } from './cleaning/sheet-header'
 import { queryHistory } from './cleaning/table-query'
 import { recoveredQuery } from './cleaning/recovered-query'
 import { cleaningVersionHistory } from './cleaning/version-history'
@@ -71,6 +73,7 @@ export function ImportCheck({
   const [projectPanel, setProjectPanel] = useState(false)
   const [transferId, setTransferId] = useState('')
   const [cleaningSession, setCleaningSession] = useState(0)
+  const [editingCleaning,setEditingCleaning]=useState(false)
   const [rollbackError, setRollbackError] = useState('')
   const onHome = mode === 'home'
   const tool = mode && mode !== 'home' ? mode : undefined
@@ -402,6 +405,19 @@ export function ImportCheck({
   const restored=tool==='cleaning' && parent && cleaningState ? recoveredQuery(parent,cleaningState,selectedResult) : undefined
   const editableResult=selectedResult && (queryHistory(selectedResult)||restored) ? selectedResult : undefined
   const workInput=editableResult ? parent : selectedResult??input
+  const headerBase = tool==='cleaning' && project && originalSheet && workInput ? activeHeaderIndex(project.versions,workInput) : 0
+  function changeHeader(index:number) {
+    if (!project || !originalSheet || !input) return
+    if ((editingCleaning || (!!selectedResult && headerIndex(selectedResult)===undefined) || replayTarget || restored?.length) &&
+        !window.confirm('从新表头开始清洗？已保存的结果可在「数据版本」中查看，当前预览会关闭。')) return
+    void store.run(async()=>{
+      await store.commit(current=>{
+        if (current.id!==project.id || current.revision!==project.revision) throw new Error('项目已变化，请重新选择表头行。')
+        return selectSheetHeader(current,originalSheet,index)
+      })
+      setCleaningSession(n=>n+1)
+    })
+  }
   const projectActions = (
     <div className="project-actions">
       <div className="project-actions-main">
@@ -481,7 +497,7 @@ export function ImportCheck({
               <select
                 value={originalSheet?.id ?? input.id}
                 disabled={busy}
-                onChange={/* 输入或选择改变时，将目标工具绑定到指定数据版本后切换页面。 */ (event) => move(tool, event.target.value)}
+                onChange={/* 输入或选择改变时，将目标工具绑定到指定数据版本后切换页面。 */ (event) => move(tool, originalSheet ? preferredHeader(availableVersions,versionById(project,event.target.value)).id : event.target.value)}
               >
                 {(originalSheet ? originalSheets : availableVersions).map(/* 区分原始工作表与普通版本，展示当前工具可选的输入。 */ (data) => (
                   <option key={data.id} value={data.id}>
@@ -490,7 +506,9 @@ export function ImportCheck({
                 ))}
               </select>
             </label>
-            {originalSheet && (replayTarget ?? input).kind !== 'source' && (
+            {originalSheet && !fromAttendance && <HeaderRowPicker key={originalSheet.id} source={originalSheet} index={headerBase}
+              bytes={inputSource?.bytes} fileName={inputFileName} disabled={busy||saving} onChange={changeHeader}/>}
+            {originalSheet && headerIndex(replayTarget??input)===undefined && (replayTarget ?? input).kind !== 'source' && (
               <span className="project-result-version">
                 正在使用结果{versionNumber(replayTarget ?? input) ? ' V' + versionNumber(replayTarget ?? input) : ''}
               </span>
@@ -606,7 +624,7 @@ export function ImportCheck({
       {project && input && tool && (
         <div className="tool-content">
           {tool==='cleaning' && workInput && <QueryWorkbench key={[project.id,input.id,workInput.id,selectedResult?.id,replayTarget?.id,cleaningSession].join(':')}
-            input={workInput} result={editableResult} restored={restored}
+            sourceSheetId={headerIndex(workInput)!==undefined?originalSheet?.id:undefined} onEditing={setEditingCleaning} input={workInput} result={editableResult} restored={restored}
             fileName={inputFileName} sourceBytes={inputSource?.bytes} mergeOwnerId={inputSource?.id} sheets={[...originalSheets,...project.versions.filter(v=>v.kind==='source' && v.mergeOwnerId && v.mergeOwnerId===inputSource?.id)]} busy={busy || saving}
             recovery={fromAttendance && <button className="secondary" disabled={busy || saving}
               onClick={()=>move('attendance',(selectedResult??input).id)}>返回考勤核对</button>}

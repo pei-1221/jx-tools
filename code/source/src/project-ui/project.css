@@ -558,3 +558,17 @@ button.guide-close:hover:not(:disabled) {
   color: #355c99;
   font-size: 12px;
 }
+
+.project-header-picker {display:flex;align-items:center;gap:8px;color:#566781;font-size:13px}
+.project-header-picker .jq-pop-trigger {background:white;height:34px;margin:0;white-space:nowrap}
+.project-header-picker .jq-pop-content {width:min(360px,81vw);max-height:280px;overflow:auto;padding:4px;z-index:20}
+.project-header-picker .jq-pop-content button {display:flex;align-items:center;gap:12px;width:100%;border:0;background:white;color:inherit;margin:0;padding:7px 9px;text-align:left}
+.project-header-picker .jq-pop-content button[aria-pressed=true],.project-header-picker .jq-pop-content button:hover:not(:disabled) {background:#e7efff}
+.project-header-picker .jq-pop-content strong {white-space:nowrap}
+.project-header-picker .jq-pop-content button span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-header-picker .jq-pop-content input {box-sizing:border-box;width:100%;margin-bottom:4px}
+@media(max-width:680px){
+  .project-source-bar {position:relative}
+  .project-header-picker .jq-popover {position:static}
+  .project-header-picker .jq-pop-content {top:auto;left:0;max-width:100%;margin-top:4px}
+}

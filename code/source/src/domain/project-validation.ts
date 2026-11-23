@@ -110,6 +110,11 @@ export function validateProject(value: unknown): asserts value is ProjectSnapsho
       (typeof data.sourceId !== 'string' || !sourceIds.has(data.sourceId))
     )
       throw new Error('数据版本的原始文件引用无效。')
+    if (data.sheetStartRow!==undefined && (data.kind!=='source' || !Number.isSafeInteger(data.sheetStartRow) || Number(data.sheetStartRow)<1))
+      throw new Error('工作表起始行无效。')
+    if (data.cleaningHeaderIndex!==undefined && (data.kind!=='source' || !Number.isSafeInteger(data.cleaningHeaderIndex) ||
+        Number(data.cleaningHeaderIndex)<0 || Number(data.cleaningHeaderIndex)>=(data.rows as unknown[][]).length))
+      throw new Error('工作表表头行无效。')
     if(data.mergeOwnerId!==undefined && (typeof data.mergeOwnerId!=='string' || !sourceIds.has(data.mergeOwnerId) || data.kind!=='source'))
       throw new Error('追加工作表的主文件引用无效。')
     if(data.dateCells!==undefined && (!Array.isArray(data.dateCells) || data.dateCells.length>2_000_000 ||
@@ -123,6 +128,13 @@ export function validateProject(value: unknown): asserts value is ProjectSnapsho
       if (!record(operation) || typeof operation.reason !== 'string' || typeof operation.module !== 'string' ||
           !['cleaning', 'attendance', 'statistics', 'chart'].includes(operation.module) ||
           !record(operation.config)) throw new Error('历史处理记录无效。')
+      if (operation.config.headerIndex!==undefined) {
+        const parent=versions.get(String(data.parentId))
+        const index=operation.config.headerIndex
+        if (data.kind!=='cleaning' || parent?.kind!=='source' || !Number.isSafeInteger(index) ||
+            Number(index)<1 || Number(index)>=(parent.rows as unknown[][]).length)
+          throw new Error('清洗表头来源无效。')
+      }
       if (operation.config.tableSteps !== undefined) validateQueryPlan(operation.config.tableSteps)
       if (operation.config.pipeline !== undefined) {
         const parent = versions.get(String(data.parentId))

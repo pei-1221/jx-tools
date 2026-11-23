@@ -18,6 +18,7 @@ import { FilterValuePicker } from './FilterValuePicker'
 import { sumReview } from './restore-sums'
 import { columnTotal, formatTotal, groupedSumColumn } from './table-totals'
 import { calendarColumns } from './calendar-group'
+import { withSheetHeader } from './sheet-header'
 import { ColumnMenu } from './ColumnMenu'
 import { IssueEditor } from './IssueEditor'
 import { useDateDisplay } from './useDateDisplay'
@@ -60,6 +61,7 @@ function stepTitle(q:Query){
 }
 
 type Props = {
+  sourceSheetId?:string; onEditing?:(value:boolean)=>void
   mergeOwnerId?:string; fileName:string; sourceBytes?:Uint8Array; input: DataVersion; result?: DataVersion; sheets: DataVersion[]; busy: boolean
   onSave: (plan: Query[], output: Grid, file?:Project) => Promise<void>
   onExport: (rows: Cell[][], format: TableFormat, dates?:ExportDates) => void
@@ -67,7 +69,7 @@ type Props = {
 }
 
 /** 表头与工具栏共用同一草稿。确认前显示完整输出，确认后随项目保存。 */
-export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerId, fileName, sourceBytes, busy, onSave, onExport, recovery, restored }: Props) {
+export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerId, sourceSheetId, onEditing, fileName, sourceBytes, busy, onSave, onExport, recovery, restored }: Props) {
   const [stagedFile,setStagedFile]=useState<Project>()
   const [reading,setReading]=useState(false)
   const fileInput=useRef<HTMLInputElement>(null)
@@ -78,6 +80,8 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
   const plan = useMemo(() => queryHistory(result) ?? (dismissedDraft ? undefined : restored) ?? [], [result, restored, dismissedDraft])
   const [editor,setEditor] = useState<{index:number; q: Query; headers:string[]; before?:Grid} | null>(()=>!result && restored?.length ?
     {index:0,q:restored[0],headers:gridOf(input).headers}:null)
+  const editing=!!editor
+  useEffect(()=>{onEditing?.(editing);return ()=>onEditing?.(false)},[editing,onEditing])
   const [preview,setPreview] = useState<Grid>()
   const [error,setError] = useState('')
   const [menu,setMenu] = useState<{column:string; right:number; bottom:number}>()
@@ -139,7 +143,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     const i=(index+checking.issues.length)%checking.issues.length
     setActive(i);setPage(Math.floor((checking.issues[i].row-1)/20))
   }
-  const otherSheets = sheets.filter(s => s.id !== input.id)
+  const otherSheets = sheets.filter(s => s.id !== (sourceSheetId??input.id))
   useEffect(() => {
     if (!menu) return
     const close = (event:Event) => { if (!(event.target instanceof Element && event.target.closest('[data-panel]'))) setMenu(undefined) }
@@ -167,7 +171,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       const q = plan[index] ?? { action, columns: action === 'keepColumns' || action === 'orderColumns' ? [...headers] : column ? [column] : [], mode:action==='type'?'text':modes[action]?.[0][0] ?? '',
         ...(action==='filter' && {filterValues:[],filterDisplay:true}),
         value:action==='dateOffset'?'10':'', extra:'', target:action==='dateOffset' ? (column==='发货时间'?'预计确认时间':column+'计算结果') : action === 'markDuplicates' ? '重复标记' : action === 'group' ? '汇总结果' : action === 'formula' ? '计算结果' : '合并结果',
-        sheet:otherSheets[0]?.id ?? '' }
+        ...(action==='tables' && {sheetHeaderIndex:otherSheets[0]?.cleaningHeaderIndex}), sheet:otherSheets[0]?.id ?? '' }
       const draft = {index,q:{...q,review:true,...(action==='rename' && !plan[index]?{target:String(before.rows[0][headers.indexOf(column??'')]??'')}:{})},headers,before}
       setEditor(draft)
       setPreview(undefined)
@@ -189,12 +193,12 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     fileRequest.current=request
     setReading(true)
     setStagedFile(undefined)
-    patch({sheet:'',value:'',extra:'',matchOutputs:undefined,additionalMatchPairs:undefined})
+    patch({sheet:'',sheetHeaderIndex:undefined,value:'',extra:'',matchOutputs:undefined,additionalMatchPairs:undefined})
     try {
       const loaded=await dataTask('create',{file,tool:'cleaning',mergeOwnerId},request.signal)
       if(request.signal.aborted)return
       setStagedFile(loaded)
-      patch({sheet:loaded.versions[0].id,value:'',extra:'',matchOutputs:undefined,additionalMatchPairs:undefined})
+      patch({sheet:loaded.versions[0].id,sheetHeaderIndex:undefined,value:'',extra:'',matchOutputs:undefined,additionalMatchPairs:undefined})
     } catch(cause) {
       if(!request.signal.aborted)setError(cause instanceof Error?cause.message:'文件读取失败。')
     } finally {
@@ -297,7 +301,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     changePairs(updated)
   }
   const other = otherSheets.find(s => s.id === q?.sheet)
-  const otherNames = other ? gridOf(other).headers : []
+  const otherNames = useMemo(()=>other ? gridOf(withSheetHeader(other,q?.sheetHeaderIndex??0)).headers : [],[other,q?.sheetHeaderIndex])
   const choices = (fields: string[]) => <><option value="">请选择</option>{fields.map(name => <option key={name}>{name}</option>)}</>
   return <section className="jq-workbench card" aria-label="表格工作台">
     <div className="jq-bar">
@@ -378,7 +382,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       {q.action==='fillValue' && <label>填充值（文本）<input value={q.value} onChange={e=>patch({value:e.target.value})}/></label>}
       {q.action==='replace' && <label>替换为<input value={q.extra} onChange={e=>patch({extra:e.target.value})}/></label>}
       {q.action==='group' && q.mode==='sum' && <label>求和列<select value={q.value} onChange={e=>patch({value:e.target.value})}>{choices(names)}</select></label>}
-      {q.action==='tables' && <><label>另一张表<select value={q.sheet} onChange={e=>patch({sheet:e.target.value,value:'',extra:'',matchOutputs:undefined,additionalMatchPairs:undefined})}>
+      {q.action==='tables' && <><label>另一张表<select value={q.sheet} onChange={e=>patch({sheet:e.target.value,sheetHeaderIndex:sheets.find(s=>s.id===e.target.value)?.cleaningHeaderIndex,value:'',extra:'',matchOutputs:undefined,additionalMatchPairs:undefined})}>
         <option value="">选择工作表</option>{otherSheets.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
         {mergeOwnerId && <>
           <input ref={fileInput} type="file" accept=".xlsx,.xls,.csv" aria-label={matching?'选择匹配文件':'选择追加文件'} hidden
