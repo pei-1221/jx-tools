@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {utils,write} from 'xlsx'
+import {read,utils,write} from 'xlsx'
 import type {Outputs} from '../src/workers/tasks.ts'
 import {executeTask} from '../src/workers/tasks.ts'
 import {createProject,migrateProject,resultVersion} from '../src/domain/project.ts'
@@ -58,4 +58,38 @@ void test('日期系统换算、CSV 前导零及重名表头检查',()=>{
   assert.equal(add(workbook(true),'旧纪年.xlsx').rows[2][2],46331)
   assert.deepEqual(add(new TextEncoder().encode('金额,流水号,交易日期\n0,0001,2026/11/05'),'外部.csv').rows[2],['0001','0','2026/11/05'])
   assert.throws(()=>add(new TextEncoder().encode('金额,金额,交易日期\n0,0,2026/11/05'),'重名.csv'),/重名列「金额」/)
+})
+
+void test('追加后恢复并导出：WPS 短日期和时间用原数值显示，空值与混合文本保留', async () => {
+  const headers = ['日期', '时间', '备注']
+  const source = utils.aoa_to_sheet([
+    headers, [45294, 0.375, '正常'], ['2024-13-08', null, '异常'],
+    [20240105, null, '普通数字'], [null, null, '空值'],
+  ])
+  source.A2.z = 'm/d/yy'
+  source.B2.z = 'h:mm:ss'
+  const book = utils.book_new()
+  utils.book_append_sheet(book, source, '流水')
+  const bytes = new Uint8Array(write(book, { type: 'array', bookType: 'xlsx' }))
+  const main = createProject(bytes, '主表.xlsx', 'cleaning')
+  const file = createProject(bytes, '追加表.xlsx', 'cleaning', main.sources![0].id)
+  const plan = [step('tables', { mode: 'append', sheet: file.versions[0].id })]
+  const grid = replayQuery(main.versions[0], plan, file.versions)
+  assert.deepEqual(grid.dateCells?.map(([row, col, , text]) => [row, col, text]), [
+    [5, 0, '2024/1/3'], [5, 1, '9:00:00'],
+  ])
+  const saved = resultVersion(main.versions[0], 'cleaning', grid.rows, 'cleaning', {tableSteps: plan}, '追加')
+  saved.dateCells = grid.dateCells
+  saved.sourceRows = grid.sourceRows
+  const project = attachMergeFile(main, file, plan)
+  const restored = migrateProject(await unpackProject(await packProject({...project, versions: [...project.versions, saved]})))
+  const result = gridOf(restored.versions.at(-1)!)
+  assert.deepEqual(result, grid)
+  const output = exportWorksheet(result.rows, '流水', 'xlsx', {date1904: false, cells: result.dateCells!})
+  const reopened = read(output, {type: 'array', cellNF: true}).Sheets['流水']
+  assert.deepEqual([reopened.A6.t, reopened.A6.v, reopened.A6.w], ['n', 45294, '2024/1/3'])
+  assert.deepEqual([reopened.B6.t, reopened.B6.v, reopened.B6.w], ['n', 0.375, '9:00:00'])
+  assert.equal(reopened.A7.v, '2024-13-08')
+  assert.equal(reopened.A8.v, 20240105)
+  assert.equal(reopened.A9, undefined)
 })

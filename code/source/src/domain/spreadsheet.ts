@@ -7,6 +7,8 @@ import type { WorkBook } from 'xlsx'
 import { checkFileSize, checkTableShape, limits } from './resource-limits.ts'
 import { checkZipBudget } from './zip-budget.ts'
 
+const shortDateFormat = 'yyyy/m/d'
+
 export type Cell = string | number | boolean | null
 
 /** 校验文件大小与实际格式，再在本地解析 CSV、XLS 或 XLSX；ZIP 载入前还须通过解压预算检查。 */
@@ -35,7 +37,7 @@ export function importWorkbook(
     ...(dateDisplaySheet !== undefined && {
       cellNF: true,
       ...(typeof dateDisplaySheet === 'string' && {sheets:dateDisplaySheet}),
-      dateNF: 'yyyy/m/d',
+      dateNF: shortDateFormat,
       bookFiles: xlsx,
     }),
   }))
@@ -228,7 +230,12 @@ export function exportWorksheet(
   const sheet=utils.aoa_to_sheet(rows)
   for (const [row,col,pattern,text] of dates?.cells??[]) {
     const cell=sheet[utils.encode_cell({r:row,c:col})]
-    if(cell?.t==='n'){cell.z=pattern;cell.w=text}
+    if (cell?.t !== 'n') continue
+    // 内置短日期随地区变化；导出时写明预览采用的年月日顺序。
+    cell.z = pattern === 'm/d/yy' && /^\d{4}\/\d{1,2}\/\d{1,2}$/.test(text)
+      ? shortDateFormat
+      : pattern
+    cell.w = text
   }
   if (format === 'csv') {
     for (let r = 0; r < rows.length; r++) {

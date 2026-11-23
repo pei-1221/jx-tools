@@ -1,10 +1,13 @@
 import fs from 'node:fs/promises'
+import { execSync } from 'node:child_process'
 import { Buffer } from 'node:buffer'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
 import { readOfflineHelp } from '../src/help-admin/offline-help.ts'
 const { values } = parseArgs({ options: { 'published-snapshot': { type: 'string' }, output: { type: 'string' } } })
 const root = new URL('../', import.meta.url)
+// 使用本次源码生成页面和内联 Worker，避免交付上一次构建的清洗逻辑。
+execSync('npm run build', { cwd: root, stdio: 'inherit' })
 const dist = new URL('dist/', root)
 let html = await fs.readFile(new URL('index.html', dist), 'utf8')
 const script = /<script type="module" crossorigin src="\.\/(assets\/[^"<>]+\.js)"><\/script>/
