@@ -321,7 +321,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
         <TableExport label="导出" disabled={locked || !!editor || loadingFormats || !!recoveryIssue} onExport={exportResult} /></div>
     </div>
     {recovery}
-    {recoveryIssue && <p className="jx-clean-error" role="alert">历史汇总待核对：{recoveryIssue}。{parentReview?'请先核对上游版本。':'请在「步骤」中复核后应用。'}</p>}
+    {recoveryIssue && <p className="jx-clean-error" role="alert">历史计算结果待核对：{recoveryIssue}。{parentReview?'请先核对上游版本。':'请在「步骤」中复核后应用。'}</p>}
     {editor && q && <fieldset className="jq-editor" disabled={locked} aria-labelledby="jq-editor-title">
       <strong id="jq-editor-title">{isContactCheck(q.action) ? queryLabels[contactTools[q.action]] : stepTitle(q)}{!multi.includes(q.action) && !columnLayout && q.columns.length===1 && ' · '+q.columns[0]}</strong>
       <div className="jq-editor-layout" data-wide-fields={matching || columnLayout || undefined} data-feedback={feedback ? true : undefined}>
@@ -442,7 +442,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       rowClass={row=>peers.has(row)?'jq-duplicate-row':feedback?.appendedFrom && row>=feedback.appendedFrom?'jq-added-row':undefined}
       cellProps={(row,column)=>{
         if(!checking || !q || !feedback)return
-        if(q.action==='dateOffset' && column===feedback.header)return {className:'jq-split-result'}
+        if((q.action==='dateOffset' || q.action==='formula') && column===feedback.header)return {className:'jq-split-result'}
         if(splitStart>=0 && column>=splitStart && column<splitStart+splitWidth)return {className:'jq-split-result'}
         const next=visible.rows[row][column]??null
         if(feedback.marked && column===feedback.header && next==='重复')return {className:'jq-changed'}

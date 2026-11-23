@@ -4,7 +4,8 @@ import { dataRows } from '../domain/project.ts'
 import { replayQuery, queryHistory } from './table-query.ts'
 
 export const sumPolicy = 'decimal-sum-v1'
-type SumConfig = {sumPolicy?:string; sumReview?:string; sourceColumns?:number[]}
+export const formulaPolicy = 'exact-formula-v1'
+type SumConfig = {formulaPolicy?:string; sumPolicy?:string; sumReview?:string; sourceColumns?:number[]}
 
 /** 已标记待核对的结果仍可打开历史步骤。 */
 export function sumReview(version?:DataVersion) {
@@ -39,10 +40,11 @@ export function restoreCleaningSums(project:Project) {
     const operation = version.operation
     const config = operation?.config as SumConfig | undefined
     const parentChanged = parent && changedRows.has(parent.id)
+    const oldFormula = config?.formulaPolicy!==formulaPolicy && plan?.some(q=>q.action==='formula')
     if (version.kind==='cleaning' && parent && plan && operation &&
-        (parentChanged || config?.sumReview || sumReview(parent) || (config?.sumPolicy!==sumPolicy && plan.some(q=>q.action==='group' && q.mode==='sum')))) {
+        (oldFormula || parentChanged || config?.sumReview || sumReview(parent) || (config?.sumPolicy!==sumPolicy && plan.some(q=>q.action==='group' && q.mode==='sum')))) {
       try {
-        if (sumReview(parent)) throw new Error('上游版本有待核对的汇总')
+        if (sumReview(parent)) throw new Error('上游版本有待核对的计算结果')
         const grid = replayQuery(parent,plan,sources,true)
         const saved = dataRows(version)
         const keyColumns = keys.map(key=>grid.headers.indexOf(key)).filter(col=>col>=0)
@@ -51,7 +53,7 @@ export function restoreCleaningSums(project:Project) {
           throw new Error('重算后记录发生变化，请复核筛选与去重条件')
         if (saved.some((row,i)=>row.length!==grid.rows[i].length || row.some((v,c)=>v!==grid.rows[i][c])))
           changedRows.add(version.id)
-        const newConfig = {...config,sourceColumns:grid.sourceColumns,sumPolicy}
+        const newConfig = {...config,sourceColumns:grid.sourceColumns,sumPolicy,formulaPolicy}
         delete newConfig.sumReview
         next = {...version,rows:grid.rows,sourceRows:grid.sourceRows,dateCells:grid.dateCells,
           operation:{...operation,config:newConfig}}

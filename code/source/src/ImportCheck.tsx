@@ -1,4 +1,4 @@
-import { sumPolicy } from './cleaning/restore-sums'
+import { formulaPolicy, sumPolicy } from './cleaning/restore-sums'
 import { startOperation, trackOperation } from './operations/client'
 import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
@@ -613,7 +613,7 @@ export function ImportCheck({
             onSave={(tableSteps, output, file) => store.transact(current => {
               if (current.id!==project.id || current.revision !== project.revision || current.modules.cleaning.inputId !== input.id)
                 throw new Error('当前项目已变化，请重新预览。')
-              const version = resultVersion(workInput, 'cleaning', output.rows, 'cleaning', {tableSteps,sourceColumns:output.sourceColumns,sumPolicy}, '表格工作台')
+              const version = resultVersion(workInput, 'cleaning', output.rows, 'cleaning', {tableSteps,sourceColumns:output.sourceColumns,sumPolicy,formulaPolicy}, '表格工作台')
               version.sourceRows = output.sourceRows
               if(output.dateCells?.length)version.dateCells=output.dateCells
               const merged=attachMergeFile(current,file,tableSteps)

@@ -1,3 +1,4 @@
+import {decimalFraction, formulaNumber, operate, type Fraction} from './formula-fraction.ts'
 import type { Cell } from '../domain/spreadsheet.ts'
 
 /** 对引用列和数值使用同一数值规则，空白或非数值交由用户确认。 */
@@ -22,11 +23,14 @@ export function compileFormula(source: string, headers: string[]) {
     tokens.push(token[1])
     offset = syntax.lastIndex
   }
-  type Expr = (row: Cell[]) => number
+  type Expr = (row: Cell[]) => Fraction
   let pos = 0
   function atom(): Expr {
     const token = tokens[pos++]
-    if (token === '-') { const next = atom(); return row => -next(row) }
+    if (token === '-') {
+      const next=atom()
+      return row => {const value=next(row);return {...value,numerator:-value.numerator}}
+    }
     if (token === '+') return atom()
     if (token === '(') {
       const nested = expression(1)
@@ -36,10 +40,15 @@ export function compileFormula(source: string, headers: string[]) {
     if (token?.startsWith('[')) {
       const index = headers.indexOf(token.slice(1, -1).replaceAll(']]', ']'))
       if (index < 0) throw new Error('找不到字段 ' + token)
-      return row => numeric(row[index])
+      return row => {
+        const cell=row[index]
+        const value=numeric(cell)
+        return decimalFraction(typeof cell==='string' ? cell.trim() : String(value))
+      }
     }
     if (!token || !/^[\d.]/.test(token)) throw new Error('请填写完整的计算公式。')
-    const value = numeric(token)
+    numeric(token)
+    const value = decimalFraction(token)
     return () => value
   }
   function expression(level: number): Expr {
@@ -50,17 +59,11 @@ export function compileFormula(source: string, headers: string[]) {
       if (priority < level) break
       pos++
       const left = node, right = expression(priority + 1)
-      node = row => {
-        const a = left(row), b = right(row)
-        if (op === '/' && b === 0) throw new Error('除数为零。')
-        const result = op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : a / b
-        if (!Number.isFinite(result)) throw new Error('结果超出数值范围。')
-        return result
-      }
+      node = row => operate(left(row),op,right(row))
     }
     return node
   }
   const calc = expression(1)
   if (pos !== tokens.length) throw new Error('运算符或括号的位置有误。')
-  return calc
+  return (row:Cell[]) => formulaNumber(calc(row))
 }
