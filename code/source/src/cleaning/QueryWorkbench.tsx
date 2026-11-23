@@ -230,6 +230,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
     {recovery}
     {editor && q && <fieldset className="jq-editor" disabled={locked} aria-labelledby="jq-editor-title">
       <strong id="jq-editor-title">{stepTitle(q)}{!multi.includes(q.action) && q.columns.length===1 && ' · '+q.columns[0]}</strong>
+      <div className="jq-editor-layout" data-wide={multi.includes(q.action) || ['replace','filter','saved','markDuplicates'].includes(q.action) || undefined}>
       <div className="jq-fields">
       {q.action==='manual' && <span>点击要修改的单元格</span>}
       {q.action==='saved' && q.rules?.map((rule,i)=><StepEditor key={rule.id} headers={names} disabled={locked} step={rule}
@@ -261,8 +262,9 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
           <label>带入字段<select value={q.extra} onChange={e=>patch({extra:e.target.value})}>{choices(otherNames)}</select></label></>}</>}
       {(['formula','combine','group','rename','markDuplicates'].includes(q.action) || (q.action==='tables' && q.mode==='match')) &&
         <label>{q.action==='rename'?'新列名':'结果列名'}<input value={q.target} onChange={e=>patch({target:e.target.value})}/></label>}
+      </div>
       {feedback && <div className="jq-feedback" role="status" data-passed={feedback.passed||undefined}>
-        {feedback.passed && <span aria-hidden="true">✓ </span>}{feedback.message}
+        <span>{feedback.passed && <span aria-hidden="true">✓ </span>}{feedback.message}</span>
         {feedback.first!==undefined && <button type="button" onClick={locateChange}>定位首处</button>}
       </div>}
       <div className="jq-editor-actions"><button className="secondary" onClick={()=>{if(!result && restored?.length)setDismissedDraft(true);setEditor(null);setManual(undefined);setPreview(undefined);setError('')}}>取消</button>

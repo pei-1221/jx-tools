@@ -10,10 +10,42 @@ try {
   const button = name => page.getByRole('button',{ name,exact:true })
   const field = name => page.getByLabel(name,{ exact:true })
   const cell = value => page.getByRole('cell',{name:value,exact:true}).first()
+  // 按实际控件中心核对预览反馈，避免把上方字段标签算入居中高度。
+  async function checkAlignment() {
+    const layout = await page.locator('.jq-editor-layout').boundingBox()
+    const actions = await page.locator('.jq-editor-actions').boundingBox()
+    assert.ok(Math.abs(actions.x + actions.width - layout.x - layout.width) < 2)
+    const feedback = page.locator('.jq-feedback')
+    if (!await feedback.count()) return
+    const box = await feedback.boundingBox()
+    assert.ok(Math.abs(box.x + box.width / 2 - layout.x - layout.width / 2) < 2)
+    if (layout.width > 680) {
+      assert.ok(Math.abs(box.y + box.height / 2 - actions.y - actions.height / 2) < 2)
+    } else {
+      assert.ok(box.y + box.height <= actions.y)
+      assert.ok(layout.x >= 0 && layout.x + layout.width <= page.viewportSize().width)
+    }
+  }
   page.on('dialog', dialog => dialog.accept())
   await page.goto((process.argv[2] ?? 'http://127.0.0.1:5173/') + '#/cleaning')
   await field('选择导入文件').setInputFiles({name:'订单.csv',mimeType:'text/csv',
-    buffer:Buffer.from('序号,姓名,金额\n1,张三,100\n2,张三,20\n3,李四,10')})
+    buffer:Buffer.from('序号,姓名,金额,手机号\n1,张三,100,+86 138-0000-0000\n2,张三,20,13800000001\n3,李四,10,13800000002')})
+
+  await button('手机号 列操作').click()
+  await button('文本整理').click()
+  await button('联系方式与证件').click()
+  await button('整理手机号').click()
+  await checkAlignment()
+  await button('预览').click()
+  await button('定位首处').waitFor()
+  await checkAlignment()
+  const mode = await field('方式').boundingBox()
+  const apply = await button('应用').boundingBox()
+  assert.ok(Math.abs(mode.y + mode.height / 2 - apply.y - apply.height / 2) < 2)
+  await page.setViewportSize({width:390,height:844})
+  await checkAlignment()
+  await page.setViewportSize({width:1440,height:900})
+  await button('取消').click()
 
   // 先选姓名再选序号，核实界面顺序、预览及写入结果一致。
   await button('合并列').click()
@@ -35,8 +67,9 @@ try {
   await field('公式').press('2')
   assert.equal(await field('公式').inputValue(),'[金额]*2')
   const boxes = await Promise.all([field('公式'),field('结果列名'),button('预览')].map(el=>el.boundingBox()))
-  assert.ok(boxes.every(b=>Math.abs(b.y-boxes[0].y)<2))
-  assert.ok(boxes[2].x-(boxes[1].x+boxes[1].width)<160)
+  assert.ok(Math.abs(boxes[1].y-boxes[0].y)<2)
+  assert.ok(boxes[2].y>=boxes[0].y+boxes[0].height)
+  await checkAlignment()
   await button('预览').click()
   await cell('200').waitFor()
   await button('取消').click()
@@ -48,6 +81,7 @@ try {
   await field('求和列').selectOption('金额')
   await button('预览').click()
   await cell('120').waitFor()
+  await checkAlignment()
   await field('统计方式').selectOption('count')
   assert.equal(await field('求和列').count(),0)
   await button('预览').click()

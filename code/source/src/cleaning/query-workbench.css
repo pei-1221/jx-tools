@@ -8,8 +8,15 @@
 .jq-workbench th {background:#f1f5fa;white-space:nowrap}
 .jq-workbench .table-scroll {max-height:62vh;overflow:auto}
 .jq-dismiss {position:fixed;inset:0;z-index:95}
-.jq-editor {margin:.8rem 0;padding:12px;border:1px solid #ced9e6;border-radius:6px;background:#f8faff;min-width:0}
+.jq-editor {margin:.8rem 0;padding:12px;border:1px solid #ced9e6;border-radius:6px;background:#f8faff;min-width:0;container-type:inline-size}
 .jq-editor > strong {display:block;font-weight:600;margin-bottom:8px}
+.jq-editor-layout {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-areas:"fields feedback actions";align-items:end;gap:8px
+}
+.jq-editor-layout[data-wide] {grid-template-areas:"fields fields fields" ". feedback actions"}
+.jq-editor-layout > .jq-fields {grid-area:fields}
+.jq-editor-layout > .jq-fields:empty {display:none}
 .jq-fields {display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;min-width:0}
 .jq-fields > label,.jq-field {display:grid;gap:4px;font-size:.87rem;min-width:0;max-width:100%}
 .jq-fields > label > input,.jq-fields select,.jq-picker > button.secondary {
@@ -22,8 +29,14 @@
 .jq-formula {flex-basis:100%;gap:6px}
 .jq-formula button,.jq-editor-actions button {height:36px;min-height:36px;margin:0}
 .jq-formula button {min-width:34px;padding:0 8px}
-.jq-editor-actions {flex-wrap:nowrap;align-items:center}
-.jq-fields > .jq-feedback {align-self:center}
+.jq-editor-actions {grid-area:actions;justify-self:end;flex-wrap:nowrap;align-items:center}
+.jq-editor-layout > .jq-feedback {
+  grid-area:feedback;justify-content:center;text-align:center;min-height:36px;overflow-wrap:anywhere
+}
+@container (max-width:680px) {
+  .jq-editor-layout,.jq-editor-layout[data-wide] {grid-template-areas:"fields" "feedback" "actions";grid-template-columns:minmax(0,1fr);row-gap:0}
+  .jq-editor-layout > :not(:empty) + * {margin-top:8px}
+}
 
 .jq-popover {position:relative;min-width:0}
 .jq-pop-content {position:absolute;z-index:15;top:calc(100% + 4px);background:white;border:1px solid #ccd6e1;border-radius:6px;box-shadow:0 5px 18px #182a4522}
@@ -90,7 +103,7 @@
 
 .jq-feedback {display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;font-size:.9rem}
 .jq-feedback[data-passed] {color:#207346}
-.jq-feedback button {background:transparent;color:#2059ac;padding:.25rem .35rem;text-decoration:underline}
+.jq-feedback button {background:transparent;color:#2059ac;margin:0;padding:.25rem .35rem;text-decoration:underline}
 .jq-workbench td.jq-changed,.jq-workbench th .jq-col[data-changed] {background:#e6f0ff;color:#15385c;box-shadow:inset 3px 0 #3975d9}
 .jq-workbench td.jq-changed:focus {outline:2px solid #326ac4;outline-offset:-2px}
 .jq-workbench tr.jq-added-row td {background:#edf4ff}
