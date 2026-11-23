@@ -13,11 +13,16 @@ import { WorkbenchPopover } from './WorkbenchPopover'
 import { StepEditor } from './StepEditor'
 import { previewFeedback, changeDescription } from './query-feedback'
 import { matchPairs, matchOutputs, nextMatchTitle } from './match-worksheet'
+import { ColumnLayoutEditor } from './ColumnLayoutEditor'
 import { ColumnMenu } from './ColumnMenu'
 import { IssueEditor } from './IssueEditor'
 import { useDateDisplay } from './useDateDisplay'
 import './query-workbench.css'
 
+const toolGroups = [
+  {label:'行处理', actions:['removeEmptyRows','markDuplicates']},
+  {label:'列处理', actions:['keepColumns','orderColumns']},
+] as const
 const multi: Action[] = ['combine','unique','formula','group','tables']
 // 只有选定列后不需要再填参数的操作，才在打开时计算草稿。
 const immediatePreview = new Set<Action>([
@@ -71,8 +76,6 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
   const [preview,setPreview] = useState<Grid>()
   const [error,setError] = useState('')
   const [menu,setMenu] = useState<{column:string; right:number; bottom:number}>()
-  const [rowMenu,setRowMenu] = useState(false)
-  const rowTrigger = useRef<HTMLButtonElement>(null)
   const [manual,setManual] = useState<Issue>()
   const [review,setReview]=useState<Review & {before:Grid}>()
   const [active,setActive]=useState<number>()
@@ -120,7 +123,6 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
   /** 编辑旧步骤时只展示该步骤输入所拥有的字段。 */
   function open(action: Action, column?: string, index = plan.length) {
     setMenu(undefined)
-    setRowMenu(false)
     setManual(undefined)
     setReview(undefined)
     setActive(undefined);setGroup(0)
@@ -128,7 +130,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     try {
       const before = index === plan.length && (result || !plan.length) ? current : replayQuery(input,plan.slice(0,index),sheets)
       const headers = before.headers
-      const q = plan[index] ?? { action, columns: column ? [column] : [], mode:action==='type'?'text':modes[action]?.[0][0] ?? '',
+      const q = plan[index] ?? { action, columns: action === 'keepColumns' || action === 'orderColumns' ? [...headers] : column ? [column] : [], mode:action==='type'?'text':modes[action]?.[0][0] ?? '',
         value:'', extra:'', target:action === 'markDuplicates' ? '重复标记' : action === 'group' ? '汇总结果' : action === 'formula' ? '计算结果' : '合并结果',
         sheet:otherSheets[0]?.id ?? '' }
       const draft = {index,q:{...q,review:true,...(action==='rename' && !plan[index]?{target:String(before.rows[0][headers.indexOf(column??'')]??'')}:{})},headers}
@@ -242,6 +244,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       firstChange.current?.focus({preventScroll:true})
     })
   }
+  const columnLayout = q?.action === 'keepColumns' || q?.action === 'orderColumns'
   const matching = q?.action === 'tables' && q.mode === 'match'
   const outputs = matching ? matchOutputs(q) : []
   const matchStart = matching && preview && checking ? checking.before.headers.length : -1
@@ -262,15 +265,12 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     <div className="jq-bar">
       <div className="jq-tools">{multi.map(action => <button type="button" className="secondary" key={action}
         disabled={locked || !!editor} onClick={() => open(action)}>{queryLabels[action]}</button>)}
-        <div className="jq-row-tools" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setRowMenu(false)}}
-          onKeyDown={e=>{if(e.key==='Escape' && rowMenu){setRowMenu(false);rowTrigger.current?.focus()}}}>
-          <button ref={rowTrigger} type="button" className="secondary jq-row-trigger" disabled={locked || !!editor}
-            aria-expanded={rowMenu} onClick={()=>setRowMenu(!rowMenu)}>行处理
-            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-          </button>{rowMenu && <div>
-          {(['removeEmptyRows','markDuplicates'] as const).map(action=><button type="button" className="secondary" key={action}
-            disabled={locked || !!editor} onClick={()=>open(action)}>{queryLabels[action]}</button>)}
-        </div>}</div></div>
+        {toolGroups.map(group => <WorkbenchPopover key={group.label} className="jq-tool-group" label={group.label}
+          disabled={locked || !!editor} trigger={<>{group.label}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none">
+            <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></>}>
+          {close => group.actions.map(action => <button type="button" className="secondary" key={action}
+            onClick={() => {close(); open(action)}}>{queryLabels[action]}</button>)}
+        </WorkbenchPopover>)}</div>
       <div className="jq-more">
         <WorkbenchPopover className="jq-step-list" label={`步骤（${plan.length}）`} trigger={`步骤（${plan.length}）`}>
           {close => <><strong>已应用步骤</strong>
@@ -289,9 +289,11 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     </div>
     {recovery}
     {editor && q && <fieldset className="jq-editor" disabled={locked} aria-labelledby="jq-editor-title">
-      <strong id="jq-editor-title">{isContactCheck(q.action) ? queryLabels[contactTools[q.action]] : stepTitle(q)}{!multi.includes(q.action) && q.columns.length===1 && ' · '+q.columns[0]}</strong>
-      <div className="jq-editor-layout" data-match={matching || undefined} data-feedback={feedback ? true : undefined}>
+      <strong id="jq-editor-title">{isContactCheck(q.action) ? queryLabels[contactTools[q.action]] : stepTitle(q)}{!multi.includes(q.action) && !columnLayout && q.columns.length===1 && ' · '+q.columns[0]}</strong>
+      <div className="jq-editor-layout" data-wide-fields={matching || columnLayout || undefined} data-feedback={feedback ? true : undefined}>
       <div className="jq-fields">
+      {(q.action === 'keepColumns' || q.action === 'orderColumns') &&
+        <ColumnLayoutEditor action={q.action} names={names} columns={q.columns} onChange={columns => patch({columns})}/>}
       {q.action==='manual' && <span>点击要修改的单元格</span>}
       {q.action==='saved' && q.rules?.map((rule,i)=><StepEditor key={rule.id} headers={names} disabled={locked} step={rule}
         onChange={updated=>patch({rules:q.rules!.map((original,j)=>j===i?updated:original)})}/>)}
@@ -369,7 +371,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
         {feedback.first!==undefined && <button type="button" onClick={locateChange}>定位首处</button>}
       </div>}
       <div className="jq-editor-actions"><button className="secondary" onClick={()=>{if(!result && restored?.length)setDismissedDraft(true);setStagedFile(undefined);setEditor(null);setManual(undefined);setPreview(undefined);setError('')}}>取消</button>
-        {preview ? <button onClick={applyPreview}>应用</button> : <button onClick={()=>calculate()}>预览</button>}</div>
+        {preview ? <button onClick={applyPreview}>应用</button> : <button disabled={columnLayout && !q.columns.length} onClick={()=>calculate()}>预览</button>}</div>
       </div>
     </fieldset>}
     {error && <p role="alert" className="jx-clean-error">{error}</p>}
@@ -438,7 +440,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       const raw = String(cell ?? '').trim()
       const warning = !raw ? '表头为空' : visible.rows[0].some((v,j)=>j!==i && String(v??'').trim()===raw) ? '表头重名' : ''
       return <button type="button" className="jq-col" disabled={locked || !!editor} aria-label={label+' 列操作'}
-        data-changed={i===feedback?.header||undefined} data-warning={warning||undefined} title={warning || undefined} aria-expanded={menu?.column===label} onClick={e=>{
+        data-changed={i===feedback?.header || (q?.action==='orderColumns' && checking && checking.before.headers[i]!==label) || undefined} data-warning={warning||undefined} title={warning || undefined} aria-expanded={menu?.column===label} onClick={e=>{
           trigger.current=e.currentTarget
           const box=e.currentTarget.getBoundingClientRect()
           setMenu({column:label,right:box.right,bottom:box.bottom})

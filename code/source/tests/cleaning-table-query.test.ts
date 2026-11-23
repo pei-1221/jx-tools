@@ -146,3 +146,34 @@ void test('拆分后的时间来源列和异常地址在保存恢复、排序后
   assert.equal(address(reopened,1,3,{r:0,c:0},2),'B2')
   assert.equal(address(reopened,1,1,{r:0,c:0},2),'结果 B2')
 })
+
+void test('保留列按输入顺序，调序覆盖所有行并保留日期、时间和来源坐标', () => {
+  const source: DataVersion = {...input, sourceRows:[2,4],
+    rows:[['账号','日期','时间','金额'],['001',45300,0.375,10],['002',null,null]],
+    dateCells:[[1,1,'yyyy/m/d','2024/1/9'],[1,2,'h:mm:ss','9:00:00']]}
+  const plan = [step('keepColumns',{columns:['金额','时间','账号']}),
+    step('orderColumns',{columns:['时间','金额','账号']})]
+  const kept = replayQuery(source,plan.slice(0,1),[])
+  assert.deepEqual(kept.headers,['账号','时间','金额'])
+  const result = replayQuery(source,plan,[])
+  assert.deepEqual(result.rows,[['时间','金额','账号'],[0.375,10,'001'],[null,null,'002']])
+  assert.deepEqual(result.dateCells,[[1,0,'h:mm:ss','9:00:00']])
+  assert.deepEqual(result.sourceColumns,[2,3,0])
+  assert.deepEqual(result.sourceRows,[2,4])
+  assert.equal(source.rows[1][0],'001')
+})
+
+void test('编辑前一步移除被使用的列时，错误指出后续步骤和列名', () => {
+  const steps = [step('keepColumns',{columns:['数量','货号']}),step('sort',{columns:['优惠'],mode:'asc'})]
+  assert.throws(()=>replayQuery(input,steps,[]),/第 2 步「排序」.*优惠/)
+  for (const columns of [[],['数量','数量'],['不存在']])
+    assert.throws(()=>replayQuery(input,[step('keepColumns',{columns})],[]))
+  assert.throws(()=>replayQuery(input,[step('orderColumns',{columns:['数量']})],[]),/列数/)
+})
+
+void test('列调整支持空数据，禁止重名列改变身份而误用后续规则', () => {
+  const empty: DataVersion = {...input,sourceRows:[],rows:[['数量','单价']]}
+  assert.deepEqual(replayQuery(empty,[step('orderColumns',{columns:['单价','数量']})],[]).rows,[['单价','数量']])
+  const ambiguous: DataVersion = {...empty,rows:[['金额','金额']]}
+  assert.throws(()=>replayQuery(ambiguous,[step('keepColumns',{columns:['金额 (2)']})],[]),/唯一列名/)
+})

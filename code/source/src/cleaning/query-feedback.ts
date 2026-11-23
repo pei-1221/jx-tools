@@ -22,6 +22,11 @@ export function previewFeedback(before: Grid, after: Grid, q: Query, review: Rev
   const column = before.headers.indexOf(q.columns[0])
   const newColumn = after.headers.length - 1
   switch (q.action) {
+    case 'keepColumns': return {message:'保留 '+after.headers.length+' 列，移除 '+(before.headers.length-after.headers.length)+' 列'}
+    case 'orderColumns': {
+      const moved = after.headers.filter((name,i) => name !== before.headers[i]).length
+      return moved ? {message:moved+' 列的位置将调整'} : {message:'列顺序未变',passed:true}
+    }
     case 'split': return {message:'预览将新增 '+(after.headers.length-before.headers.length+Number(q.keepOriginal===false))+' 列'}
     case 'filter': return {message: '保留 ' + remaining + ' 行，共 ' + count + ' 行'}
     case 'sort': {

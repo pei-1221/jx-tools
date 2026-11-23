@@ -16,6 +16,7 @@ import { delimiters, splitColumn } from './split-column.ts'
 export const queryLabels = {
   saved:'已保存的清洗规则',collapseSpaces:'合并连续空格',removeSpaces:'删除全部空格',invisible:'清除不可见字符',
   upper:'转为大写',lower:'转为小写',halfWidth:'转为半角',fullWidth:'转为全角',
+  keepColumns:'选择保留列',orderColumns:'调整列顺序',
   split:'拆分列',fillDown:'向下填充',fillUp:'向上填充',fillValue:'填入指定值',
   percent:'百分比转数值',time:'统一时间格式',removeEmptyRows:'删除完全空白行',markDuplicates:'标记重复记录',
   formatPhone:'整理手机号',formatCertificate:'整理证件号',formatEmail:'整理邮箱',manual:'修正单元格',
@@ -66,7 +67,7 @@ function atRow<T>(index: number, fn: () => T): T {
 /** 在完整数据上执行一步，结构变换沿用项目原有的行列及容量限制。 */
 export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date1904: boolean, review?:Review): Grid {
   const result = executeQuery(grid,q,sources,date1904,review)
-  if (!grid.dateCells?.length || q.action==='tables') return result
+  if (!grid.dateCells?.length || q.action==='tables' || q.action==='keepColumns' || q.action==='orderColumns') return result
   return {...result,dateCells:carryDateCells(grid,result,q)}
 }
 
@@ -96,6 +97,28 @@ function executeQuery(grid: Grid, q: Query, sources: DataVersion[], date1904:boo
       if (typeof value === 'string' && value.length > limits.textLength) throw new Error('合并内容超过单元格长度上限。')
       return [...Array.from({ length: headers.length }, (_, j) => row[j] ?? null), value]
     })] }
+  }
+  if (q.action === 'keepColumns' || q.action === 'orderColumns') {
+    const selected = new Set(columns)
+    if (!selected.size) throw new Error('请至少保留一列。')
+    if (selected.size !== columns.length) throw new Error('列不能重复。')
+    if (q.action === 'orderColumns' && columns.length !== headers.length)
+      throw new Error('列数已变化，请重新设置列顺序。')
+    const order = q.action === 'keepColumns' ? columns.slice().sort((a,b) => a-b) : columns
+    if (order.length === headers.length && order.every((column,i) => column === i)) return grid
+    const nextHead = order.map(c => head[c] ?? null)
+    const resolved = columnNames(nextHead)
+    const ambiguous = order.find((c,i) => resolved[i] !== headers[c])
+    if (ambiguous !== undefined)
+      throw new Error('请先为「' + headers[ambiguous] + '」设置唯一列名，以免空白或重名表头指向其他列。')
+    const positions = new Map(order.map((column,i) => [column,i]))
+    const dateCells: NonNullable<Grid['dateCells']> = []
+    for (const [r,c,format,text] of grid.dateCells ?? []) {
+      const to = positions.get(c)
+      if (to !== undefined) dateCells.push([r,to,format,text])
+    }
+    return {headers:resolved, rows:[nextHead,...data.map(row => order.map(c => row[c] ?? null))],
+      sourceRows, sourceColumns:order.map(c => grid.sourceColumns?.[c] ?? c), dateCells}
   }
   if (q.action === 'saved') {
     const result=runCleaning({rows,sourceRows,date1904},q.rules??[],true)
@@ -218,7 +241,13 @@ export function queryHistory(result?: DataVersion): Query[] | undefined {
 export function replayQuery(source: DataVersion, plan: Query[], sources: DataVersion[]): Grid {
   if (plan.length > 40) throw new Error('每个版本最多 40 步。')
   validateQueryPlan(plan)
-  return plan.reduce((grid, step) => applyQuery(grid, step, sources, source.date1904), gridOf(source))
+  return plan.reduce((grid, step, i) => {
+    try { return applyQuery(grid, step, sources, source.date1904) }
+    catch (cause) {
+      throw new Error('第 ' + (i+1) + ' 步「' + queryLabels[step.action] + '」：' +
+        (cause instanceof Error ? cause.message : '无法执行'), {cause})
+    }
+  }, gridOf(source))
 }
 
 /** 恢复本地项目时拒绝未知操作、缺失字段和无效模式。 */
@@ -246,6 +275,9 @@ export function validateQueryPlan(plan: unknown): asserts plan is Query[] {
         !step.additionalMatchPairs.every((pair:unknown) => Array.isArray(pair) && pair.length === 2 &&
           pair.every(name => typeof name === 'string' && name.length <= limits.textLength))))
       throw new Error('已保存的匹配条件无效。')
+    if ((step?.action === 'keepColumns' || step?.action === 'orderColumns') &&
+        (!Array.isArray(step.columns) || !step.columns.length || new Set(step.columns).size !== step.columns.length))
+      throw new Error('已保存的列选择或顺序无效。')
     if(step?.action==='saved')validateCleaningSteps(step.rules,limits.columns,limits.dataRows)
     if (!step || typeof step.action !== 'string' || !Object.hasOwn(queryLabels,step.action) ||
         !validReview(step) || !Array.isArray(step.columns) || step.columns.length > limits.columns ||
