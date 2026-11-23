@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
-import { Buffer } from 'node:buffer'
 import process from 'node:process'
 import { chromium } from 'playwright'
+import XLSX from 'xlsx'
 
 const browser = await chromium.launch({ executablePath:process.env.JX_BROWSER_PATH || undefined })
 try {
@@ -28,8 +28,29 @@ try {
   }
   page.on('dialog', dialog => dialog.accept())
   await page.goto((process.argv[2] ?? 'http://127.0.0.1:5173/') + '#/cleaning')
-  await field('选择导入文件').setInputFiles({name:'订单.csv',mimeType:'text/csv',
-    buffer:Buffer.from('序号,姓名,金额,手机号\n1,张三,100,+86 138-0000-0000\n2,张三,20,13800000001\n3,李四,10,13800000002')})
+  const headers = ['序号','姓名','金额','手机号']
+  const book = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([headers,
+    [1,'张三',100,'+86 138-0000-0000'],[2,'张三',20,'13800000001'],[3,'李四',10,'13800000002']]),'订单')
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([headers,[4,'王五',30,'13800000003']]),'追加表')
+  await field('选择导入文件').setInputFiles({name:'订单.xlsx',
+    mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer:XLSX.write(book,{type:'buffer',bookType:'xlsx'})})
+
+  // 上下追加在预览前后使用同一控件行，按钮与字段对齐，表格不被空行推开。
+  await button('合并表').click()
+  await field('另一张表').selectOption({label:'追加表 · 原始数据'})
+  const tableTop = (await page.locator('.jq-workbench thead').boundingBox()).y
+  for (const action of ['预览','应用']) {
+    const control = await field('方式').boundingBox()
+    const primary = await button(action).boundingBox()
+    assert.ok(Math.abs(primary.y + primary.height / 2 - control.y - control.height / 2) < 2)
+    await checkAlignment()
+    if (action === '预览') await button(action).click()
+  }
+  await cell('王五').waitFor()
+  assert.ok(Math.abs((await page.locator('.jq-workbench thead').boundingBox()).y - tableTop) < 2)
+  await button('取消').click()
 
   await button('手机号 列操作').click()
   await button('文本整理').click()
@@ -68,7 +89,7 @@ try {
   assert.equal(await field('公式').inputValue(),'[金额]*2')
   const boxes = await Promise.all([field('公式'),field('结果列名'),button('预览')].map(el=>el.boundingBox()))
   assert.ok(Math.abs(boxes[1].y-boxes[0].y)<2)
-  assert.ok(boxes[2].y>=boxes[0].y+boxes[0].height)
+  assert.ok(Math.abs(boxes[2].y-boxes[0].y)<2)
   await checkAlignment()
   await button('预览').click()
   await cell('200').waitFor()

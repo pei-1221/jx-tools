@@ -11,11 +11,13 @@
 .jq-editor {margin:.8rem 0;padding:12px;border:1px solid #ced9e6;border-radius:6px;background:#f8faff;min-width:0;container-type:inline-size}
 .jq-editor > strong {display:block;font-weight:600;margin-bottom:8px}
 .jq-editor-layout {
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
-  grid-template-areas:"fields feedback actions";align-items:end;gap:8px
+  display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px
 }
-.jq-editor-layout[data-wide] {grid-template-areas:"fields fields fields" ". feedback actions"}
-.jq-editor-layout > .jq-fields {grid-area:fields}
+.jq-editor-layout[data-feedback] {
+  display:grid;grid-template-columns:minmax(0,1fr) fit-content(32%) minmax(0,1fr);
+  grid-template-areas:"fields feedback actions"
+}
+.jq-editor-layout > .jq-fields {grid-area:fields;flex:1 1 auto;max-width:100%}
 .jq-editor-layout > .jq-fields:empty {display:none}
 .jq-fields {display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;min-width:0}
 .jq-fields > label,.jq-field {display:grid;gap:4px;font-size:.87rem;min-width:0;max-width:100%}
@@ -29,13 +31,13 @@
 .jq-formula {flex-basis:100%;gap:6px}
 .jq-formula button,.jq-editor-actions button {height:36px;min-height:36px;margin:0}
 .jq-formula button {min-width:34px;padding:0 8px}
-.jq-editor-actions {grid-area:actions;justify-self:end;flex-wrap:nowrap;align-items:center}
+.jq-editor-actions {grid-area:actions;justify-self:end;margin-inline-start:auto;flex-wrap:nowrap;align-items:center}
 .jq-editor-layout > .jq-feedback {
   grid-area:feedback;justify-content:center;text-align:center;min-height:36px;overflow-wrap:anywhere
 }
 @container (max-width:680px) {
-  .jq-editor-layout,.jq-editor-layout[data-wide] {grid-template-areas:"fields" "feedback" "actions";grid-template-columns:minmax(0,1fr);row-gap:0}
-  .jq-editor-layout > :not(:empty) + * {margin-top:8px}
+  .jq-editor-layout[data-feedback] {grid-template-areas:"fields" "feedback" "actions";grid-template-columns:minmax(0,1fr);row-gap:0}
+  .jq-editor-layout[data-feedback] > :not(:empty) + * {margin-top:8px}
 }
 
 .jq-popover {position:relative;min-width:0}

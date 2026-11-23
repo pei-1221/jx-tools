@@ -230,7 +230,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
     {recovery}
     {editor && q && <fieldset className="jq-editor" disabled={locked} aria-labelledby="jq-editor-title">
       <strong id="jq-editor-title">{stepTitle(q)}{!multi.includes(q.action) && q.columns.length===1 && ' · '+q.columns[0]}</strong>
-      <div className="jq-editor-layout" data-wide={multi.includes(q.action) || ['replace','filter','saved','markDuplicates'].includes(q.action) || undefined}>
+      <div className="jq-editor-layout" data-feedback={feedback ? true : undefined}>
       <div className="jq-fields">
       {q.action==='manual' && <span>点击要修改的单元格</span>}
       {q.action==='saved' && q.rules?.map((rule,i)=><StepEditor key={rule.id} headers={names} disabled={locked} step={rule}
