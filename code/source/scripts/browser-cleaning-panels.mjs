@@ -28,10 +28,11 @@ try {
   }
   page.on('dialog', dialog => dialog.accept())
   await page.goto((process.argv[2] ?? 'http://127.0.0.1:5173/') + '#/cleaning')
-  const headers = ['序号','姓名','金额','手机号']
+  const headers = ['序号','姓名','金额','手机号','证件号','邮箱']
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([headers,
-    [1,'张三',100,'+86 138-0000-0000'],[2,'张三',20,'13800000001'],[3,'李四',10,'13800000002']]),'订单')
+    [1,'张三',100,'+86 138-0000-0000','11010519491231002x','Sales@EXAMPLE.COM'],
+    [2,'张三',20,'13800000001','123','bad@'],[3,'李四',10,'13800000002']]),'订单')
   XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([headers,[4,'王五',30,'13800000003']]),'追加表')
   await field('选择导入文件').setInputFiles({name:'订单.xlsx',
     mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -129,6 +130,44 @@ try {
   await page.getByText('暂无步骤',{exact:true}).waitFor()
   await page.keyboard.press('Escape')
   assert.equal(await button('步骤（0）').getAttribute('aria-expanded'),'false')
+  await page.setViewportSize({width:1440,height:900})
+
+  // 仅检查沿用原项目的步骤格式；重新打开后编辑，预览整理再取消可回到原值。
+  const contacts = [
+    ['手机号','仅检查大陆手机号','大陆手机号','+86 138-0000-0000','13800000000'],
+    ['证件号','仅检查居民身份证','居民身份证','11010519491231002x','11010519491231002X'],
+    ['邮箱','仅检查邮箱格式','统一邮箱格式','Sales@EXAMPLE.COM','Sales@example.com'],
+  ]
+  for (const [column,check,format,original,formatted] of contacts) {
+    await button(column+' 列操作').click()
+    await button('检查必填').waitFor()
+    await button('文本整理').click()
+    await button('联系方式与证件').click()
+    await button('整理'+column).click()
+    assert.equal(await field('方式').locator('option:checked').innerText(),format)
+    await field('方式').selectOption({label:check})
+    await button('预览').click()
+    await cell(original).waitFor()
+    if (column!=='手机号') await page.locator('.jq-attention').getByText('1 处待核对').waitFor()
+    await button('应用').click()
+    await button('步骤（1）').waitFor()
+    await page.reload()
+    await button('步骤（1）').click()
+    await button('编辑').click()
+    assert.equal(await field('方式').locator('option:checked').innerText(),check)
+    await button('预览').click()
+    await cell(original).waitFor()
+    await field('方式').selectOption({label:format})
+    assert.equal(await button('应用').count(),0)
+    await button('预览').click()
+    await cell(formatted).waitFor()
+    await button('取消').click()
+    await cell(original).waitFor()
+    await button('步骤（1）').click()
+    await button('第 1 步更多操作').click()
+    await button('移除').click()
+    await button('步骤（0）').waitFor()
+  }
   process.stdout.write('清洗参数、步骤编辑与移除、宽窄屏布局验收通过。\n')
 } finally {
   await browser.close()

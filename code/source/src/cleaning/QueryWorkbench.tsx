@@ -19,16 +19,24 @@ const multi: Action[] = ['combine','unique','formula','group','tables']
 // 只有选定列后不需要再填参数的操作，才在打开时计算草稿。
 const immediatePreview = new Set<Action>([
   'trim','collapseSpaces','removeSpaces','invisible','upper','lower','halfWidth','fullWidth',
-  'amount','number','percent','type','formatEmail','required','phone','certificate','email',
+  'amount','number','percent','type','required',
   'distinct','removeEmptyRows',
 ])
 const modes: Partial<Record<Action, [string,string][]>> = {
-  time:[['HH:mm:ss','时:分:秒'],['HH:mm','时:分']],formatPhone:[['local','大陆手机号'],['international','带 +86'],['generic','仅整理分隔符']],
-  formatCertificate:[['cn','居民身份证'],['generic','通用证件']],
+  time:[['HH:mm:ss','时:分:秒'],['HH:mm','时:分']],
+  formatPhone:[['local','大陆手机号'],['international','带 +86'],['generic','仅整理分隔符'],['phone','仅检查大陆手机号']],
+  formatCertificate:[['cn','居民身份证'],['generic','通用证件'],['certificate','仅检查居民身份证']],
+  formatEmail:[['','统一邮箱格式'],['email','仅检查邮箱格式']],
   round:['2','0','1','3','4','5','6'].map(n=>[n,n+' 位小数']), date:['YYYY-MM-DD','YYYY/MM/DD','YYYY年MM月DD日'].map(f=>[f,f]),
   filter:[['equals','等于'],['contains','包含'],['empty','为空']],
   sort:[['asc','升序'],['desc','降序']],
   group:[['sum','求和'],['count','计数']], tables:[['append','上下追加'],['match','按键匹配']],
+}
+
+// 表头仅提供整理入口；检查方式复用旧步骤标识，已保存的项目可原样重放。
+const contactTools = {phone:'formatPhone',certificate:'formatCertificate',email:'formatEmail'} as const
+function isContactCheck(value:string):value is keyof typeof contactTools {
+  return Object.hasOwn(contactTools,value)
 }
 
 /** 旧项目的类型步骤沿用原模式，菜单只创建转为文本的新步骤。 */
@@ -185,6 +193,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
     } catch (e) { setError(e instanceof Error ? e.message : '后续步骤仍在使用该字段。') }
   }
   const q = editor?.q, names = editor?.headers ?? []
+  const tool = q && (isContactCheck(q.action) ? contactTools[q.action] : q.action)
   const feedback = useMemo(()=>checking && preview && q ? previewFeedback(checking.before,preview,q,checking) : undefined,[checking,preview,q])
   const firstChange = useRef<HTMLTableCellElement | null>(null)
   function locateChange(){
@@ -229,7 +238,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
     </div>
     {recovery}
     {editor && q && <fieldset className="jq-editor" disabled={locked} aria-labelledby="jq-editor-title">
-      <strong id="jq-editor-title">{stepTitle(q)}{!multi.includes(q.action) && q.columns.length===1 && ' · '+q.columns[0]}</strong>
+      <strong id="jq-editor-title">{isContactCheck(q.action) ? queryLabels[contactTools[q.action]] : stepTitle(q)}{!multi.includes(q.action) && q.columns.length===1 && ' · '+q.columns[0]}</strong>
       <div className="jq-editor-layout" data-feedback={feedback ? true : undefined}>
       <div className="jq-fields">
       {q.action==='manual' && <span>点击要修改的单元格</span>}
@@ -243,8 +252,12 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
             onChange={e => patch({columns:e.target.checked ? [...q.columns,name] : q.columns.filter(n => n!==name)})}/>{name}</label>)}
         </WorkbenchPopover>
       </div>}
-      {modes[q.action] && <label>{q.action==='group'?'统计方式':'方式'}<select value={q.mode} onChange={e=>patch({mode:e.target.value})}>
-      {modes[q.action]!.map(([key,text])=><option key={key} value={key}>{text}</option>)}</select></label>}
+      {tool && modes[tool] && <label>{tool==='group'?'统计方式':'方式'}<select
+        value={isContactCheck(q.action) ? q.action : q.mode} onChange={e=>{
+          const mode=e.target.value
+          patch(isContactCheck(mode) ? {action:mode,mode:''} : {action:tool,mode})
+        }}>
+        {modes[tool].map(([key,text])=><option key={key} value={key}>{text}</option>)}</select></label>}
       {q.action==='formula' && <><div className="jq-formula">
         <select aria-label="插入字段" value="" onChange={e=>patch({value:q.value+'['+e.target.value.replaceAll(']',']]')+']'})}>
           <option value="">插入字段</option>{names.map(name=><option key={name}>{name}</option>)}</select>

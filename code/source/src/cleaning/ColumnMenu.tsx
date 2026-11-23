@@ -13,7 +13,7 @@ const entries = (rename:boolean):Entry[] => ['filter','sort','replace','distinct
     {label:'联系方式与证件',items:['formatPhone','formatCertificate','formatEmail']}]},
   {label:'数字整理',items:['amount','number','percent','round']},
   {label:'格式与类型',items:rename ? ['date','time','type'] : ['date','time','type','rename']},
-  {label:'格式校验',items:['required','phone','certificate','email']},'manual']
+  'required','manual']
 
 /** 在表头旁展开分组，用同一计算结果定位面板和绘制该分组唯一的箭头。 */
 export function ColumnMenu({column,anchor,rename,choose,close}:{
