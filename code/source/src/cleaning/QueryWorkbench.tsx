@@ -68,7 +68,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
   const [active,setActive]=useState<number>()
   const [group,setGroup]=useState(0)
   const [page,setPage]=useState(0)
-  const display=useDateDisplay(sourceBytes,fileName,input.sheetName)
+  const {display,loading:loadingFormats}=useDateDisplay(sourceBytes,fileName,input.sheetName)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const [saving,setSaving] = useState(false)
   const saveLock = useRef(false)
@@ -157,7 +157,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
     setActive(undefined)
     calculate({...editor.q,decisions})
   }
-  /** 保留未参与转换的 Excel 数字日期及显示格式。 */
+  /** 导出时保留原单元格的日期、时间数值及显示格式。 */
   function exportResult(format:TableFormat){
     const cells:ExportDates['cells']=[]
     if(display)current.rows.forEach((row,i)=>{
@@ -234,7 +234,7 @@ export function QueryWorkbench({ input, result, sheets, fileName, sourceBytes, b
             </li>)}</ol>
           </>}
         </WorkbenchPopover>
-        <TableExport label="导出" disabled={locked || !!editor} onExport={exportResult} /></div>
+        <TableExport label="导出" disabled={locked || !!editor || loadingFormats} onExport={exportResult} /></div>
     </div>
     {recovery}
     {editor && q && <fieldset className="jq-editor" disabled={locked} aria-labelledby="jq-editor-title">

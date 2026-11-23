@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CFB, utils, write } from 'xlsx'
+import { CFB, read, utils, write } from 'xlsx'
 import { createProject } from '../src/domain/project.ts'
-import { worksheetDateDisplay } from '../src/domain/spreadsheet.ts'
+import { exportWorksheet, worksheetDateDisplay, worksheetDateEntries } from '../src/domain/spreadsheet.ts'
+import type { ExportDates } from '../src/domain/spreadsheet.ts'
 import { runCleaning } from '../src/cleaning/engine.ts'
 import { newStep } from '../src/cleaning/catalog.ts'
 
@@ -28,14 +29,49 @@ void test('date preview reads the source formats and preserves serials, plain nu
   assert.equal(display(2, 0, input.rows[1][0]), '2026/1/3')
   assert.equal(display(3, 0, input.rows[2][0]), '2026年1月3日')
   assert.equal(display(2, 3, input.rows[1][3]), '2026-01-03 12:00')
-  for (const column of [1, 2, 4]) assert.equal(display(2, column, input.rows[1][column]), undefined)
-  assert.equal(display(3, 2, input.rows[2][2]), undefined)
+  for (const column of [1, 4]) assert.equal(display(2, column, input.rows[1][column]), undefined)
+  assert.equal(display(2, 2, input.rows[1][2]), '12:00:00')
+  assert.equal(display(3, 2, input.rows[2][2]), '12:00')
   assert.equal(display(2, 0, 46026), undefined)
   assert.equal(display(2, 0, '2026-01-03'), undefined)
   assert.equal(runCleaning(input, [newStep('date', [0])]).rows[1][0], '2026-01-03')
   assert.equal(worksheetDateDisplay(bytes, '样例.xlsx', '其他工作表'), undefined)
   assert.equal(worksheetDateDisplay(bytes, '样例.csv', '原表'), undefined)
   assert.equal(worksheetDateDisplay(new Uint8Array(), '样例.xlsx', '原表'), undefined)
+})
+
+void test('交易时间按源格样式显示，导出重开后仍可用原数值计算', () => {
+  const workbook = utils.book_new()
+  const times = [0.437627314814815, null, 1/3, 0.375, 0.375, 1.375, 0]
+  const patterns = ['h:mm:ss', null, 'h:mm:ss', 'hh:mm', null, '[h]:mm', 'h:mm:ss']
+  const expected = ['10:30:11', null, '8:00:00', '09:00', null, '33:00', '0:00:00']
+  const sheet = utils.aoa_to_sheet([['交易时间'], ...times.map(value => [value])])
+  patterns.forEach((pattern, i) => { if (pattern) sheet['A'+(i+2)].z = pattern })
+  utils.book_append_sheet(workbook, sheet, '流水')
+  for (const extension of ['xlsx','xls'] as const) {
+    const bytes = new Uint8Array(write(workbook,{type:'array',bookType:extension}))
+    const name = '流水.'+extension
+    const input = createProject(bytes,name,'cleaning').versions[0]
+    const dates = worksheetDateEntries(bytes,name,'流水')!.dates
+    const cells: ExportDates['cells'] = []
+    times.forEach((value,i) => {
+      const entry = dates.get(0)?.get(input.sourceRows[i])
+      assert.equal(entry?.text ?? null, expected[i])
+      assert.equal(input.rows[i+1][0],value)
+      if (entry) cells.push([i+1,0,entry.format,entry.text])
+    })
+    const exported = exportWorksheet(input.rows,'流水','xlsx',{date1904:false,cells})
+    const result = read(exported,{type:'array',cellNF:true}).Sheets['流水']
+    times.forEach((value,i) => {
+      const cell = result['A'+(i+2)]
+      if (value === null) { assert.equal(cell,undefined); return }
+      assert.equal(cell.t,'n')
+      assert.equal(cell.v,value)
+      assert.equal(cell.z,patterns[i] ?? 'General')
+      assert.equal(cell.w,expected[i] ?? String(value))
+    })
+    assert.equal(Math.round((result.A2.v-result.A4.v)*86400),9011)
+  }
 })
 
 void test('date preview respects the 1904 epoch and ranges that start away from A1', /* 验证 1904 日期系统以及起始位置不在首格的数据范围。 */ () => {

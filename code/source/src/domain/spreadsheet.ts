@@ -74,18 +74,6 @@ export function readWorksheet(workbook: WorkBook, name: string): Cell[][] {
 type DateDisplay = { value: number; text: string; format:string }
 export type ExportDates = { date1904:boolean; cells:[number,number,string,string][] }
 
-/** 判断日期值是否包含可用的日历日期。 */
-function hasCalendarDate(format: string): boolean {
-  if (!SSF.is_date(format)) return false
-  // Ignore literals, escaped characters and locale markers. m without h/s is a month.
-  const elapsedTime = /\[(?:h+|m+|s+)\]/i
-  const tokens = format.replace(/"[^"]*"|[\\_*].|\[[^\]]*\]/g, '')
-  return (
-    /[dyge]/i.test(tokens) ||
-    (/m/i.test(tokens) && !/[hs]/i.test(tokens) && !elapsedTime.test(format))
-  )
-}
-
 export type DateDisplayLookup = (
   sourceRow: number,
   column: number,
@@ -144,7 +132,7 @@ function chineseDateCells(workbook: WorkBook, sheetName: string): Set<string> {
 }
 
 /** Presentation lookup only. The numeric worksheet rows remain the calculation input. */
-/** 按工作表索引原始日期记录。 */
+/** 按单元格格式索引日期、时刻和累计时长，保留用于计算的原始数值。 */
 export function worksheetDateEntries(
   bytes: Uint8Array,
   name: string,
@@ -173,7 +161,7 @@ export function worksheetDateEntries(
     const chineseDate = localized.has(address)
     const format = chineseDate ? 'yyyy"年"m"月"d"日"' : cell.z
     if (!format) continue
-    const isDate = formats.get(format) ?? hasCalendarDate(format)
+    const isDate = formats.get(format) ?? SSF.is_date(format)
     formats.set(format, isDate)
     if (!isDate) continue
     const text = chineseDate
