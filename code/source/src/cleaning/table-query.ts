@@ -1,6 +1,6 @@
 import type { DataVersion } from '../domain/project.ts'
 import { dataRows } from '../domain/project.ts'
-import type { Cell } from '../domain/spreadsheet.ts'
+import type { Cell, ExportDates } from '../domain/spreadsheet.ts'
 import { checkTableShape, limits } from '../domain/resource-limits.ts'
 import { convertColumn, deduplicate, validReview } from './query-review.ts'
 import type { Decision, Review } from './query-review.ts'
@@ -37,6 +37,17 @@ export type Query = {
 }
 export type Grid = { dateCells?:DataVersion['dateCells']; sourceColumns?:number[]; rows: Cell[][]; sourceRows: number[]; headers: string[] }
 
+/** 按输入行列定位本步引用的日期；相同数值的金额或编号不会继承日期格式。 */
+function selectedDates(grid:Grid, columns:number[]) {
+  const selected = new Set(columns)
+  const cells = new Map<number,ExportDates['cells'][number]>()
+  for (const cell of grid.dateCells ?? []) {
+    const [row,col] = cell
+    if (selected.has(col)) cells.set(row*limits.columns+col,cell)
+  }
+  return cells
+}
+
 /** 为同名及空白表头分配可稳定引用的名称，保留原表头用于导出。 */
 export function gridOf(data: DataVersion): Grid {
   const rows = dataRows(data)
@@ -70,7 +81,8 @@ function atRow<T>(index: number, fn: () => T): T {
 /** 在完整数据上执行一步，结构变换沿用项目原有的行列及容量限制。 */
 export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date1904: boolean, review?:Review): Grid {
   const result = executeQuery(grid,q,sources,date1904,review)
-  if (!grid.dateCells?.length || q.action==='dateOffset' || q.action==='tables' || q.action==='keepColumns' || q.action==='orderColumns') return result
+  // 显式生成格式映射的步骤已完成行列定位，其余步骤沿用仍有效的原单元格格式。
+  if (!grid.dateCells?.length || result === grid || (result.dateCells && result.dateCells !== grid.dateCells)) return result
   return {...result,dateCells:carryDateCells(grid,result,q)}
 }
 
@@ -91,12 +103,12 @@ function executeQuery(grid: Grid, q: Query, sources: DataVersion[], date1904:boo
   function select(order: number[]): Grid {
     return { ...grid, rows: [head, ...order.map(i => data[i])], sourceRows: order.map(i => sourceRows[i]) }
   }
-  function append(name: string, calc: (row: Cell[]) => Cell): Grid {
+  function append(name: string, calc: (row: Cell[], sheetRow:number) => Cell): Grid {
     const title = name.trim()
     if (!title || headers.includes(title)) throw new Error('请填写未使用的新列名。')
     checkTableShape(rows.length, headers.length + 1, '结果')
     return { sourceColumns:[...(grid.sourceColumns ?? headers.map((_,i)=>i)),-1], headers: [...headers, title], sourceRows, rows: [[...head, title], ...data.map((row, i) => {
-      const value = atRow(i, () => calc(row))
+      const value = atRow(i, () => calc(row,i+1))
       if (typeof value === 'string' && value.length > limits.textLength) throw new Error('合并内容超过单元格长度上限。')
       return [...Array.from({ length: headers.length }, (_, j) => row[j] ?? null), value]
     })] }
@@ -165,26 +177,34 @@ function executeQuery(grid: Grid, q: Query, sources: DataVersion[], date1904:boo
       if (fixed && q.value.length > limits.textLength) throw new Error('填充值超过单元格长度上限。')
       const output = rows.slice()
       const upward = q.action === 'fillUp'
+      const dates = selectedDates(grid,[c])
+      const dateCells = [...(grid.dateCells ?? [])]
+      let donorRow = 0
       let donor: Cell = fixed ? q.value : null
       // 按当前表格顺序跨页查找来源，遇到第一个可用值之前保留原样。
       for (let i = upward ? rows.length - 1 : 1; i > 0 && i < rows.length; i += upward ? -1 : 1) {
         const value = rows[i][c]
         const empty = value == null || (typeof value === 'string' && !value.trim())
         if (!empty) {
-          if (!fixed) donor = value
+          if (!fixed) { donor = value; donorRow = i }
         } else if (donor !== null) {
           output[i] = rows[i].slice()
           output[i][c] = donor
+          const sourceDate = dates.get(donorRow*limits.columns+c)
+          if (sourceDate) dateCells.push([i,c,sourceDate[2],sourceDate[3]])
         }
       }
-      return { ...grid, rows: output }
+      return { ...grid, rows: output, ...(dateCells.length && {dateCells}) }
     }
     case 'markDuplicates': {
       const counts=new Map<string,number>()
       data.forEach(row=>counts.set(key(row),(counts.get(key(row))??0)+1))
       return append(q.target,row=>counts.get(key(row))!>1?'重复':'')
     }
-    case 'combine': return append(q.target, row => columns.map(i => row[i] ?? '').join(q.value))
+    case 'combine': {
+      const dates = selectedDates(grid,columns)
+      return append(q.target,(row,r) => columns.map(c => dates.get(r*limits.columns+c)?.[3] ?? row[c] ?? '').join(q.value))
+    }
     case 'sort': {
       const collator = new Intl.Collator('zh-CN', {numeric:true})
       return select(indices.sort((i, j) => {
@@ -228,18 +248,28 @@ function executeQuery(grid: Grid, q: Query, sources: DataVersion[], date1904:boo
       if (q.mode === 'sum' && valueIndex < 0) throw new Error('请选择求和字段。')
       const label = q.target.trim()
       if (!label || q.columns.includes(label)) throw new Error('请填写未占用的汇总列名。')
+      const dates = selectedDates(grid,columns)
+      const dateCells:ExportDates['cells'] = []
       const groups = new Map<string, Cell[]>()
       data.forEach((row, i) => {
         const id = key(row)
-        const output = groups.get(id) ?? [...columns.map(j => row[j] ?? null), 0]
+        let output = groups.get(id)
+        if (!output) {
+          output = [...columns.map(j => row[j] ?? null), 0]
+          groups.set(id,output)
+          // 每组按首条记录提供键值及显示格式，汇总列始终是数值。
+          columns.forEach((c,dest) => {
+            const date = dates.get((i+1)*limits.columns+c)
+            if (date) dateCells.push([groups.size,dest,date[2],date[3]])
+          })
+        }
         const total = Number(output[columns.length]) + (q.mode === 'count' ? 1 : atRow(i, () => numeric(row[valueIndex])))
         if (!Number.isFinite(total)) throw new Error('汇总结果超出数值范围。')
         output[columns.length] = total
-        groups.set(id, output)
       })
       const names = [...q.columns, label]
       checkTableShape(groups.size + 1, names.length, '汇总结果')
-      return { sourceColumns:names.map(()=>-1), headers:names, rows:[names, ...groups.values()], sourceRows:Array(groups.size).fill(0) }
+      return { ...(grid.dateCells?.length && {dateCells}), sourceColumns:names.map(()=>-1), headers:names, rows:[names, ...groups.values()], sourceRows:Array(groups.size).fill(0) }
     }
     case 'required': case 'phone': case 'certificate': case 'email':
     case 'amount': case 'number': case 'round': case 'date':

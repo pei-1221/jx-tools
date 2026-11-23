@@ -55,7 +55,6 @@ export function appendWorksheet(grid:Grid,other:Grid,source:DataVersion,date1904
 
 /** 排序、筛选和拆分后仅传递仍属于同一个数值单元格的原始日期格式。 */
 export function carryDateCells(before:Grid,after:Grid,q:Query):ExportDates['cells'] {
-  if(q.action==='group')return []
   const byRow=['sort','filter','distinct','unique','removeEmptyRows'].includes(q.action)
     ? new Map(after.rows.map((row,i)=>[row,i])) : undefined
   const offset=after.headers.length-before.headers.length
