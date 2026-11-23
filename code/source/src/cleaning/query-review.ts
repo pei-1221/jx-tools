@@ -19,7 +19,7 @@ export function rowKey(grid: Grid, row: number) {
 export function checkDecisions(grid:Grid, step:Query) {
   if (step.decisions?.length) {
     const originals = new Map<number,unknown>()
-    const column = grid.headers.indexOf(step.columns[0])
+    const column = grid.headers.indexOf(step.calendarGroup?.column ?? step.columns[0])
     for (let i=1;i<grid.rows.length;i++) originals.set(rowKey(grid,i),grid.rows[i][column] ?? null)
     if (step.decisions.some(d=>!originals.has(d.id) || originals.get(d.id)!==d.original))
       throw new Error('人工修正所依据的原值已变化')

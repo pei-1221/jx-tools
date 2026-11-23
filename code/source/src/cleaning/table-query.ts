@@ -2,7 +2,7 @@ import type { DataVersion } from '../domain/project.ts'
 import { dataRows } from '../domain/project.ts'
 import type { Cell, ExportDates } from '../domain/spreadsheet.ts'
 import { checkTableShape, limits } from '../domain/resource-limits.ts'
-import { checkDecisions, convertColumn, deduplicate, validReview } from './query-review.ts'
+import { checkDecisions, rowKey, convertColumn, deduplicate, validReview } from './query-review.ts'
 import type { Decision, Review } from './query-review.ts'
 import { runCleaning } from './engine.ts'
 import { validateCleaningSteps } from './validation.ts'
@@ -11,6 +11,7 @@ import { DecimalSum } from './decimal-sum.ts'
 import { compileFormula, numeric } from './arithmetic.ts'
 
 import { columnFilterValues } from './filter-values.ts'
+import { calendarKey, type CalendarGroup } from './calendar-group.ts'
 import { addDateOffset } from './date-offset.ts'
 import { appendWorksheet, carryDateCells } from './append-worksheet.ts'
 import { matchWorksheet } from './match-worksheet.ts'
@@ -29,6 +30,7 @@ export const queryLabels = {
 } as const
 export type Action = keyof typeof queryLabels
 export type Query = {
+  calendarGroup?:CalendarGroup
   filterValues?:string[]; filterDisplay?:boolean
   matchOutputs?: [string, string][]
   additionalMatchPairs?: [string, string][]
@@ -251,17 +253,47 @@ function executeQuery(grid: Grid, q: Query, sources: DataVersion[], date1904:boo
       if (!label || q.columns.includes(label)) throw new Error('请填写未占用的汇总列名。')
       const dates = selectedDates(grid,columns)
       const dateCells:ExportDates['cells'] = []
+      const calendar=q.calendarGroup
+      const dateIndex=calendar ? headers.indexOf(calendar.column) : -1
+      const dimension=columns.indexOf(dateIndex)
+      if (calendar && dimension<0) throw new Error('日期字段必须属于分组依据。')
+      const decisions=new Map(q.decisions?.map(d=>[d.id,d]))
       const groups = new Map<string, Cell[]>()
       const sums = new Map<string, DecimalSum>()
       data.forEach((row, i) => {
-        const id = key(row)
+        const values=columns.map(c=>row[c]??null)
+        let bucket:ReturnType<typeof calendarKey>=null
+        let kept=false
+        if (calendar) {
+          const original=values[dimension], rowId=rowKey(grid,i+1)
+          const choice=decisions.get(rowId)
+          const applies=choice && choice.original===original
+          try {
+            if (applies && choice.value===undefined) kept=true
+            else {
+              bucket=calendarKey(applies ? choice.value! : original,calendar.unit,date1904,dates.get((i+1)*limits.columns+dateIndex)?.[2])
+              values[dimension]=bucket?.serial??null
+            }
+          } catch (cause) {
+            const reason=cause instanceof Error ? cause.message : '日期无效'
+            if (!q.review || applies) throw new Error('第 '+(rowId>0?rowId:i+2)+' 行：'+reason,{cause})
+            review?.issues.push({row:i+1,column:dateIndex,id:rowId,original,reason})
+            kept=true
+          }
+        }
+        // 未修正的原值单独分组，不能与同数值的有效日期合并。
+        const id = JSON.stringify([kept,values])
         let output = groups.get(id)
         if (!output) {
-          output = [...columns.map(j => row[j] ?? null), 0]
+          output = [...values, 0]
           groups.set(id,output)
           if (q.mode === 'sum') sums.set(id,new DecimalSum())
           // 每组按首条记录提供键值及显示格式，汇总列始终是数值。
           columns.forEach((c,dest) => {
+            if (dest===dimension && bucket) {
+              dateCells.push([groups.size,dest,bucket.format,bucket.text])
+              return
+            }
             const date = dates.get((i+1)*limits.columns+c)
             if (date) dateCells.push([groups.size,dest,date[2],date[3]])
           })
@@ -272,7 +304,7 @@ function executeQuery(grid: Grid, q: Query, sources: DataVersion[], date1904:boo
       for (const [id,sum] of sums) groups.get(id)![columns.length] = sum.value()
       const names = [...q.columns,label]
       checkTableShape(groups.size + 1, names.length, '汇总结果')
-      return { ...(grid.dateCells?.length && {dateCells}), sourceColumns:names.map(()=>-1), headers:names, rows:[names, ...groups.values()], sourceRows:Array(groups.size).fill(0) }
+      return { ...((calendar || grid.dateCells?.length) && {dateCells}), sourceColumns:names.map(()=>-1), headers:names, rows:[names, ...groups.values()], sourceRows:Array(groups.size).fill(0) }
     }
     case 'required': case 'phone': case 'certificate': case 'email':
     case 'amount': case 'number': case 'round': case 'date':
@@ -319,6 +351,9 @@ export function validateQueryPlan(plan: unknown): asserts plan is Query[] {
     group:['sum','count'], tables:['append','match'],
   }
   for (const step of plan) {
+    if (step?.calendarGroup !== undefined && (step.action!=='group' || !step.calendarGroup ||
+        !['day','month'].includes(step.calendarGroup.unit) || typeof step.calendarGroup.column!=='string' ||
+        !Array.isArray(step.columns) || !step.columns.includes(step.calendarGroup.column))) throw new Error('日期分组粒度无效。')
     if (step?.filterDisplay !== undefined && (step.action !== 'filter' || typeof step.filterDisplay !== 'boolean'))
       throw new Error('筛选显示方式无效。')
     if (step?.filterValues !== undefined && (step.action !== 'filter' || step.mode !== 'equals' ||

@@ -17,6 +17,7 @@ import { ColumnLayoutEditor } from './ColumnLayoutEditor'
 import { FilterValuePicker } from './FilterValuePicker'
 import { sumReview } from './restore-sums'
 import { columnTotal, formatTotal, groupedSumColumn } from './table-totals'
+import { calendarColumns } from './calendar-group'
 import { ColumnMenu } from './ColumnMenu'
 import { IssueEditor } from './IssueEditor'
 import { useDateDisplay } from './useDateDisplay'
@@ -99,7 +100,8 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     if(editor?.q.action!=='manual')return undefined
     return replayQuery(input,plan.slice(0,editor.index),sheets)
   },[input,sheets,editor,plan])
-  const visible=duplicate && checking?checking.before:preview??manualInput??current
+  const inspectingDate=editor?.q.calendarGroup && active!==undefined && checking?.issues[active]
+  const visible=(duplicate || inspectingDate) && checking?checking.before:preview??manualInput??current
   const totalKey = 'jx-cleaning-totals:' + input.id
   const [totalChoices,setTotalChoices] = useState<Map<string,boolean>>(() => {
     try { return new Map(JSON.parse(sessionStorage.getItem(totalKey) ?? '[]')) }
@@ -108,9 +110,9 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
   const defaultTotal = useMemo(() => {
     if (!editor || (!preview && !manualInput)) return groupedSumColumn(result ? plan : [])
     const steps = plan.slice(0,editor.index)
-    if (preview && !duplicate) steps.push(editor.q)
+    if (preview && !duplicate && !inspectingDate) steps.push(editor.q)
     return groupedSumColumn(steps)
-  },[editor,preview,manualInput,result,plan,duplicate])
+  },[editor,preview,manualInput,result,plan,duplicate,inspectingDate])
   const totals = useMemo(() => {
     const values = new Map<number,string>()
     visible.headers.forEach((name,index) => {
@@ -126,10 +128,11 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     setMenu(undefined)
   }
   const appendedText=useMemo(()=>new Map(visible.dateCells?.map(([r,c,,text])=>[r*limits.columns+c,text])),[visible.dateCells])
-  const issues=useMemo(()=>new Map(checking?.issues.map(i=>[i.row,i])),[checking])
+  const issues=useMemo(()=>new Map((!editor?.q.calendarGroup || inspectingDate) ? checking?.issues.map(i=>[i.row,i]) : []),[checking,editor?.q.calendarGroup,inspectingDate])
   const issue=active!==undefined?checking?.issues[active]:undefined
   const peers=useMemo(()=>new Set(duplicate?.rows),[duplicate])
   const origin=display?.origin??(/\.csv$/i.test(fileName)?{r:0,c:0}:undefined)
+  const reviewCoordinate=(row:number,column:number)=>address(checking?.before??visible,row,column,origin,input.rows[0]?.length)
   const coordinate=(row:number,column:number)=>address(visible,row,column,origin,input.rows[0]?.length)
   function locate(index:number){
     if(!checking?.issues.length)return
@@ -262,6 +265,8 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
   }
   const q = editor?.q, names = editor?.headers ?? []
   const filterInput = editor?.before ?? current
+  const dateFields = useMemo(()=>q?.action==='group' ? calendarColumns(filterInput,q.columns) : [],[filterInput,q?.action,q?.columns])
+  const dateField = q?.calendarGroup?.column ?? dateFields[0]
   const tool = q && (isContactCheck(q.action) ? contactTools[q.action] : q.action)
   const feedback = useMemo(()=>checking && preview && q ? previewFeedback(checking.before,preview,q,checking) : undefined,[checking,preview,q])
   const splitStart = q?.action === 'split' && preview && checking
@@ -336,9 +341,16 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
         <WorkbenchPopover className="jq-picker" label={q.action==='combine'?'要合并的列':q.action==='group'?'分组依据':'选择列'}
           trigger={<><span>{q.columns.join(q.action==='combine'?' → ':'、') || '请选择'}</span><span aria-hidden="true">⌄</span></>}>
           {() => names.map(name => <label key={name}><input type="checkbox" checked={q.columns.includes(name)}
-            onChange={e => patch({columns:e.target.checked ? [...q.columns,name] : q.columns.filter(n => n!==name)})}/>{name}</label>)}
+            onChange={e => patch({columns:e.target.checked ? [...q.columns,name] : q.columns.filter(n => n!==name),
+              ...(!e.target.checked && q.calendarGroup?.column===name && {calendarGroup:undefined})})}/>{name}</label>)}
         </WorkbenchPopover>
       </div>}
+      {q.action==='group' && dateField && <label>分组粒度<select value={q.calendarGroup?.unit??'raw'} onChange={e=>{
+        const unit=e.target.value
+        patch({calendarGroup:unit==='day'||unit==='month'?{column:dateField,unit}:undefined})
+      }}><option value="raw">原值</option><option value="day">按天</option><option value="month">按月</option></select></label>}
+      {q.calendarGroup && dateFields.length>1 && <label>日期字段<select value={dateField} onChange={e=>
+        patch({calendarGroup:{column:e.target.value,unit:q.calendarGroup!.unit}})}>{dateFields.map(name=><option key={name}>{name}</option>)}</select></label>}
       {tool && modes[tool] && <label>{tool==='dateOffset'?'方向':tool==='group'?'统计方式':tool==='split'?'分隔符':'方式'}<select
         value={isContactCheck(q.action) ? q.action : q.mode} onChange={e=>{
           const mode=e.target.value
@@ -416,7 +428,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     {error && <p role="alert" className="jx-clean-error">{error}</p>}
     {checking && checking.issues.length>0 && <div className="jq-attention" role="status">
       <strong>{checking.issues.length} {q?.action==='date'?'个日期':'处'}待核对</strong>
-      <button onClick={()=>locate(active??0)}>定位 {coordinate(checking.issues[active??0].row,checking.issues[active??0].column)}</button>
+      <button onClick={()=>locate(active??0)}>定位 {reviewCoordinate(checking.issues[active??0].row,checking.issues[active??0].column)}</button>
       {checking.issues.length>1&&<><button onClick={()=>locate((active??0)-1)}>上一处</button><button onClick={()=>locate((active??-1)+1)}>下一处</button></>}
       <small>{q?.action==='dateOffset'?'未修正的日期，其结果留空':'应用时保留未修正的原值'}</small></div>}
     {duplicate && checking && q && <div className="jq-attention"><strong>重复组 {group+1} / {checking.duplicates.length}</strong>
@@ -483,7 +495,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       const raw = String(cell ?? '').trim()
       const warning = !raw ? '表头为空' : visible.rows[0].some((v,j)=>j!==i && String(v??'').trim()===raw) ? '表头重名' : ''
       return <button type="button" className="jq-col" disabled={locked || !!editor || !!recoveryIssue} aria-label={label+' 列操作'}
-        data-changed={i===feedback?.header || (q?.action==='orderColumns' && checking && checking.before.headers[i]!==label) || undefined} data-warning={warning||undefined} title={warning || undefined} aria-expanded={menu?.column===label} onClick={e=>{
+        data-changed={(!inspectingDate && i===feedback?.header) || (q?.action==='orderColumns' && checking && checking.before.headers[i]!==label) || undefined} data-warning={warning||undefined} title={warning || undefined} aria-expanded={menu?.column===label} onClick={e=>{
           trigger.current=e.currentTarget
           const box=e.currentTarget.getBoundingClientRect()
           setMenu({column:label,right:box.right,bottom:box.bottom})

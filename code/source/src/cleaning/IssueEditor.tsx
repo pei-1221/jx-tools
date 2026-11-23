@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { calendarKey } from './calendar-group'
 import { offsetDate } from './date-offset'
 import { converter } from './query-review'
 import type { Issue } from './query-review'
@@ -33,6 +34,7 @@ export function IssueEditor({issue,location,serial,q,date1904,resolve,close}:{
   if(value.trim()){
     try{
       if(q.action==='dateOffset') offsetDate(value,Number(q.value)*(q.mode==='subtract'?-1:1),date1904)
+      else if(q.calendarGroup) calendarKey(value,q.calendarGroup.unit,date1904)
       else converter(q,date1904)(value,true)
     }catch(e){message=e instanceof Error?e.message:'格式无效'}
   }
