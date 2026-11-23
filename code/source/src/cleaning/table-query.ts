@@ -10,6 +10,7 @@ import type { CleaningStep } from './types.ts'
 import { compileFormula, numeric } from './arithmetic.ts'
 
 import { appendWorksheet, carryDateCells } from './append-worksheet.ts'
+import { matchWorksheet } from './match-worksheet.ts'
 import { delimiters, splitColumn } from './split-column.ts'
 
 export const queryLabels = {
@@ -24,6 +25,7 @@ export const queryLabels = {
 } as const
 export type Action = keyof typeof queryLabels
 export type Query = {
+  additionalMatchPairs?: [string, string][]
   keepOriginal?:boolean; outputNames?:string[]
   rules?:CleaningStep[]; review?: boolean; decisions?: Decision[]; keepRows?: {key:string;id:number}[]
   action: Action; columns: string[]; mode: string; value: string; target: string; extra: string; sheet: string
@@ -63,7 +65,7 @@ function atRow<T>(index: number, fn: () => T): T {
 /** 在完整数据上执行一步，结构变换沿用项目原有的行列及容量限制。 */
 export function applyQuery(grid: Grid, q: Query, sources: DataVersion[], date1904: boolean, review?:Review): Grid {
   const result = executeQuery(grid,q,sources,date1904,review)
-  if (!grid.dateCells?.length || (q.action==='tables' && q.mode==='append')) return result
+  if (!grid.dateCells?.length || q.action==='tables') return result
   return {...result,dateCells:carryDateCells(grid,result,q)}
 }
 
@@ -104,21 +106,7 @@ function executeQuery(grid: Grid, q: Query, sources: DataVersion[], date1904:boo
     if (!source) throw new Error('请选择项目中的另一张工作表。')
     const other = gridOf(source)
     if (q.mode === 'append') return appendWorksheet(grid,other,source,date1904)
-    const match = other.headers.indexOf(q.value), field = other.headers.indexOf(q.extra)
-    if (c === undefined || match < 0 || field < 0) throw new Error('请选择两表匹配列和带入列。')
-    const lookup = new Map<Cell, Cell>()
-    for (const row of other.rows.slice(1)) {
-      const id = row[match]
-      if (id == null || id === '') continue
-      if (lookup.has(id)) throw new Error('匹配表的键有重复：' + id)
-      lookup.set(id, row[field] ?? null)
-    }
-    if (review) review.matched = 0
-    return append(q.target, row => {
-      const key = first(row)
-      if (review && lookup.has(key)) review.matched = (review.matched ?? 0) + 1
-      return lookup.get(key) ?? null
-    })
+    return matchWorksheet(grid, other, q, source.date1904, date1904, review)
   }
   if (q.action === 'removeEmptyRows') return select(indices.filter(i=>data[i].some(value=>value!=null && value!=='')))
   if (!columns.length) throw new Error('请选择处理列。')
@@ -247,6 +235,11 @@ export function validateQueryPlan(plan: unknown): asserts plan is Query[] {
       (step.outputNames !== undefined && (!Array.isArray(step.outputNames) || step.outputNames.length > limits.columns ||
         !step.outputNames.every((name:unknown) => typeof name === 'string' && !!name.trim() && name.length <= limits.textLength))) ||
       step.columns?.length !== 1)) throw new Error('已保存的拆分列配置无效。')
+    if (step?.additionalMatchPairs !== undefined && (step.action !== 'tables' || step.mode !== 'match' ||
+        !Array.isArray(step.additionalMatchPairs) || step.additionalMatchPairs.length >= limits.columns ||
+        !step.additionalMatchPairs.every((pair:unknown) => Array.isArray(pair) && pair.length === 2 &&
+          pair.every(name => typeof name === 'string' && name.length <= limits.textLength))))
+      throw new Error('已保存的匹配条件无效。')
     if(step?.action==='saved')validateCleaningSteps(step.rules,limits.columns,limits.dataRows)
     if (!step || typeof step.action !== 'string' || !Object.hasOwn(queryLabels,step.action) ||
         !validReview(step) || !Array.isArray(step.columns) || step.columns.length > limits.columns ||

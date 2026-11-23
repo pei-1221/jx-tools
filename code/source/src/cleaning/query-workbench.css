@@ -116,3 +116,20 @@
 .jq-workbench td.jq-split-result,.jq-workbench .jq-split-heading {background:#e6f0ff}
 .jq-split-heading {display:flex;align-items:center;padding:5px 12px;box-sizing:border-box;min-height:46px}
 .jq-split-heading input {width:100%;min-width:6em;box-sizing:border-box;height:32px;padding:0 8px;border:1px solid #bdc9d7;border-radius:4px;color:inherit;background:white;font:inherit}
+
+.jq-editor-layout[data-match] {
+  display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  grid-template-areas:"fields fields fields" ". feedback actions"
+}
+.jq-match-config {display:flex;align-items:flex-start;flex-wrap:wrap;gap:12px 24px;flex-basis:100%;min-width:0}
+.jq-match-pairs {
+  display:grid;grid-template-columns:minmax(80px,160px) auto minmax(80px,160px) auto;
+  align-items:center;gap:6px 8px;max-width:100%;font-size:.87rem
+}
+.jq-match-pairs select {width:100%}
+.jq-match-pairs button.secondary {height:36px;min-width:32px;padding:0 6px}
+.jq-match-pairs .jq-add-condition {grid-column:1/-1;justify-self:start;background:transparent;color:#245ac7;border:0;padding:4px 0}
+.jq-match-output {align-items:start}
+@container (max-width:680px) {
+  .jq-editor-layout[data-match] {grid-template-columns:1fr;grid-template-areas:"fields" "feedback" "actions"}
+}

@@ -1,4 +1,4 @@
-import { useMemo, useEffect, useRef, useState } from 'react'
+import { Fragment, useMemo, useEffect, useRef, useState } from 'react'
 import {dataTask} from '../workers/client'
 import {limits} from '../domain/resource-limits'
 import type { DataVersion, Project } from '../domain/project'
@@ -12,6 +12,7 @@ import type { Issue, Review } from './query-review'
 import { WorkbenchPopover } from './WorkbenchPopover'
 import { StepEditor } from './StepEditor'
 import { previewFeedback, changeDescription } from './query-feedback'
+import { matchPairs } from './match-worksheet'
 import { ColumnMenu } from './ColumnMenu'
 import { IssueEditor } from './IssueEditor'
 import { useDateDisplay } from './useDateDisplay'
@@ -151,12 +152,12 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     fileRequest.current=request
     setReading(true)
     setStagedFile(undefined)
-    patch({sheet:''})
+    patch({sheet:'',value:'',extra:'',additionalMatchPairs:undefined})
     try {
       const loaded=await dataTask('create',{file,tool:'cleaning',mergeOwnerId},request.signal)
       if(request.signal.aborted)return
       setStagedFile(loaded)
-      patch({sheet:loaded.versions[0].id})
+      patch({sheet:loaded.versions[0].id,value:'',extra:'',additionalMatchPairs:undefined})
     } catch(cause) {
       if(!request.signal.aborted)setError(cause instanceof Error?cause.message:'文件读取失败。')
     } finally {
@@ -190,9 +191,11 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
   /** 导出时保留原单元格的日期、时间数值及显示格式。 */
   function exportResult(format:TableFormat){
     const cells:ExportDates['cells']=[...(current.dateCells??[])]
+    const formatted = new Set(cells.map(([r,c])=>r*limits.columns+c))
     if(display)current.rows.forEach((row,i)=>{
       if(!i)return
       row.forEach((cell,c)=>{
+        if(formatted.has(i*limits.columns+c))return
         const src=current.sourceRows[i-1],original=current.sourceColumns?.[c] ?? c,pattern=display.format(src,original,cell)
         if(pattern)cells.push([i,c,pattern,display(src,original,cell)!])
       })
@@ -239,6 +242,17 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       firstChange.current?.focus({preventScroll:true})
     })
   }
+  const matching = q?.action === 'tables' && q.mode === 'match'
+  const pairs = matching ? matchPairs(q) : []
+  function changePairs(updated:[string,string][]) {
+    const [[left,right], ...additionalMatchPairs] = updated
+    patch({columns:left ? [left] : [],value:right,additionalMatchPairs})
+  }
+  function setPair(index:number, side:0|1, value:string) {
+    const updated = pairs.map(([left,right],i):[string,string] => i !== index ? [left,right]
+      : side === 0 ? [value,right] : [left,value])
+    changePairs(updated)
+  }
   const other = otherSheets.find(s => s.id === q?.sheet)
   const otherNames = other ? gridOf(other).headers : []
   const choices = (fields: string[]) => <><option value="">请选择</option>{fields.map(name => <option key={name}>{name}</option>)}</>
@@ -274,7 +288,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     {recovery}
     {editor && q && <fieldset className="jq-editor" disabled={locked} aria-labelledby="jq-editor-title">
       <strong id="jq-editor-title">{isContactCheck(q.action) ? queryLabels[contactTools[q.action]] : stepTitle(q)}{!multi.includes(q.action) && q.columns.length===1 && ' · '+q.columns[0]}</strong>
-      <div className="jq-editor-layout" data-feedback={feedback ? true : undefined}>
+      <div className="jq-editor-layout" data-match={matching || undefined} data-feedback={feedback ? true : undefined}>
       <div className="jq-fields">
       {q.action==='manual' && <span>点击要修改的单元格</span>}
       {q.action==='saved' && q.rules?.map((rule,i)=><StepEditor key={rule.id} headers={names} disabled={locked} step={rule}
@@ -291,7 +305,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
         value={isContactCheck(q.action) ? q.action : q.mode} onChange={e=>{
           const mode=e.target.value
           patch(isContactCheck(mode) ? {action:mode,mode:''} : {action:tool,mode,...(tool==='split' && {outputNames:undefined}),
-            ...(tool==='tables' && mode==='match' && other?.mergeOwnerId && {sheet:otherSheets.find(s=>!s.mergeOwnerId)?.id??''})})
+            ...(tool==='tables' && {columns:[],value:'',extra:'',additionalMatchPairs:undefined})})
         }}>
         {modes[tool].map(([key,text])=><option key={key} value={key}>{text}</option>)}</select></label>}
       {q.action==='split' && <>
@@ -309,18 +323,36 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       {q.action==='fillValue' && <label>填充值（文本）<input value={q.value} onChange={e=>patch({value:e.target.value})}/></label>}
       {q.action==='replace' && <label>替换为<input value={q.extra} onChange={e=>patch({extra:e.target.value})}/></label>}
       {q.action==='group' && q.mode==='sum' && <label>求和列<select value={q.value} onChange={e=>patch({value:e.target.value})}>{choices(names)}</select></label>}
-      {q.action==='tables' && <><label>另一张表<select value={q.sheet} onChange={e=>patch({sheet:e.target.value,value:'',extra:''})}>
-        <option value="">选择工作表</option>{otherSheets.filter(s=>q.mode==='append' || !s.mergeOwnerId).map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
-        {q.mode==='append' && mergeOwnerId && <>
-          <input ref={fileInput} type="file" accept=".xlsx,.xls,.csv" aria-label="选择追加文件" hidden
+      {q.action==='tables' && <><label>另一张表<select value={q.sheet} onChange={e=>patch({sheet:e.target.value,value:'',extra:'',additionalMatchPairs:undefined})}>
+        <option value="">选择工作表</option>{otherSheets.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+        {mergeOwnerId && <>
+          <input ref={fileInput} type="file" accept=".xlsx,.xls,.csv" aria-label={matching?'选择匹配文件':'选择追加文件'} hidden
             onChange={e=>{const file=e.target.files?.[0];e.target.value='';void selectFile(file)}}/>
           <button type="button" className="secondary" onClick={()=>fileInput.current?.click()}>{reading?'正在读取…':'从文件选择'}</button>
         </>}
-        {!other && (q.mode!=='append' || !mergeOwnerId) && <span>请导入含两张工作表的工作簿。</span>}
-        {q.mode==='match' && <><label>本表匹配列<select value={q.columns[0]??''} onChange={e=>patch({columns:[e.target.value]})}>{choices(names)}</select></label>
-          <label>对方匹配列<select value={q.value} onChange={e=>patch({value:e.target.value})}>{choices(otherNames)}</select></label>
-          <label>带入字段<select value={q.extra} onChange={e=>patch({extra:e.target.value})}>{choices(otherNames)}</select></label></>}</>}
-      {(['formula','combine','group','rename','markDuplicates'].includes(q.action) || (q.action==='tables' && q.mode==='match')) &&
+        {!other && !mergeOwnerId && <span>请导入含两张工作表的工作簿。</span>}
+        {matching && <div className="jq-match-config">
+          <div className="jq-match-pairs">
+            <span>本表匹配列</span><span/><span>对方匹配列</span><span/>
+            {pairs.map(([left,right],i) => <Fragment key={i}>
+              <select aria-label={'本表匹配列 '+(i+1)} value={left} onChange={e=>setPair(i,0,e.target.value)}>{choices(names)}</select>
+              <span aria-hidden="true">=</span>
+              <select aria-label={'对方匹配列 '+(i+1)} value={right} onChange={e=>setPair(i,1,e.target.value)}>{choices(otherNames)}</select>
+              {i === 0 ? <span/> : <button type="button" className="secondary" aria-label={'移除第 '+(i+1)+' 组条件'}
+                onClick={()=>changePairs(pairs.filter((_,index)=>index!==i))}>×</button>}
+            </Fragment>)}
+            <button type="button" className="jq-add-condition" disabled={pairs.length>=limits.columns}
+              onClick={()=>changePairs([...pairs,['','']])}>＋ 添加匹配条件</button>
+          </div>
+          <div className="jq-fields jq-match-output">
+            <label>带入字段<select value={q.extra} onChange={e=>{
+              const field=e.target.value
+              patch({extra:field,...((q.target==='合并结果' || q.target===q.extra || !q.target) && {target:names.includes(field)?field+'（匹配）':field})})
+            }}>{choices(otherNames)}</select></label>
+            <label>结果列名<input value={q.target} onChange={e=>patch({target:e.target.value})}/></label>
+          </div>
+        </div>}</>}
+      {['formula','combine','group','rename'].includes(q.action) &&
         <label>{q.action==='rename'?'新列名':'结果列名'}<input value={q.target} onChange={e=>patch({target:e.target.value})}/></label>}
       </div>
       {feedback && <div className="jq-feedback" role="status" data-passed={feedback.passed||undefined}>

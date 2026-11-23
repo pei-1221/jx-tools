@@ -185,12 +185,13 @@ export function defaultAttendance(data: DataVersion): AttendanceState {
 /** 创建项目并登记初始数据版本。 */
 export function createProject(bytes: Uint8Array, fileName: string, tool: Tool, mergeOwnerId?:string): Project {
   const sourceId = crypto.randomUUID()
-  const workbook = importWorkbook(bytes, fileName, mergeOwnerId ? true : undefined)
+  const captureDates = tool === 'cleaning' && /\.xlsx?$/i.test(fileName)
+  const workbook = importWorkbook(bytes, fileName, captureDates ? true : undefined)
   if (!workbook.SheetNames.length) throw new Error('文件中没有可用工作表。')
   const versions: DataVersion[] = workbook.SheetNames.map(/* 转换 SheetNames 中的每一项，从指定工作表读取单元格行列，生成随机标识。 */ (sheetName) => {
-    const rows = readWorksheet(workbook, sheetName, !!mergeOwnerId)
+    const rows = readWorksheet(workbook, sheetName, captureDates)
     const dateCells: ExportDates['cells'] = []
-    if (mergeOwnerId && /\.xlsx?$/i.test(fileName)) {
+    if (captureDates) {
       for (const [col, entries] of workbookDateEntries(workbook,sheetName)?.dates ?? [])
         for (const [row, cell] of entries)
           if (row > 1) dateCells.push([row-1,col,cell.format,cell.text])

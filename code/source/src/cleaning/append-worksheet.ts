@@ -9,6 +9,17 @@ export function attachMergeFile(project:Project, file:Project | undefined, plan:
   return {...project,sources:[...(project.sources??[]),...(file.sources??[])],versions:[...project.versions,...file.versions]}
 }
 
+/** 两表日历日期换用主表纪年基准，纯时间及累计时长沿用原数值。 */
+export function convertDateSystem(value:number, format:string, from1904:boolean, to1904:boolean):number {
+  if (from1904 === to1904) return value
+  const calendar=format.replace(/"[^"]*"|\\.|\[[^\]]*\]/g,'')
+  if (/[yd]/i.test(calendar) || (/m/i.test(calendar) && !/[hs]/i.test(calendar))) {
+    if (!from1904 && value < 61) throw new Error('两份工作簿的日期系统不同，无法安全换算 1900 年初的日期。')
+    return value + (from1904 ? 1462 : -1462)
+  }
+  return value
+}
+
 /** 同名字段可跨列位追加，补充文件的列必须能唯一对应。 */
 export function appendWorksheet(grid:Grid,other:Grid,source:DataVersion,date1904:boolean):Grid {
   if (source.mergeOwnerId) {
@@ -36,12 +47,7 @@ export function appendWorksheet(grid:Grid,other:Grid,source:DataVersion,date1904
     const outputCol=order.indexOf(col)
     const value=added[row-1]?.[outputCol]
     if (typeof value!=='number') continue
-    // 不同纪年系统的日历日期使用同一基准，纯时间及累计时长无需偏移。
-    const calendar=format.replace(/"[^"]*"|\\.|\[[^\]]*\]/g,'')
-    if(source.date1904!==date1904 && (/[yd]/i.test(calendar) || (/m/i.test(calendar) && !/[hs]/i.test(calendar)))) {
-      if (!source.date1904 && value<61) throw new Error('两份工作簿的日期系统不同，无法安全换算 1900 年初的日期。')
-      added[row-1][outputCol]=value+(source.date1904?1462:-1462)
-    }
+    added[row-1][outputCol]=convertDateSystem(value,format,source.date1904,date1904)
     dates.push([grid.rows.length+row-1,outputCol,format,text])
   }
   return {...grid,rows:[...grid.rows,...added],sourceRows:[...grid.sourceRows,...added.map(()=>0)],...(dates.length && {dateCells:dates})}

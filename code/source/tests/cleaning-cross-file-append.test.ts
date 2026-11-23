@@ -76,6 +76,7 @@ void test('追加后恢复并导出：WPS 短日期和时间用原数值显示�
   const plan = [step('tables', { mode: 'append', sheet: file.versions[0].id })]
   const grid = replayQuery(main.versions[0], plan, file.versions)
   assert.deepEqual(grid.dateCells?.map(([row, col, , text]) => [row, col, text]), [
+    [1, 0, '2024/1/3'], [1, 1, '9:00:00'],
     [5, 0, '2024/1/3'], [5, 1, '9:00:00'],
   ])
   const saved = resultVersion(main.versions[0], 'cleaning', grid.rows, 'cleaning', {tableSteps: plan}, '追加')
