@@ -18,8 +18,8 @@ export async function adminCall(action, params = {}) {
   const { service, images, assets } = fixtures[cleaning ? 'cleaning' : 'attendance']
   switch (cleaning ? action.slice(9) : action) {
     case 'read': {
-      const state = await service.read(actor)
-      return { state, images: state ? images(state.draft) : {} }
+      const { state, published } = await service.readerState(actor)
+      return { state, published, images: { ...(published && images(published)), ...(state && images(state.draft)) } }
     }
     case 'save': return service.save(actor, params.revision, params.document)
     case 'publish': return service.publish(actor, params.revision, params.note)

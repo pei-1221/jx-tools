@@ -25,11 +25,15 @@ http.createServer(/* 用回环 HTTP 模拟帮助读取、编辑和发布接口�
     const actor = { uid: sessions.has(req.headers.authorization?.replace('Bearer ', '')) ? 'test-editor' : '', anonymous: false }
     const cleaning = String(event.action).startsWith('cleaning:')
     const { service, images, assets, reset } = fixtures[cleaning ? 'cleaning' : 'attendance']
-    const state = await service.read(actor)
+    await service.read(actor)
     let data
     switch (cleaning ? event.action.slice(9) : event.action) {
       case 'reset-fixture': reset(); data = null; break
-      case 'read': data = { state, images: state ? images(state.draft) : {} }; break
+      case 'read': {
+        const snapshot = await service.readerState(actor)
+        data = { ...snapshot, images: { ...(snapshot.published && images(snapshot.published)), ...(snapshot.state && images(snapshot.state.draft)) } }
+        break
+      }
       case 'save': data = await service.save(actor, event.revision, event.document); break
       case 'publish': data = await service.publish(actor, event.revision, event.note); break
       case 'rollback': data = await service.publish(actor, event.revision, event.note, event.version); break

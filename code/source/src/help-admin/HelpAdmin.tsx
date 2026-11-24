@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { adminCall as request, adminConfigured, developmentApi, hasSession, login, logout, prepareImage } from './client'
 import { addScenarioChapter, builtinHelp } from './builtin'
 import { moveItem, removeArticle, validateHelp, type EditableArticle, type HelpDocument, type HelpRevision, type HelpState } from './model'
 import { guides, guideImage, type Guide } from './guides'
 import { previewGuide } from '../attendance/AttendanceHelp'
+import { GuideArticle, type GuideZoom } from './GuideArticle'
 import './help-admin.css'
-type Loaded = { state: HelpState | null; images: Record<string, string> }
+type Loaded = { published: HelpDocument | null; state: HelpState | null; images: Record<string, string> }
 /** 为草稿中新建的条目生成唯一 ID。 */
 const newId = () => crypto.randomUUID()
 /** 编辑、预览和发布考勤帮助内容。 */
@@ -18,6 +19,11 @@ export function HelpAdmin() {
   const [note, setNote] = useState(''), [source, setSource] = useState(''), [history, setHistory] = useState<Omit<HelpRevision, 'document'>[]>([])
   const [guide, setGuide] = useState<Guide>('attendance')
   const [editing, setEditing] = useState(false), [query, setQuery] = useState('')
+  const [published, setPublished] = useState<HelpDocument>(builtinHelp)
+  const [showDraft, setShowDraft] = useState(false)
+  const [zoom, setZoom] = useState<GuideZoom>()
+  const lightbox = useRef<HTMLDialogElement>(null)
+  const articleHeading = useRef<HTMLHeadingElement>(null)
   const [release, setRelease] = useState(false)
   const { name, imageIds: builtinImageIds } = guides[guide]
   const imageSource = (id: string, urls: Record<string, string>) => guideImage(guide, id, urls)
@@ -25,14 +31,17 @@ export function HelpAdmin() {
     return request<T>(guide === 'cleaning' ? 'cleaning:' + action : action, params)
   }
   const dirty = JSON.stringify(doc) !== saved
-  const article = doc.articles.find(/* 从草稿中定位当前编辑的问题，以便只改这一篇内容。 */ a => a.id === active)
+  const visible = editing || showDraft ? doc : published
+  const ordered = visible.categories.flatMap(c => visible.articles.filter(a => a.categoryId === c.id))
+  const article = visible.articles.find(/* 从草稿中定位当前编辑的问题，以便只改这一篇内容。 */ a => a.id === active)
   const articles = doc.articles.filter(/* 保留满足“分类标识等于category”的记录。 */ a => a.categoryId === category)
   /** 接收服务端状态并同步编辑器中的草稿及图片。 */
-  function accept(state: HelpState | null, urls?: Record<string, string>, module: Guide = guide) {
+  function accept({ state, published: version, images: urls }: Loaded, module: Guide = guide) {
     const next = state ? validateHelp(state.draft, guides[module].imageIds) : structuredClone(guides[module].document)
     setDoc(next); setSaved(JSON.stringify(next)); setRevision(state?.revision ?? 0); setPublishedId(state?.publishedId ?? null)
-    if (urls) setImages(urls)
-    const selected = next.articles.find(a => module === guide && a.id === active) ?? next.articles[0]
+    const live = state?.publishedId ? (version ? validateHelp(version, guides[module].imageIds) : next) : guides[module].document
+    setPublished(live); setShowDraft(false); setImages(urls)
+    const selected = live.articles.find(a => module === guide && a.id === active) ?? live.articles[0]
     setCategory(selected.categoryId); setActive(selected.id)
   }
   /** 包装异步编辑操作，统一处理等待状态和错误。 */
@@ -41,23 +50,30 @@ export function HelpAdmin() {
     try { await work() } catch (error) { setFailed(true); setMessage(error instanceof Error ? error.message : '操作失败，请重试') } finally { setBusy(false) }
   }
   /** 加载管理员可见的编辑状态。 */
-  async function load() { const data = await adminCall<Loaded>('read'); accept(data.state, data.images); setSignedIn(true) }
+  async function load() { const data = await adminCall<Loaded>('read'); accept(data); setSignedIn(true) }
   async function openModule(module: Guide) {
     const data = await request<Loaded>(module === 'cleaning' ? 'cleaning:read' : 'read')
-    accept(data.state, data.images, module)
+    accept(data, module)
     setGuide(module); setHistory([]); setNote(''); setQuery(''); setRelease(false); setSource('')
+  }
+  const restoreSession = useEffectEvent((data: Loaded) => { accept(data, 'attendance'); setSignedIn(true) })
+  /** 阅读时按目录跳转到文章标题。 */
+  function choose(id: string) {
+    const selected = visible.articles.find(item => item.id === id)
+    if (!selected) return
+    setCategory(selected.categoryId); setActive(id)
+    requestAnimationFrame(() => {
+      const title = articleHeading.current
+      if (title && title.getBoundingClientRect().top < 55) title.scrollIntoView({ block: 'start' })
+      title?.focus({ preventScroll: true })
+    })
   }
   useEffect(/* 同步组件与外部状态，判断编辑器是否拥有有效的登录会话。 */ () => {
     let alive = true
     if (adminConfigured) void hasSession().then(/* 成功返回后，调用帮助管理服务并校验响应结构，接收服务端状态并同步编辑器中的草稿及图片。 */ async ready => {
       if (!ready) return
       const data = await request<Loaded>('read')
-      if (alive) {
-        const next = data.state ? validateHelp(data.state.draft, guides.attendance.imageIds) : structuredClone(builtinHelp)
-        setDoc(next); setSaved(JSON.stringify(next)); setImages(data.images)
-        setRevision(data.state?.revision ?? 0); setPublishedId(data.state?.publishedId ?? null)
-        setCategory(next.articles[0].categoryId); setActive(next.articles[0].id); setSignedIn(true)
-      }
+      if (alive) restoreSession(data)
     }).catch(/* 发生异常时，更新message为“请重新登录管理员账号”。 */ () => { if (alive) setMessage('请重新登录管理员账号') })
     return /* 退出当前作用域时，更新alive。 */ () => { alive = false }
   }, [])
@@ -88,14 +104,14 @@ export function HelpAdmin() {
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = 'jx-' + guide + '-help-draft.json'; anchor.click(); setTimeout(/* 草稿备份下载触发后释放临时链接。 */ () => URL.revokeObjectURL(url), 1000)
   }
   /** 按当前修订号保存草稿。 */
-  async function save() { const next = validateHelp(doc, builtinImageIds); const state = await adminCall<HelpState>('save', { revision, document: next }); setDoc(next); setRevision(state.revision); setSaved(JSON.stringify(next)); setEditing(false); setSource(''); setMessage('') }
+  async function save() { const next = validateHelp(doc, builtinImageIds); const state = await adminCall<HelpState>('save', { revision, document: next }); setDoc(next); setRevision(state.revision); setSaved(JSON.stringify(next)); setEditing(false); setShowDraft(true); setSource(''); setMessage('') }
   /** 提交发布说明并发布已核对的帮助版本。 */
   async function publish(restoreId?: string) {
     if (dirty) throw Error('请先保存草稿，再发布或回退')
     if (!note.trim()) throw Error('请填写发布说明')
     if (!confirm(restoreId ? '将该历史版本重新发布给所有用户，并替换当前草稿，确定继续吗？' : '确认将当前草稿发布给所有用户？')) return
     const state = await adminCall<HelpState>(restoreId ? 'rollback' : 'publish', { revision, note, version: restoreId })
-    accept(state)
+    accept({ state, published: null, images })
     try { const loaded = await adminCall<Loaded>('read'); setImages(loaded.images) } catch { /* Publication has succeeded; do not misreport a later image refresh failure as a failed publish. */ }
     setNote(''); setRelease(false); setHistory([]); setMessage(restoreId ? '历史版本已重新发布' : '发布成功，用户下次打开帮助时可读取新版本')
   }
@@ -116,18 +132,18 @@ export function HelpAdmin() {
     </form> : <>
       <div className="help-admin-toolbar"><div className="guide-tabs" aria-label="选择指南">{(['attendance','cleaning'] as const).map(id =>
         <button key={id} aria-pressed={guide === id} disabled={editing || busy} onClick={() => { if (id !== guide) void run(() => openModule(id)) }}>{guides[id].name}</button>)}</div>
-        <span role="status">{editing ? (dirty ? '有未保存修改' : '编辑中') : revision ? '草稿已保存' : '内置版本'}</span>
+        <span role="status">{editing ? (dirty ? '有未保存修改' : '编辑中') : showDraft ? '草稿已保存' : publishedId ? '已发布版本' : '内置版本'}</span>
         <button className="secondary" disabled={editing || busy} onClick={() => previewGuide({ guide, document: doc, images, article: active })}>预览草稿</button>
         <button disabled={editing || busy || revision === 0} onClick={() => { setRelease(!release); if (!note) setNote(name + '使用指南更新') }}>发布</button>
       </div>
       {release && <div className="guide-release"><label>本次发布说明<input value={note} maxLength={200} onChange={e => setNote(e.target.value)} /></label><button className="secondary" disabled={busy} onClick={() => setRelease(false)}>取消发布</button><button disabled={busy} onClick={() => void run(() => publish())}>发布{name}指南</button></div>}
       <fieldset className="help-admin-layout" disabled={busy}>
-        <aside><input type="search" aria-label="搜索操作或问题" placeholder="搜索操作或问题" value={query} disabled={editing} onChange={e => setQuery(e.target.value)} />
-        {doc.categories.map(c => {
-          const hits = doc.articles.filter(a => a.categoryId === c.id && (!query.trim() || [a.title, a.result, ...a.steps.map(s => s.title + s.text)].join(' ').includes(query.trim())))
+        <aside><label className="guide-search">搜索操作或问题<input type="search" aria-label="搜索操作或问题" placeholder={guide === 'attendance' ? '例如：休息日有打卡' : '例如：筛选、合计'} value={query} disabled={editing} onChange={e => setQuery(e.target.value)} /></label>
+        {visible.categories.map((c, chapter) => {
+          const hits = visible.articles.filter(a => a.categoryId === c.id && (!query.trim() || [a.title, a.result, ...a.steps.map(s => s.title + s.text)].join(' ').includes(query.trim())))
           if (query.trim() && !hits.length) return null
-          return <details className="guide-chapter" key={c.id} open={category === c.id || !!query.trim()}><summary>{c.title}</summary>
-            {hits.map(a => <button className="guide-leaf" key={a.id} aria-current={a.id === active ? 'page' : undefined} disabled={editing} onClick={() => { setActive(a.id); setCategory(c.id) }}>{a.title}</button>)}</details>
+          return <details className="guide-chapter" key={c.id} open={category === c.id || !!query.trim()}><summary>{chapter + 1} {c.title}</summary>
+            {hits.map(a => <button className="guide-leaf" key={a.id} aria-current={a.id === active ? 'page' : undefined} disabled={editing} onClick={() => choose(a.id)}>{a.title}</button>)}</details>
         })}
         {editing && <details className="guide-organize"><summary>管理目录</summary><div className="help-admin-row"><h2>问题分类</h2><button className="secondary" onClick={addCategory} disabled={doc.categories.length >= 32}>新增分类</button></div>
           {doc.categories.map(/* 按草稿定义的顺序列出帮助分类及可用管理操作。 */ (c, index) => <div className="help-admin-category" key={c.id}><button aria-pressed={category === c.id} onClick={/* 点击时，切换分类并选择分类下的问题。 */ () => chooseCategory(c.id)}>{c.title}</button><button aria-label={`上移分类：${c.title}`} disabled={!index} onClick={/* 点击时，更新doc。 */ () => setDoc({ ...doc, categories: moveItem(doc.categories, index, -1) })}>↑</button><button aria-label={`下移分类：${c.title}`} disabled={index === doc.categories.length - 1} onClick={/* 点击时，更新doc。 */ () => setDoc({ ...doc, categories: moveItem(doc.categories, index, 1) })}>↓</button></div>)}
@@ -138,20 +154,23 @@ export function HelpAdmin() {
         </details>}
         </aside>
         <div className="help-admin-editor">
-        <div className="help-admin-row"><div><small>{name} / {doc.categories.find(c => c.id === category)?.title}</small>
-          <h2>{article?.title ?? '当前分类'}</h2></div>
+        <div className="help-admin-row"><div><h2 tabIndex={-1} ref={articleHeading}>{article?.title ?? '当前分类'}</h2></div>
           {editing ? <div className="guide-actions"><button className="secondary" onClick={() => {
             const previous: HelpDocument = JSON.parse(saved)
             const selected = previous.articles.find(a => a.id === active) ?? previous.articles[0]
-            setDoc(previous); setActive(selected.id); setCategory(selected.categoryId); setEditing(false); setSource(''); setMessage('')
+            const base = showDraft ? previous : published
+            const target = base.articles.find(a => a.id === selected.id) ?? base.articles[0]
+            setDoc(previous); setActive(target.id); setCategory(target.categoryId); setEditing(false); setSource(''); setMessage('')
           }}>取消</button><button onClick={() => void run(save)}>完成</button></div> :
-          <button className="secondary guide-pencil" title="编辑" aria-label="编辑指南文章" onClick={() => { setEditing(true); setRelease(false); setMessage('') }}>
+          <button className="secondary guide-pencil" title="编辑" aria-label="编辑指南文章" onClick={() => {
+            const selected = doc.articles.find(a => a.id === active) ?? doc.articles[0]
+            setActive(selected.id); setCategory(selected.categoryId)
+            setEditing(true); setRelease(false); setMessage('')
+          }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m14 5 5 5M4 20l5-1L20 8a2 2 0 0 0-5-5L4 15z" /></svg></button>}</div>
         {!article ? <p>在左侧新增或选择一个问题。</p> : !editing ? <>
-          {article.steps.map((step, i) => <section key={step.id} className="guide-read-step"><h3><b>{i + 1}</b>{step.title}</h3><p>{step.text}</p>
-            {imageSource(step.image, images) && <img src={imageSource(step.image, images)} alt={step.title} loading="lazy" />}</section>)}
-          {article.result && <p className="attendance-help-result"><strong>完成检查</strong> {article.result}</p>}
-          {article.related.map(id => <button className="text-link" key={id} onClick={() => { const item = doc.articles.find(a => a.id === id); if (item) { setCategory(item.categoryId); setActive(id) } }}>{doc.articles.find(a => a.id === id)?.title}</button>)}
+          <div className="guide-reader"><GuideArticle guide={guide} article={article} articles={ordered} images={images} choose={choose}
+            onZoom={image => { setZoom(image); lightbox.current?.showModal() }} /></div>
         </> : <>
           <div className="help-admin-row"><span /><button className="secondary" disabled={doc.articles.length === 1} onClick={/* 确认后移除问题和其他文章中指向它的相关链接。 */ () => { if (confirm('删除此问题及其相关链接？')) { const next = removeArticle(doc, article.id); setDoc(next); setActive(next.articles.find(/* 查找首个满足“分类标识等于category”的记录。 */ a => a.categoryId === category)?.id ?? '') } }}>删除问题</button></div>
           <label>问题标题<input maxLength={160} value={article.title} onChange={/* 输入或选择改变时，将当前问题的修改合入草稿。 */ e => editArticle({ title: e.target.value })} /></label>
@@ -165,13 +184,16 @@ export function HelpAdmin() {
             <label>配图<select aria-label="配图" value={step.image} onChange={/* 输入或选择改变时，将当前问题的修改合入草稿。 */ e => editArticle({ steps: article.steps.map(/* 转换 steps 中的每一项，按标识等于步骤的标识选择对应结果。 */ s => s.id === step.id ? { ...s, image: e.target.value } : s) })}><option value="">不使用图片</option>{[...builtinImageIds].map(/* 转换 [...builtinImageIds] 中的每一项，生成下拉选项。 */ id => <option value={`builtin:${id}`} key={id}>{id}</option>)}{Object.keys(images).map(/* 用已上传资源标识提供可重用的帮助图片选项。 */ id => <option value={id} key={id}>已上传 {id.slice(-8)}</option>)}</select></label>
             <label>图片来源版本与场景<input value={source} maxLength={200} placeholder="例如：cd795ea · 导入文件" onChange={/* 输入或选择改变时，更新来源。 */ e => setSource(e.target.value)} /></label>
             <label className="help-admin-upload">上传新图片<input type="file" accept="image/png,image/jpeg,image/webp" onChange={/* 输入或选择改变时，包装异步编辑操作，统一处理等待状态和错误。 */ e => { const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; void run(/* 校验来源说明后读取并上传图片，成功后把资源绑定到草稿步骤。 */ async () => { if (!source.trim()) throw Error('请先填写图片来源版本与场景'); const base64 = await prepareImage(file); const uploaded = await adminCall<{ id: string; url: string }>('upload', { base64, source }); setImages(/* 按原状态更新 Images，组装包含[uploaded.id]的记录。 */ current => ({ ...current, [uploaded.id]: uploaded.url })); editArticle({ steps: article.steps.map(/* 转换 steps 中的每一项，按标识等于步骤的标识选择对应结果。 */ s => s.id === step.id ? { ...s, image: uploaded.id } : s) }); setMessage('图片已上传，请保存草稿') }) }} /></label>
-            </details></div>
+            </details>{step.image && <button type="button" className="secondary" onClick={() => editArticle({ steps: article.steps.map(s => s.id === step.id ? { ...s, image: '' } : s) })}>移除图片</button>}</div>
           </section>)}
           <button className="secondary" disabled={article.steps.length >= 40} onClick={/* 点击时，将当前问题的修改合入草稿。 */ () => editArticle({ steps: [...article.steps, { id: newId(), title: '操作步骤', text: '', image: '' }] })}>新增步骤</button>
           <label>完成检查<textarea aria-label="完成检查" rows={3} value={article.result} maxLength={2000} onChange={/* 输入或选择改变时，将当前问题的修改合入草稿。 */ e => editArticle({ result: e.target.value })} /></label>
           <details><summary>相关问题（最多20个）</summary>{doc.articles.filter(/* 保留满足“标识不等于标识”的记录。 */ a => a.id !== article.id).map(/* 列出可以关联的其他问题，并反映当前已选关系。 */ a => <label className="help-admin-checkbox" key={a.id}><input type="checkbox" checked={article.related.includes(a.id)} disabled={!article.related.includes(a.id) && article.related.length >= 20} onChange={/* 输入或选择改变时，将当前问题的修改合入草稿。 */ e => editArticle({ related: e.target.checked ? [...article.related, a.id] : article.related.filter(/* 保留满足“标识不等于标识”的记录。 */ id => id !== a.id) })} />{a.title}</label>)}</details>
         </>}</div>
       </fieldset>
+      <dialog ref={lightbox} className="guide-lightbox" aria-label="截图放大" onClose={() => setZoom(undefined)}>
+        {zoom && <><button type="button" autoFocus className="secondary" aria-label="关闭放大" onClick={() => lightbox.current?.close()}>关闭</button><div><img src={zoom.src} alt={zoom.title} /></div></>}
+      </dialog>
       <details className="help-admin-publish"><summary>草稿与发布历史</summary>
         <div className="help-admin-row"><button className="secondary" onClick={exportDraft}>导出草稿</button>
         <button className="secondary" disabled={busy} onClick={() => { if (!dirty || confirm('重新载入会丢弃当前未保存修改，是否继续？')) void run(async () => { await load(); setEditing(false) }) }}>重新载入</button>

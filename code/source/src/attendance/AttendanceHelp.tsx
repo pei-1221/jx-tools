@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { guides, guideImage, type Guide } from '../help-admin/guides'
+import { guides, type Guide } from '../help-admin/guides'
 import type { HelpDocument } from '../help-admin/model'
 import { refreshPublishedHelp, usePublishedHelp } from '../help-admin/published-help'
-import { cleaningExamples } from '../cleaning/guide-content'
+import { GuideArticle } from '../help-admin/GuideArticle'
 import './attendance-help.css'
 
 /** 从工具内打开指定帮助内容。 */
@@ -40,7 +40,6 @@ export function AttendanceHelp() {
   const article = helpArticles.find(/* 根据当前问题标识定位正文，标识无效时回到首条帮助。 */ a => a.id === active) ?? helpArticles[0]
   const terms = query.trim().toLocaleLowerCase().split(/\s+/)
   const results = helpArticles.filter(/* 仅保留对全部搜索词均有匹配的文章。 */ a => terms.every(/* 检查每项是否满足“检查是否包含指定值”的记录。 */ term => [a.title, a.result, ...a.steps.flatMap(/* 把每个操作步骤的标题与正文都纳入搜索范围。 */ s => [s.title, s.text])].join(' ').toLocaleLowerCase().includes(term)))
-  const index = helpArticles.indexOf(article)
   useEffect(/* 同步组件与外部状态，注册事件监听。 */ () => {
     /** 根据打开请求定位帮助内容。 */
     const show = (event: Event) => {
@@ -91,11 +90,7 @@ export function AttendanceHelp() {
           <nav aria-label={moduleName + '帮助目录'}>{helpChapters.map(/* 转换 helpChapters 中的每一项，生成可展开的明细。 */ (chapter, c) => <details key={document.categories[c].id} open={article.chapter === c}><summary>{c + 1} {chapter}</summary>{helpArticles.filter(/* 保留满足“chapter等于c”的记录。 */ a => a.chapter === c).map(/* 展示本章节可阅读的问题并标明当前打开项。 */ a => <button key={a.id} aria-current={article.id === a.id ? 'page' : undefined} onClick={/* 点击时，切换到所选问题。 */ () => choose(a.id)}>{a.title}</button>)}</details>)}</nav>
         </aside>
         <article ref={body} tabIndex={-1} aria-labelledby="attendance-article-title"><h2 id="attendance-article-title">{article.title}</h2>
-          {cleaning && cleaningExamples(article.id).length > 0 && <div className="cleaning-example-links">{cleaningExamples(article.id).map(file => <a key={file.name} href={file.url} download={file.name}>下载{file.name}</a>)}</div>}
-          <ol className="attendance-help-steps">{article.steps.map(/* 转换 steps 中的每一项，为内置截图或上传图片取得可展示的地址。 */ (step, n) => { const src = guideImage(guide, step.image, draft?.images ?? published?.images); return <li key={step.id}><h3><b>{n + 1}</b>{step.title}</h3><p>{step.text}</p>{src && <figure><button className="attendance-help-image" aria-label={'放大截图：' + step.title} onClick={/* 点击时，更新zoom。 */ () => setZoom({ src, title: step.title })}><img src={src} alt={step.title + '：操作配图'} loading="lazy" referrerPolicy="no-referrer" /></button><figcaption>{step.title} · 点击放大</figcaption></figure>}</li> })}</ol>
-          <p className="attendance-help-result"><strong>完成检查</strong> {article.result}</p>
-          <section className="attendance-help-related"><h3>相关问题</h3>{article.related.map(/* 转换 related 中的每一项，生成操作按钮。 */ id => <button className="text-link" key={id} onClick={/* 点击时，切换到所选问题。 */ () => choose(id)}>{helpArticles.find(/* 查找首个满足“标识等于标识”的记录。 */ a => a.id === id)?.title}</button>)}</section>
-          <footer><button className="secondary" disabled={!index} onClick={/* 点击时，切换到所选问题。 */ () => choose(helpArticles[index - 1].id)}>上一节</button><button className="secondary" disabled={index === helpArticles.length - 1} onClick={/* 点击时，切换到所选问题。 */ () => choose(helpArticles[index + 1].id)}>下一节{helpArticles[index + 1] ? '：' + helpArticles[index + 1].title : ''}</button></footer>
+          <GuideArticle guide={guide} article={article} articles={helpArticles} images={draft?.images ?? published?.images} choose={choose} onZoom={setZoom} />
         </article>
       </div>
       {zoom && <div className="attendance-help-zoom" role="region" aria-label="截图放大">

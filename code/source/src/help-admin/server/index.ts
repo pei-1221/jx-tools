@@ -87,7 +87,13 @@ export async function main(event: Record<string, unknown>) {
     const cleaning = action.startsWith('cleaning:')
     const { service, store, prefix } = guides[cleaning ? 'cleaning' : 'attendance']
     switch (cleaning ? action.slice(9) : action) {
-      case 'read': { const state = await service.read(actor); return { ok: true, data: { state, images: state ? await images(store, state.draft) : {} } } }
+      case 'read': {
+        const { state, published } = await service.readerState(actor)
+        const [draftImages, publishedImages] = await Promise.all([
+          state ? images(store, state.draft) : {}, published ? images(store, published, true) : {},
+        ])
+        return { ok: true, data: { state, published, images: { ...publishedImages, ...draftImages } } }
+      }
       case 'save': return { ok: true, data: await service.save(actor, typeof event.revision === 'number' ? event.revision : NaN, event.document) }
       case 'publish': return { ok: true, data: await service.publish(actor, typeof event.revision === 'number' ? event.revision : NaN, String(event.note ?? '')) }
       case 'rollback': {

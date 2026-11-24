@@ -32,7 +32,7 @@ try {
   await signIn(page)
   await page.getByRole('button', {name:'数据清洗',exact:true}).click()
   await page.getByRole('button', {name:'删除账单自带的末尾合计',exact:true}).first().click()
-  assert.equal(await page.locator('.guide-read-step img').count(), 2)
+  assert.equal(await page.locator('.guide-reader .attendance-help-image img').count(), 2)
   await page.getByRole('button',{name:'编辑指南文章'}).click()
   await page.getByLabel('问题标题',{exact:true}).fill('临时修改')
   await page.getByRole('button',{name:'取消',exact:true}).click()

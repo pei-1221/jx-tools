@@ -35,13 +35,8 @@
 .help-admin-editor h2 { margin:4px 0; font-size:22px; }
 .help-admin-editor small { color:#607189; }
 .guide-pencil { display:inline-grid; place-items:center; width:36px; height:36px; padding:0; }
-.guide-read-step { margin:20px 0; }
-.guide-read-step h3 b { background:#3564bd; color:white; border-radius:4px; padding:3px 7px; margin-right:9px; }
-.guide-read-step p { white-space:pre-wrap; line-height:1.65; margin:8px 0; }
-.guide-read-step img { display:block; max-width:100%; height:auto; border:1px solid #dce5ef; border-radius:5px; }
 .guide-release { flex-wrap:wrap; justify-content:flex-end; padding:0 0 14px; align-items:end; }
 .guide-release label { margin:0; min-width:200px; }
-.help-admin-editor .text-link { display:block; margin:5px 0; }
 .help-admin-publish { padding:12px 16px; }
 @media(max-width:760px){.help-admin-layout{grid-template-columns:1fr}.help-admin-layout aside{max-height:38vh}.help-admin-toolbar{gap:7px}.help-admin-toolbar>span{flex:1;text-align:right}}
 
@@ -56,3 +51,23 @@
 .guide-step-image>.help-admin-thumbnail { max-height:110px; }
 .guide-step-image summary,.guide-extra summary { cursor:pointer; color:#285ab4; }
 @media(max-width:700px){.help-admin-step{grid-template-columns:1fr}}
+
+/* 后台阅读态采用公开帮助的字号、图片说明、文字链接与章节导航。 */
+.help-admin .guide-search { margin:0; font-size:13px; }
+.help-admin-editor .help-admin-row h2 { scroll-margin-top:68px; }
+.guide-reader { margin-top:24px; }
+.guide-reader h3 { margin:0 0 10px; font-size:16px; line-height:1.7; }
+.guide-reader p { font-size:14px; line-height:1.9; margin:0 0 12px; }
+.guide-reader figure { margin:12px 0 0; }
+.guide-reader figcaption { margin-top:8px; font-size:12px; color:#6c7f9d; }
+.help-admin .guide-reader .text-link { background:transparent; border:0; box-shadow:none; color:#245eea; padding:6px 0; min-height:36px; margin:0; }
+.help-admin .guide-reader .text-link:hover { color:#1e4ed8; text-decoration:underline; }
+.guide-reader footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; border-top:1px solid #e5ebf5; margin-top:20px; padding-top:20px; }
+.guide-lightbox { max-width:96vw; max-height:94dvh; padding:12px; border:1px solid #dce5ee; border-radius:8px; }
+.guide-lightbox::backdrop { background:#18294275; }
+.guide-lightbox button { display:block; margin:0 0 8px auto; }
+.guide-lightbox div { max-height:80dvh; overflow:auto; }
+.guide-lightbox img { display:block; max-width:none; }
+.help-admin-step { grid-template-columns:minmax(0,1fr); }
+.guide-step-image { justify-items:start; }
+.guide-step-image>.help-admin-thumbnail { max-width:100%; max-height:none; }

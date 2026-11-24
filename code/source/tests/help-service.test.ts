@@ -27,6 +27,7 @@ void test('help writes require trusted administrator identity, including reads o
   for (const denied of [{ uid: '', anonymous: false }, { uid: 'admin', anonymous: true }, { uid: 'user', anonymous: false }]) {
     await assert.rejects(service.save(denied, 0, doc), /管理员/)
     await assert.rejects(service.read(denied), /管理员/)
+    await assert.rejects(service.readerState(denied), /管理员/)
     await assert.rejects(service.publish(denied, 0, '发布'), /管理员/)
     await assert.rejects(service.history(denied), /管理员/)
   }
@@ -38,7 +39,11 @@ void test('draft isolation, revision conflict, publish and rollback preserve his
   await assert.rejects(service.save(actor, 0, doc), /其他页面/)
   const first = await service.publish(actor, 1, '首次发布')
   const changed = structuredClone(doc); changed.articles[0].title = '新问题'
+  assert.equal((await service.readerState(actor)).published, null)
   await service.save(actor, 2, changed)
+  const view = await service.readerState(actor)
+  assert.equal(view.published?.articles[0].title, '问题')
+  assert.equal(view.state?.draft.articles[0].title, '新问题')
   assert.equal((await service.publicVersion())?.document.articles[0].title, '问题')
   await service.publish(actor, 3, '第二次发布')
   await service.publish(actor, 4, '恢复原文', first.publishedId!)

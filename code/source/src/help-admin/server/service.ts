@@ -22,6 +22,15 @@ export class HelpService {
   constructor(store: HelpStore, builtins: ReadonlySet<string>, admins: ReadonlySet<string>) { this.store = store; this.builtins = builtins; this.admins = admins }
   /** 验证编辑权限后返回草稿状态。 */
   async read(actor: Actor) { requireAdmin(actor, this.admins); return this.store.state() }
+  /** 按同一次读取的发布指针取正文，并保留独立的未发布草稿。 */
+  async readerState(actor: Actor) {
+    const state = await this.read(actor)
+    if (!state?.publishedId) return { state, published: null }
+    const version = await this.store.revision(state.publishedId)
+    if (!version) throw Error('帮助发布版本缺失，请核对发布历史')
+    const published = JSON.stringify(version.document) === JSON.stringify(state.draft) ? null : version.document
+    return { state, published }
+  }
   /** 验证编辑权限后返回发布历史的基本信息。 */
   async history(actor: Actor) { requireAdmin(actor, this.admins); return (await this.store.revisions()).map(/* 投影版本号、时间和说明，避免列表携带整篇正文。 */ r => ({ id: r.id, createdAt: r.createdAt, note: r.note })) }
   /** 验证管理员身份后按编号读取指定帮助版本。 */
