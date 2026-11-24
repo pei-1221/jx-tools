@@ -27,6 +27,15 @@ function createFixture(imageIdsAllowed) {
   const service = new HelpService(store, imageIdsAllowed, new Set(['test-editor']))
   /** 生成帮助正文所引用图片的访问地址映射。 */
   function images(document) { return Object.fromEntries(imageIds(document).map(/* 把图片标识与内存资源地址配对。 */ id => [id, assets.get(id)?.url])) }
-  return { service, images, assets, reset() { state = null; revisions = []; assets.clear() } }
+  return { service, images, assets,
+    /** 仅在打开验收包时将随包发布快照装入本地版本库，保留原版本号。 */
+    seed(snapshot) {
+      if (!snapshot || state) return
+      const { version, document, images: uploads } = snapshot
+      for (const [id, url] of Object.entries(uploads)) assets.set(id, { id, fileId: id, url })
+      revisions = [{ id: version, document, createdAt: '', note: '随包发布快照' }]
+      state = { revision: 1, draft: globalThis.structuredClone(document), publishedId: version }
+    },
+    reset() { state = null; revisions = []; assets.clear() } }
 }
 export const fixtures = { attendance: createFixture(new Set(helpArticles.flatMap(/* 汇总各篇内置帮助使用的截图。 */ a => a.steps.map(/* 提取操作步骤关联的截图标识。 */ s => s.shot)))), cleaning: createFixture(cleaningImageIds) }

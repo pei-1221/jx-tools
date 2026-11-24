@@ -1,6 +1,8 @@
 // 仅在离线验收构建中替换传输层，正式网站继续使用 CloudBase。
 import { fixtures } from './help-fixture.mjs'
 export { prepareImage } from '../src/help-admin/client.ts'
+import { embeddedGuide } from '../src/help-admin/embedded-guides.ts'
+for (const guide of ['attendance', 'cleaning']) fixtures[guide].seed(embeddedGuide(guide))
 export const developmentApi = 'offline'
 export const adminConfigured = true
 let signed = true

@@ -132,7 +132,7 @@ export function HelpAdmin() {
     </form> : <>
       <div className="help-admin-toolbar"><div className="guide-tabs" aria-label="选择指南">{(['attendance','cleaning'] as const).map(id =>
         <button key={id} aria-pressed={guide === id} disabled={editing || busy} onClick={() => { if (id !== guide) void run(() => openModule(id)) }}>{guides[id].name}</button>)}</div>
-        <span role="status">{editing ? (dirty ? '有未保存修改' : '编辑中') : showDraft ? '草稿已保存' : publishedId ? '已发布版本' : '内置版本'}</span>
+        <span role="status" title={publishedId ?? undefined}>{editing ? (dirty ? '有未保存修改' : '编辑中') : showDraft ? '草稿已保存' : publishedId ? '已发布版本' : developmentApi ? '随包指南' : '内置版本'}</span>
         <button className="secondary" disabled={editing || busy} onClick={() => previewGuide({ guide, document: doc, images, article: active })}>预览草稿</button>
         <button disabled={editing || busy || revision === 0} onClick={() => { setRelease(!release); if (!note) setNote(name + '使用指南更新') }}>发布</button>
       </div>
@@ -198,7 +198,7 @@ export function HelpAdmin() {
         <div className="help-admin-row"><button className="secondary" onClick={exportDraft}>导出草稿</button>
         <button className="secondary" disabled={busy} onClick={() => { if (!dirty || confirm('重新载入会丢弃当前未保存修改，是否继续？')) void run(async () => { await load(); setEditing(false) }) }}>重新载入</button>
         {guide === 'attendance' && !doc.categories.some(c => c.id === 'chapter-8') && <button className="secondary" disabled={busy} onClick={() => {setDoc(addScenarioChapter(doc)); setEditing(true)}}>加入考勤场景示例</button>}
-        <button className="secondary" disabled={busy} onClick={/* 点击时，包装异步编辑操作，统一处理等待状态和错误。 */ () => void run(/* 在任务内执行，更新history，调用帮助管理服务并校验响应结构。 */ async () => { if (!note.trim()) setNote(name + '使用指南历史回退'); setHistory(await adminCall<Omit<HelpRevision, 'document'>[]>('history')); setMessage('显示最近100个发布版本，完整历史保留在数据库') })}>查看发布历史</button></div>{history.map(/* 列出已发布的版本和可追溯时间，供预览或回退。 */ item => <div className="help-admin-history" key={item.id}><span>{new Date(item.createdAt).toLocaleString()} · {item.note}{publishedId === item.id ? '（当前）' : ''}</span><button className="secondary" disabled={busy || editing || item.id === publishedId} onClick={/* 点击时，包装异步编辑操作，统一处理等待状态和错误。 */ () => void run(/* 在任务内执行，提交发布说明并发布已核对的帮助版本。 */ () => publish(item.id))}>回退到此版本</button></div>)}</details>
+        <button className="secondary" disabled={busy} onClick={/* 点击时，包装异步编辑操作，统一处理等待状态和错误。 */ () => void run(/* 在任务内执行，更新history，调用帮助管理服务并校验响应结构。 */ async () => { if (!note.trim()) setNote(name + '使用指南历史回退'); setHistory(await adminCall<Omit<HelpRevision, 'document'>[]>('history')); setMessage('显示最近100个发布版本，完整历史保留在数据库') })}>查看发布历史</button></div>{history.map(/* 列出已发布的版本和可追溯时间，供预览或回退。 */ item => <div className="help-admin-history" key={item.id}><span>{item.createdAt && new Date(item.createdAt).toLocaleString() + ' · '}{item.note}{publishedId === item.id ? '（当前）' : ''}</span><button className="secondary" disabled={busy || editing || item.id === publishedId} onClick={/* 点击时，包装异步编辑操作，统一处理等待状态和错误。 */ () => void run(/* 在任务内执行，提交发布说明并发布已核对的帮助版本。 */ () => publish(item.id))}>回退到此版本</button></div>)}</details>
     </>}
   </section>
 }

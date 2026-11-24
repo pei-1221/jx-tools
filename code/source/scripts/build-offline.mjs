@@ -3,8 +3,8 @@ import { execSync } from 'node:child_process'
 import { Buffer } from 'node:buffer'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
-import { readOfflineHelp } from '../src/help-admin/offline-help.ts'
-const { values } = parseArgs({ options: { 'guide-trial': { type: 'boolean' }, 'published-snapshot': { type: 'string' }, output: { type: 'string' } } })
+import { offlineGuideTags } from './offline-guide-snapshots.mjs'
+const { values } = parseArgs({ options: { 'guide-trial': { type: 'boolean' }, 'published-snapshot': { type: 'string' }, 'cleaning-snapshot': { type: 'string' }, 'bundled-cleaning': { type: 'boolean' }, 'start-page': { type: 'string' }, output: { type: 'string' } } })
 const root = new URL('../', import.meta.url)
 // 使用本次源码生成页面和内联 Worker，避免交付上一次构建的清洗逻辑。
 execSync(values['guide-trial'] ? 'node scripts/build-guide-trial.mjs && node scripts/complete-licenses.mjs --guide-trial' : 'npm run build', { cwd: root, stdio: 'inherit' })
@@ -26,14 +26,10 @@ const notices = await fs.readFile(new URL('assets/THIRD-PARTY-LICENSES.txt', dis
 const escapedNotices = notices.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 html = html.replace('</body>', /* 返回模板以避免许可证中的美元符号触发字符串替换规则。 */ () =>
   '<template id="third-party-licenses"><pre>' + escapedNotices + '</pre></template></body>')
-if (values['published-snapshot']) {
-  const shotFiles = await fs.readdir(new URL('src/attendance/help-shots/', root))
-  const builtins = new Set(shotFiles.filter(/* 仅包含实际打包的 PNG 配图。 */ name => name.endsWith('.png')).map(/* 文件名即帮助资源标识。 */ name => name.slice(0, -4)))
-  const snapshot = readOfflineHelp(await fs.readFile(values['published-snapshot'], 'utf8'), builtins)
-  const data = JSON.stringify(snapshot).replaceAll('<', '\\u003c')
-  html = html.replace('</head>', /* 原样嵌入数据，避免正文中的替换符被字符串替换解析。 */ () =>
-    '<script type="application/json" id="jx-published-help">' + data + '</script><script>if(!location.hash) location.replace("#/help")</script></head>')
-}
-if (values['guide-trial']) html = html.replace('<head>', '<head><script>if(!location.hash)location.replace("#/help-admin")</script>')
+const tags = await offlineGuideTags(values, process.env.VITE_HELP_PUBLIC_URL)
+const page = values['guide-trial'] ? 'help-admin' : values['start-page'] ?? (values['published-snapshot'] ? 'help' : '')
+if (!['', 'help', 'cleaning', 'attendance', 'help-admin'].includes(page)) throw Error('离线入口无效')
+const route = page ? '<script>if(!location.hash)location.replace("#/' + page + '")</script>' : ''
+html = html.replace('</head>', () => tags + route + '</head>')
 await fs.writeFile(values.output ?? new URL('../../jx-v41-offline.html', root), html)
 process.stdout.write('Built standalone V41 HTML with inline worker.\n')

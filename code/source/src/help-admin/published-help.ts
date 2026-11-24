@@ -1,15 +1,13 @@
 import { useSyncExternalStore } from 'react'
 import { loadPublished } from './client'
-import { addScenarioChapter, builtinImageIds } from './builtin'
-import { readOfflineHelp } from './offline-help'
+import { embeddedGuide } from './embedded-guides'
 import type { Guide } from './guides'
 import type { PublishedHelp } from './model'
 
 // 快照仅属于单文件离线预览；网站仍通过原来的公开读取接口取得帮助。
-const embeddedHelp = document.getElementById('jx-published-help')?.textContent
-let latest: PublishedHelp | null = embeddedHelp ? readOfflineHelp(embeddedHelp, builtinImageIds) : null
-if (latest) latest = { ...latest, document: addScenarioChapter(latest.document) }
-const cached: Record<Guide, PublishedHelp | null> = { attendance: latest, cleaning: null }
+const cached: Record<Guide, PublishedHelp | null> = {
+  attendance: embeddedGuide('attendance'), cleaning: embeddedGuide('cleaning'),
+}
 const pending: Partial<Record<Guide, Promise<void>>> = {}
 const listeners = new Set<() => void>()
 
@@ -26,7 +24,6 @@ export function usePublishedHelp(guide: Guide = 'attendance') {
 
 /** 合并并发读取，离线或配图缺失时继续使用最近一次完整版本。 */
 export function refreshPublishedHelp(guide: Guide = 'attendance') {
-  if (guide === 'attendance' && embeddedHelp) return Promise.resolve()
   pending[guide] ??= loadPublished(guide).then(/* 通过完整性校验后同时替换目录和正文。 */ result => {
     if (result) {
       cached[guide] = result
