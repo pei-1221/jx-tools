@@ -36,6 +36,7 @@ export function previewFeedback(before: Grid, after: Grid, q: Query, review: Rev
     }
     case 'distinct': case 'unique':
       return removed ? {message:'发现 '+review.duplicates.length+' 组重复，将移除 '+removed+' 行'} : {message:'没有重复记录',passed:true}
+    case 'removeTailRows': return {message:'将删除末尾 '+removed+' 行，保留 '+remaining+' 行'}
     case 'removeEmptyRows':
       return removed ? {message:'将删除 '+removed+' 个完全空白行'} : {message:'没有完全空白行',passed:true}
     case 'group': return {message:count+' 行汇总为 '+remaining+' 组',header:newColumn}

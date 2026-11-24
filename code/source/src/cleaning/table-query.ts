@@ -23,7 +23,7 @@ export const queryLabels = {
   upper:'转为大写',lower:'转为小写',halfWidth:'转为半角',fullWidth:'转为全角',
   keepColumns:'选择保留列',orderColumns:'调整列顺序',
   split:'拆分列',fillDown:'向下填充',fillUp:'向上填充',fillValue:'填入指定值',
-  percent:'百分比转数值',time:'统一时间格式',removeEmptyRows:'删除完全空白行',markDuplicates:'标记重复记录',
+  percent:'百分比转数值',time:'统一时间格式',removeTailRows:'删除末尾行',removeEmptyRows:'删除完全空白行',markDuplicates:'标记重复记录',
   formatPhone:'整理手机号',formatCertificate:'整理证件号',formatEmail:'整理邮箱',manual:'修正单元格',
   required:'检查必填',phone:'检查手机号',certificate:'检查身份证号',email:'检查邮箱',rename:'修改列名',filter: '筛选', sort: '排序', trim: '去除首尾空格', replace: '替换值', type: '转换类型',
   distinct: '按此列去重', combine: '合并列', unique: '组合去重', formula: '计算列',
@@ -81,6 +81,15 @@ function atRow<T>(index: number, fn: () => T): T {
   try { return fn() } catch (cause) {
     throw new Error('第 ' + (index + 2) + ' 行：' + (cause instanceof Error ? cause.message : '数据无效'), {cause})
   }
+}
+
+/** 预览和项目重放共用删除行数校验，拒绝无效输入和超出范围的行数。 */
+function tailCount(value: string, available: number) {
+  if (!available) throw new Error('当前没有可删除的数据行。')
+  const count = Number(value)
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(count) || count < 1 || count > available)
+    throw new Error('删除行数须为 1 至 ' + available + ' 的整数。')
+  return count
 }
 
 /** 在完整数据上执行一步，结构变换沿用项目原有的行列及容量限制。 */
@@ -151,6 +160,11 @@ function executeQuery(grid: Grid, q: Query, sources: DataVersion[], date1904:boo
     const other = gridOf(withSheetHeader(source,q.sheetHeaderIndex??0))
     if (q.mode === 'append') return appendWorksheet(grid,other,source,date1904)
     return matchWorksheet(grid, other, q, source.date1904, date1904, review)
+  }
+  if (q.action === 'removeTailRows') {
+    const end = rows.length - tailCount(q.value, data.length)
+    return { ...grid, rows: rows.slice(0, end), sourceRows: sourceRows.slice(0, end - 1),
+      dateCells: grid.dateCells?.filter(([row]) => row < end) }
   }
   if (q.action === 'removeEmptyRows') return select(indices.filter(i=>data[i].some(value=>value!=null && value!=='')))
   if (!columns.length) throw new Error('请选择处理列。')
@@ -353,6 +367,7 @@ export function validateQueryPlan(plan: unknown): asserts plan is Query[] {
     group:['sum','count'], tables:['append','match'],
   }
   for (const step of plan) {
+    if (step?.action === 'removeTailRows') tailCount(step.value, limits.dataRows)
     if (step?.sheetHeaderIndex!==undefined && (step.action!=='tables' || !Number.isSafeInteger(step.sheetHeaderIndex) ||
         step.sheetHeaderIndex<0 || step.sheetHeaderIndex>limits.dataRows)) throw new Error('关联表的表头行无效。')
     if (step?.calendarGroup !== undefined && (step.action!=='group' || !step.calendarGroup ||

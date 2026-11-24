@@ -10,6 +10,7 @@ import type { Action, Grid, Query } from './table-query'
 import { address, rowKey } from './query-review'
 import type { Issue, Review } from './query-review'
 import { WorkbenchPopover } from './WorkbenchPopover'
+import { TailRowsPreview } from './TailRowsPreview'
 import { StepEditor } from './StepEditor'
 import { previewFeedback, changeDescription } from './query-feedback'
 import { matchPairs, matchOutputs, nextMatchTitle } from './match-worksheet'
@@ -25,7 +26,7 @@ import { useDateDisplay } from './useDateDisplay'
 import './query-workbench.css'
 
 const toolGroups = [
-  {label:'行处理', actions:['removeEmptyRows','markDuplicates']},
+  {label:'行处理', actions:['removeEmptyRows','removeTailRows','markDuplicates']},
   {label:'列处理', actions:['keepColumns','orderColumns']},
 ] as const
 const multi: Action[] = ['combine','unique','formula','group','tables']
@@ -170,7 +171,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       const headers = before.headers
       const q = plan[index] ?? { action, columns: action === 'keepColumns' || action === 'orderColumns' ? [...headers] : column ? [column] : [], mode:action==='type'?'text':modes[action]?.[0][0] ?? '',
         ...(action==='filter' && {filterValues:[],filterDisplay:true}),
-        value:action==='dateOffset'?'10':'', extra:'', target:action==='dateOffset' ? (column==='发货时间'?'预计确认时间':column+'计算结果') : action === 'markDuplicates' ? '重复标记' : action === 'group' ? '汇总结果' : action === 'formula' ? '计算结果' : '合并结果',
+        value:action==='dateOffset'?'10':action==='removeTailRows'?'1':'', extra:'', target:action==='dateOffset' ? (column==='发货时间'?'预计确认时间':column+'计算结果') : action === 'markDuplicates' ? '重复标记' : action === 'group' ? '汇总结果' : action === 'formula' ? '计算结果' : '合并结果',
         ...(action==='tables' && {sheetHeaderIndex:otherSheets[0]?.cleaningHeaderIndex}), sheet:otherSheets[0]?.id ?? '' }
       const draft = {index,q:{...q,review:true,...(action==='rename' && !plan[index]?{target:String(before.rows[0][headers.indexOf(column??'')]??'')}:{})},headers,before}
       setEditor(draft)
@@ -217,6 +218,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
       const before=initial ?? replayQuery(input,plan.slice(0,editing.index),sheets)
       const found:Review={issues:[],duplicates:[]}
       const nextGrid=applyQuery(before,next,sheets,input.date1904,found)
+      if(next.action==='removeTailRows') setPage(Math.max(0,Math.ceil((nextGrid.rows.length-1)/20)-1))
       if((initial || !preview) && found.duplicates.length){setGroup(0);setPage(Math.floor((found.duplicates[0].rows[0]-1)/20))}
       setEditor({...editing,q:next});setReview({...found,before});setPreview(nextGrid);setError('')
     } catch(e){setPreview(undefined);setError(e instanceof Error?e.message:'预览失败。')}
@@ -318,7 +320,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
           {close => <><strong>已应用步骤</strong>
             {!plan.length && <p>暂无步骤</p>}
             <ol>{plan.map((step,i) => <li key={i}>
-              <span>{i+1}. {stepTitle(step)} · {step.columns.join('、') || step.target}</span>
+              <span>{i+1}. {stepTitle(step)} · {step.action==='removeTailRows' ? step.value+' 行' : step.columns.join('、') || step.target}</span>
               <button type="button" className="secondary" disabled={locked || !!editor || !!parentReview}
                 onClick={() => {close(); open(step.action,undefined,i)}}>编辑</button>
               <WorkbenchPopover className="jq-step-more" label={`第 ${i+1} 步更多操作`} trigger="⋯" disabled={locked || !!editor || !!parentReview}>
@@ -375,6 +377,8 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
         </div><label className="jq-expression">公式<input value={q.value} onChange={e=>patch({value:e.target.value})} placeholder="[数量] * [单价]" /></label></>}
       {q.action==='filter' && q.mode==='equals' && <FilterValuePicker grid={filterInput} column={q.columns[0]}
         values={q.filterValues ?? [q.value]} change={filterValues=>patch({filterValues,filterDisplay:true})}/>}
+      {q.action==='removeTailRows' && <label className="jq-tail-count">删除行数<input type="number" min="1" step="1"
+        value={q.value} onChange={e=>patch({value:e.target.value})}/></label>}
       {q.action==='dateOffset' && <label>天数<input type="number" min="0" step="1" value={q.value}
         onChange={e=>patch({value:e.target.value})}/></label>}
       {(q.action==='replace' || q.action==='combine' || (q.action==='filter' && ['contains','notContains'].includes(q.mode))) &&
@@ -429,6 +433,8 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
         {preview ? <button onClick={applyPreview}>应用</button> : <button disabled={columnLayout && !q.columns.length} onClick={()=>calculate()}>预览</button>}</div>
       </div>
     </fieldset>}
+    {q?.action==='removeTailRows' && preview && checking && <TailRowsPreview before={checking.before}
+      first={preview.rows.length} originRow={origin?.r ?? (input.sheetStartRow ? input.sheetStartRow-1 : undefined)} display={display}/>}
     {error && <p role="alert" className="jx-clean-error">{error}</p>}
     {checking && checking.issues.length>0 && <div className="jq-attention" role="status">
       <strong>{checking.issues.length} {q?.action==='date'?'个日期':'处'}待核对</strong>
