@@ -3,14 +3,14 @@ import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { builtinHelp, imageSource } from '../help-admin/builtin'
 import { refreshPublishedHelp, usePublishedHelp } from '../help-admin/published-help'
-import { cleaningGuide, cleaningGuideImages } from '../cleaning/guide-content'
+import { cleaningExamples, cleaningGuide, cleaningGuideImages } from '../cleaning/guide-content'
 import './attendance-help.css'
 
 /** 从工具内打开指定帮助内容。 */
 export function openAttendanceHelp(articleId?: string) { window.dispatchEvent(new CustomEvent('jx-attendance-help', { detail: articleId })) }
-/** 从工作台直接打开筛选求和图文指南。 */
+/** 从工作台打开账单跟做指南。 */
 export function openCleaningGuide() {
-  window.dispatchEvent(new CustomEvent('jx-cleaning-help', { detail: 'filtered-total' }))
+  window.dispatchEvent(new CustomEvent('jx-cleaning-help', { detail: 'open-statement' }))
 }
 /** 使用统一的阅读器展示考勤帮助和本地清洗指南。 */
 export function AttendanceHelp() {
@@ -67,7 +67,7 @@ export function AttendanceHelp() {
     if (pathname === '/attendance') requestAnimationFrame(/* 进入考勤页后再触发新手引导，确保目标页面已挂载。 */ () => window.dispatchEvent(new Event('jx-attendance-tour')))
     else void navigate('/attendance?guide=attendance')
   }
-  return createPortal(<dialog ref={dialog} className="attendance-help" aria-labelledby="attendance-help-title"
+  return createPortal(<dialog ref={dialog} className={cleaning ? "attendance-help cleaning-guide" : "attendance-help"} aria-labelledby="attendance-help-title"
     onCancel={/* 取消时，更新zoom，关闭帮助并回到原操作位置。 */ event => { event.preventDefault(); event.stopPropagation(); if (zoom) setZoom(undefined); else close() }}
     onClose={/* 窗口关闭后，更新展开状态为假，更新zoom。 */ () => { setOpen(false); setZoom(undefined) }}>
     {open && <div className="attendance-help-frame">
@@ -78,6 +78,7 @@ export function AttendanceHelp() {
           <nav aria-label={moduleName + '帮助目录'}>{helpChapters.map(/* 转换 helpChapters 中的每一项，生成可展开的明细。 */ (chapter, c) => <details key={document.categories[c].id} open={article.chapter === c}><summary>{c + 1} {chapter}</summary>{helpArticles.filter(/* 保留满足“chapter等于c”的记录。 */ a => a.chapter === c).map(/* 展示本章节可阅读的问题并标明当前打开项。 */ a => <button key={a.id} aria-current={article.id === a.id ? 'page' : undefined} onClick={/* 点击时，切换到所选问题。 */ () => choose(a.id)}>{a.title}</button>)}</details>)}</nav>
         </aside>
         <article ref={body} tabIndex={-1} aria-labelledby="attendance-article-title"><h2 id="attendance-article-title">{article.title}</h2>
+          {cleaning && cleaningExamples(article.id).length > 0 && <div className="cleaning-example-links">{cleaningExamples(article.id).map(file => <a key={file.name} href={file.url} download={file.name}>下载{file.name}</a>)}</div>}
           <ol className="attendance-help-steps">{article.steps.map(/* 转换 steps 中的每一项，为内置截图或上传图片取得可展示的地址。 */ (step, n) => { const src = cleaning ? cleaningGuideImages[step.image] : imageSource(step.image, published?.images); return <li key={step.id}><h3><b>{n + 1}</b>{step.title}</h3><p>{step.text}</p>{src && <figure><button className="attendance-help-image" aria-label={'放大截图：' + step.title} onClick={/* 点击时，更新zoom。 */ () => setZoom({ src, title: step.title })}><img src={src} alt={step.title + '：操作配图'} loading="lazy" referrerPolicy="no-referrer" /></button><figcaption>{step.title} · 点击放大</figcaption></figure>}</li> })}</ol>
           <p className="attendance-help-result"><strong>完成检查</strong> {article.result}</p>
           <section className="attendance-help-related"><h3>相关问题</h3>{article.related.map(/* 转换 related 中的每一项，生成操作按钮。 */ id => <button className="text-link" key={id} onClick={/* 点击时，切换到所选问题。 */ () => choose(id)}>{helpArticles.find(/* 查找首个满足“标识等于标识”的记录。 */ a => a.id === id)?.title}</button>)}</section>

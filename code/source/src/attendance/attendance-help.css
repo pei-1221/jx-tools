@@ -7,3 +7,10 @@
   background: #edf3ff;
   color: #1e4ed8;
 }
+
+@media (min-width: 801px) {
+  .cleaning-guide .attendance-help-layout { grid-template-columns: 224px minmax(0, 1fr); gap: 12px; padding: 14px; }
+  .cleaning-guide article { padding: 22px; }
+}
+.cleaning-example-links { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: -12px 0 18px; font-size: 13px; }
+.cleaning-example-links a { color: #2454af; text-underline-offset: 3px; }
