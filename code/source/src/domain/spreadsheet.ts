@@ -11,6 +11,47 @@ const shortDateFormat = 'yyyy/m/d'
 
 export type Cell = string | number | boolean | null
 
+/** 从工作簿根元素和命名空间识别 Excel 2003 XML，避免把改名的网页或文本当成 XLS。 */
+function readXmlSpreadsheet(bytes: Uint8Array): string {
+  const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le'
+    : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8'
+  let xml: string
+  try {
+    xml = new TextDecoder(encoding, { fatal: true }).decode(bytes).trimStart()
+  } catch {
+    throw new Error('请选择有效的 CSV、XLSX 或 XLS 文件。')
+  }
+  let opening = xml
+  while (opening.startsWith('<?') || opening.startsWith('<!--')) {
+    const terminator = opening.startsWith('<?') ? '?>' : '-->'
+    const end = opening.indexOf(terminator)
+    if (end < 0) break
+    opening = opening.slice(end + terminator.length).trimStart()
+  }
+  const root = /^<(?:(\w+):)?Workbook(?=\s)([^<>]*)>/.exec(opening)
+  const namespace = root?.[1] ? 'xmlns:' + root[1] : 'xmlns'
+  const attributes = root?.[2].matchAll(/\s+([^\s=]+)\s*=\s*(["'])(.*?)\2/gs)
+  if (!attributes || !Array.from(attributes).some(([, name, , value]) =>
+    name === namespace && value === 'urn:schemas-microsoft-com:office:spreadsheet') ||
+    /<!(?:DOCTYPE|ENTITY)\b/i.test(xml) || !xml.trimEnd().endsWith('</' + (root?.[1] ? root[1] + ':' : '') + 'Workbook>'))
+    throw new Error('请选择有效的 CSV、XLSX 或 XLS 文件。')
+
+  // SheetJS 会先展开列样式，再返回工作表；提前限制声明的列数。
+  let columns = 0
+  for (const tag of xml.matchAll(/<(?:\w+:)?(Table|Column)\b([^<>]*)>/g)) {
+    if (tag[1] === 'Table') { columns = 0; continue }
+    const attrs = tag[2]
+    const start = attrs.match(/\s(?:\w+:)?Index\s*=\s*["']([^"']+)["']/)?.[1]
+    const span = attrs.match(/\s(?:\w+:)?Span\s*=\s*["']([^"']+)["']/)?.[1]
+    const first = start === undefined ? columns + 1 : Number(start)
+    columns = first + Number(span ?? 0)
+    if (!Number.isSafeInteger(first) || first < 1 || !Number.isSafeInteger(columns) || columns > limits.columns ||
+        (span !== undefined && !/^\d+$/.test(span)))
+      throw new Error('工作表列范围无效或超过 256 列上限。')
+  }
+  return xml
+}
+
 /** 校验文件大小与实际格式，再在本地解析 CSV、XLS 或 XLSX；ZIP 载入前还须通过解压预算检查。 */
 export function importWorkbook(
   bytes: Uint8Array,
@@ -30,10 +71,11 @@ export function importWorkbook(
   const xls =
     extension === 'xls' &&
     [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every(/* 检查每项是否满足“bytes[index]等于值”的记录。 */ (value, index) => bytes[index] === value)
-  if (!xlsx && !xls) throw new Error('请选择有效的 CSV、XLSX 或 XLS 文件。')
+  const xml = extension === 'xls' && !xls ? readXmlSpreadsheet(bytes) : undefined
+  if (!xlsx && !xls && !xml) throw new Error('请选择有效的 CSV、XLSX 或 XLS 文件。')
   if (xlsx) checkZipBudget(bytes)
-  return validateWorkbook(read(Uint8Array.from(bytes), {
-    type: 'array',
+  return validateWorkbook(read(xml ?? Uint8Array.from(bytes), {
+    type: xml ? 'string' : 'array',
     ...(dateDisplaySheet !== undefined && {
       cellNF: true,
       ...(typeof dateDisplaySheet === 'string' && {sheets:dateDisplaySheet}),
