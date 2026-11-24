@@ -17,7 +17,7 @@ export function matchOutputs(query:Query): [string,string][] {
 /** 给新勾选的字段取一个尚未使用的结果列名。 */
 export function nextMatchTitle(field:string, used:string[]):string {
   const base=field.trim() || '匹配结果'
-  const names=new Set(used.map(name=>name.trim()))
+  const names=new Set(used.map(/* 对已用名称去除首尾空格再比较。 */ name=>name.trim()))
   if (!names.has(base)) return base
   let suffix='（匹配）', index=1
   while (names.has(base+suffix)) suffix='（匹配 '+(++index)+'）'
@@ -26,31 +26,31 @@ export function nextMatchTitle(field:string, used:string[]):string {
 
 /** 按所有条件精确匹配，保留数字与文本的区别；任一条件为空均视为未匹配。 */
 function keyOf(row:Cell[], columns:number[]): string | undefined {
-  const values = columns.map(column => row[column])
-  if (values.some(value => value == null || value === '')) return undefined
+  const values = columns.map(/* 按匹配条件排列键值各分量。 */ column => row[column])
+  if (values.some(/* 任一键字段缺失时跳过匹配。 */ value => value == null || value === '')) return undefined
   return JSON.stringify(values)
 }
 
 /** 用对照表的唯一组合键带回所选字段；重复键提示原表行，主表的行顺序及金额保持原样。 */
 export function matchWorksheet(grid:Grid, other:Grid, query:Query, from1904:boolean, to1904:boolean, review?:Review):Grid {
   const pairs = matchPairs(query)
-  const left = pairs.map(([name]) => grid.headers.indexOf(name))
-  const right = pairs.map(([,name]) => other.headers.indexOf(name))
+  const left = pairs.map(/* 定位本表中参与匹配的字段。 */ ([name]) => grid.headers.indexOf(name))
+  const right = pairs.map(/* 定位对方表中参与匹配的字段。 */ ([,name]) => other.headers.indexOf(name))
   if (left.includes(-1) || right.includes(-1)) throw new Error('请为每组条件选择本表匹配列和对方匹配列。')
-  if (new Set(pairs.map(pair => JSON.stringify(pair))).size !== pairs.length) throw new Error('同一组匹配条件已添加。')
+  if (new Set(pairs.map(/* 序列化字段对以识别重复条件。 */ pair => JSON.stringify(pair))).size !== pairs.length) throw new Error('同一组匹配条件已添加。')
   const outputs = matchOutputs(query)
-  const fields = outputs.map(([field]) => other.headers.indexOf(field))
+  const fields = outputs.map(/* 找出每个带入字段的来源列。 */ ([field]) => other.headers.indexOf(field))
   if (!fields.length || fields.includes(-1)) throw new Error('请选择要带入的字段。')
   if (new Set(fields).size !== fields.length) throw new Error('同一个带入字段只能选择一次。')
-  const titles = outputs.map(([,title]) => title.trim())
-  const used = new Set(grid.headers.map(name=>name.trim()))
+  const titles = outputs.map(/* 清理输出字段的列名。 */ ([,title]) => title.trim())
+  const used = new Set(grid.headers.map(/* 收集主表已有列名以检查冲突。 */ name=>name.trim()))
   for (const title of titles) {
     if (!title || used.has(title) || title.length > limits.textLength) throw new Error('请填写未使用的新列名。')
     used.add(title)
   }
   const width = grid.headers.length
   checkTableShape(grid.rows.length, width + fields.length, '匹配结果')
-  const outputIndex = new Map(fields.map((col,i) => [col,i]))
+  const outputIndex = new Map(fields.map(/* 将来源字段映射到新增字段的位置。 */ (col,i) => [col,i]))
   const formats = new Map<number,ExportDates['cells']>()
   const adjusted = new Map<number,Cell[]>()
   for (const cell of other.dateCells ?? []) {
@@ -78,19 +78,19 @@ export function matchWorksheet(grid:Grid, other:Grid, query:Query, from1904:bool
   }
   const dates = [...(grid.dateCells ?? [])]
   let matched = 0
-  const rows = grid.rows.map((row,i) => {
+  const rows = grid.rows.map(/* 逐行匹配并追加选中的字段及日期格式。 */ (row,i) => {
     if (i === 0) return [...row,...titles]
     const key = keyOf(row,left)
     const hit = key === undefined ? undefined : index.get(key)
-    const expanded = Array.from({length:width}, (_,c) => row[c] ?? null)
-    if (hit === undefined) return [...expanded,...fields.map(() => null)]
+    const expanded = Array.from({length:width}, /* 未占满的主表行补齐到表宽。 */ (_,c) => row[c] ?? null)
+    if (hit === undefined) return [...expanded,...fields.map(/* 未匹配的带入字段保留空白。 */ () => null)]
     matched++
     for (const [,col,format,text] of formats.get(hit) ?? []) dates.push([i,col,format,text])
     const record = adjusted.get(hit) ?? other.rows[hit]
-    return [...expanded,...fields.map(col => record[col] ?? null)]
+    return [...expanded,...fields.map(/* 从命中记录按顺序读取带入值。 */ col => record[col] ?? null)]
   })
   if (review) review.matched = matched
   return {...grid, rows, headers:[...grid.headers,...titles],
-    sourceColumns:[...(grid.sourceColumns ?? grid.headers.map((_,i) => i)),...fields.map(() => -1)],
+    sourceColumns:[...(grid.sourceColumns ?? grid.headers.map(/* 建立原字段的默认来源列映射。 */ (_,i) => i)),...fields.map(/* 将带入字段标为派生列。 */ () => -1)],
     ...(dates.length && {dateCells:dates})}
 }

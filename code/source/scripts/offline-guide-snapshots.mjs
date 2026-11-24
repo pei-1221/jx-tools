@@ -9,7 +9,7 @@ async function downloadGuide(endpoint, guide, builtins) {
   const url = new URL(endpoint)
   if (url.protocol !== 'https:') throw Error('发布接口必须使用 HTTPS')
   if (guide === 'cleaning') url.searchParams.set('guide', guide)
-  const get = address => globalThis.fetch(address, { redirect: 'error', signal: globalThis.AbortSignal.timeout(20000) })
+  const get = /* 带超时且禁止重定向地读取发布快照。 */ address => globalThis.fetch(address, { redirect: 'error', signal: globalThis.AbortSignal.timeout(20000) })
   const response = await get(url)
   if (guide === 'cleaning' && response.status === 404) {
     const info = await response.json()
@@ -34,7 +34,7 @@ async function downloadGuide(endpoint, guide, builtins) {
 
 /** 打包时按模块读取发布源，或读取明确指定的归档；接口异常时不得默默换成内置考勤。 */
 export async function offlineGuideTags(options, endpoint) {
-  const attendanceIds = new Set((await fs.readdir(new URL('../src/attendance/help-shots/', import.meta.url))).filter(n => n.endsWith('.png')).map(n => n.slice(0, -4)))
+  const attendanceIds = new Set((await fs.readdir(new URL('../src/attendance/help-shots/', import.meta.url))).filter(/* 只收集内置考勤配图文件。 */ n => n.endsWith('.png')).map(/* 去掉图片扩展名生成资源标识。 */ n => n.slice(0, -4)))
   const tags = []
   for (const guide of ['attendance', 'cleaning']) {
     const ids = guide === 'attendance' ? attendanceIds : cleaningImageIds

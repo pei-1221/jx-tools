@@ -15,25 +15,27 @@ export function WorkbenchPopover({label, trigger, children, className = '', disa
   const button = useRef<HTMLButtonElement>(null)
   const id = useId()
 
-  useEffect(() => {
+  useEffect(/* 弹层展开期间监听外部指针事件。 */ () => {
     if (!expanded) return
+    /** 点击弹层外部时收起面板。 */
     function outside(event: PointerEvent) {
       if (event.target instanceof Node && !root.current?.contains(event.target)) setExpanded(false)
     }
     document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
+    return /* 卸载或收起时移除外部监听。 */ () => document.removeEventListener('pointerdown', outside)
   }, [expanded])
 
+  /** 收起弹层并恢复触发按钮焦点。 */
   function close() {
     setExpanded(false)
     button.current?.focus({preventScroll:true})
   }
   return <div ref={root} className={'jq-popover ' + className}
-    onBlur={e => {if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setExpanded(false)}}
-    onKeyDown={e => {if (expanded && e.key === 'Escape') {e.stopPropagation(); close()}}}>
+    onBlur={/* 焦点移出容器时收起弹层。 */ e => {if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setExpanded(false)}}
+    onKeyDown={/* 按退出键关闭并阻止误关外层。 */ e => {if (expanded && e.key === 'Escape') {e.stopPropagation(); close()}}}>
     <button ref={button} type="button" className="secondary jq-pop-trigger" aria-label={label}
       aria-expanded={expanded} aria-controls={expanded ? id : undefined} disabled={disabled}
-      onClick={() => setExpanded(!expanded)}>{trigger}</button>
+      onClick={/* 切换弹层的展开状态。 */ () => setExpanded(!expanded)}>{trigger}</button>
     {expanded && <div id={id} className="jq-pop-content">{children(close)}</div>}
   </div>
 }

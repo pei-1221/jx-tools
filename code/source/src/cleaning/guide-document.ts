@@ -4,7 +4,7 @@ type Step = [title: string, text: string, image?: string]
 
 /** 把同一章节的操作说明转换成阅读器可搜索的图文条目。 */
 function article(categoryId: string, id: string, title: string, steps: Step[], result: string, related: string[]): EditableArticle {
-  return { categoryId, id, title, steps: steps.map(([title, text, image = ''], i) => ({ id: 'step-' + (i + 1), title, text, image: image ? 'builtin:' + image : '' })), result, related }
+  return { categoryId, id, title, steps: steps.map(/* 给每个帮助步骤分配顺序及配图标识。 */ ([title, text, image = ''], i) => ({ id: 'step-' + (i + 1), title, text, image: image ? 'builtin:' + image : '' })), result, related }
 }
 const walk = article.bind(null, 'statement')
 const question = article.bind(null, 'questions')
@@ -167,4 +167,4 @@ export const cleaningGuide: HelpDocument = {
   ],
 }
 
-export const cleaningImageIds = new Set(cleaningGuide.articles.flatMap(a => a.steps.map(s => s.image.slice(8)).filter(Boolean)))
+export const cleaningImageIds = new Set(cleaningGuide.articles.flatMap(/* 汇集各篇指南使用的配图。 */ a => a.steps.map(/* 去除内置前缀以定位图片文件。 */ s => s.image.slice(8)).filter(Boolean)))

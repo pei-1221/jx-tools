@@ -7,8 +7,11 @@ export const developmentApi = 'offline'
 export const adminConfigured = true
 let signed = true
 const actor = { uid: 'test-editor', anonymous: false }
+/** 读取临时验收会话状态。 */
 export async function hasSession() { return signed }
+/** 结束当前离线验收会话。 */
 export async function logout() { signed = false }
+/** 验证本机演示凭据后打开验收后台。 */
 export async function login(username, password) {
   if (username !== 'test-editor' || password !== 'local-test-only') throw Error('重新打开离线验收文件即可进入')
   signed = true
@@ -35,6 +38,7 @@ export async function adminCall(action, params = {}) {
     default: throw Error('未知操作')
   }
 }
+/** 读取对应模块在本机发布的指南。 */
 export async function loadPublished(guide) {
   const { service, images } = fixtures[guide]
   const version = await service.publicVersion()

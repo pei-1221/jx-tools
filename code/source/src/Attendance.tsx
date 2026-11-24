@@ -261,7 +261,7 @@ export function Attendance({
               className={step === i ? 'selected' : 'secondary'}
               disabled={busy || (i > 1 && !results)}
               aria-current={step === i ? 'step' : undefined}
-              onClick={i === 1 ? openRules : () => setStep(i)}
+              onClick={i === 1 ? openRules : /* 切换到选中的考勤步骤。 */ () => setStep(i)}
             >
               <b>{i + 1}</b>
               <span>{label}</span>

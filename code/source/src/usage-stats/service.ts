@@ -18,8 +18,8 @@ function buckets() { return { visit: new Set<string>(), import: new Set<string>(
 function counts(b: ReturnType<typeof buckets>): Counts { return { visit: b.visit.size, import: b.import.size, export: b.export.size } }
 /** 在指定日期范围按主键游标分页，日内与整个周期分别去重。 */
 export async function report(db: UsageDB, days: 1 | 7, now: number): Promise<Report> {
-  const dates = Array.from({ length: days }, (_, i) => day(now - i * dayMs))
-  const daily = new Map(dates.map(date => [date, buckets()]))
+  const dates = Array.from({ length: days }, /* 按统计时段列出北京时间的日期。 */ (_, i) => day(now - i * dayMs))
+  const daily = new Map(dates.map(/* 为每一天建立独立的去重集合。 */ date => [date, buckets()]))
   const total = buckets()
   const from = dates[days - 1], to = dates[0]
   let after = from + ':'
@@ -34,7 +34,7 @@ export async function report(db: UsageDB, days: 1 | 7, now: number): Promise<Rep
     }
     if (rows.length < 100) break
   }
-  return { from, to, totals: counts(total), days: dates.map(date => ({ date, ...counts(daily.get(date)!) })) }
+  return { from, to, totals: counts(total), days: dates.map(/* 输出每日去重后的计数。 */ date => ({ date, ...counts(daily.get(date)!) })) }
 }
 /** 按批准的首发事件协议接收数据，仅成功的三个步骤持久化。 */
 export async function collect(db: UsageDB, body: Record<string, unknown>, now: number) {

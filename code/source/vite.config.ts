@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
 /** 独立后台构建使用自己的入口文件与输出目录，用户站无需下载后台代码。 */
-export default defineConfig(({ mode }) => {
+export default defineConfig(/* 按运行模式生成用户站或后台的构建配置。 */ ({ mode }) => {
   const admin = mode === 'admin'
   return {
     base: './',

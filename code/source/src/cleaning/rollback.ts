@@ -35,12 +35,12 @@ export function planCleaningRollback(project: Project, targetId: string) {
 
   if (headerIndex(target)!==undefined) {
     return {next:selectSheetHeader({...project,versions:retained},versionById(project,target.parentId!),headerIndex(target)!),
-      targetLabel:versionLabels.get(target.id)!,removedLabels:removed.map(data=>versionLabels.get(data.id)!)}
+      targetLabel:versionLabels.get(target.id)!,removedLabels:removed.map(/* 列出回退操作涉及的版本名。 */ data=>versionLabels.get(data.id)!)}
   }
   const tableSteps=queryHistory(target)
   if(tableSteps && target.parentId){
     const parent=versionById(project,target.parentId)
-    const restored=replayQuery(parent,tableSteps,project.versions.filter(v=>v.kind==='source'))
+    const restored=replayQuery(parent,tableSteps,project.versions.filter(/* 收集回退重算需要的源表。 */ v=>v.kind==='source'))
     if(JSON.stringify(restored.rows)!==JSON.stringify(dataRows(target)) || JSON.stringify(restored.sourceRows)!==JSON.stringify(target.sourceRows))
       throw new Error('保存的步骤与选定版本不一致，无法回退。')
     const bound=bindVersion(project,'cleaning',parent.id)
@@ -49,7 +49,7 @@ export function planCleaningRollback(project: Project, targetId: string) {
         inputId:parent.id,config:bound.modules.cleaning.config,resultId:target.id
       }}} as Project,
       targetLabel:versionLabels.get(target.id)!,
-      removedLabels:removed.map(data=>versionLabels.get(data.id)!)
+      removedLabels:removed.map(/* 显示将要移除的清洗版本。 */ data=>versionLabels.get(data.id)!)
     }
   }
 

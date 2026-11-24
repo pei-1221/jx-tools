@@ -19,7 +19,7 @@ function subscribe(listener: () => void) {
 
 /** 订阅两个帮助入口共用的已发布版本。 */
 export function usePublishedHelp(guide: Guide = 'attendance') {
-  return useSyncExternalStore(subscribe, () => cached[guide])
+  return useSyncExternalStore(subscribe, /* 按当前模块读取已缓存的发布版本。 */ () => cached[guide])
 }
 
 /** 合并并发读取，离线或配图缺失时继续使用最近一次完整版本。 */

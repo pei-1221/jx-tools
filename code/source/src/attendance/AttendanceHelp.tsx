@@ -61,7 +61,7 @@ export function AttendanceHelp() {
     window.addEventListener('jx-attendance-help', show)
     window.addEventListener('jx-cleaning-help', show)
     window.addEventListener('jx-guide-preview', show)
-    return () => {
+    return /* 关闭帮助时解绑两个模块的事件。 */ () => {
       window.removeEventListener('jx-attendance-help', show)
       window.removeEventListener('jx-cleaning-help', show)
       window.removeEventListener('jx-guide-preview', show)
@@ -76,7 +76,7 @@ export function AttendanceHelp() {
   /** 重新启动新手指引。 */
   function replay() {
     close()
-    if (pathname === '/' + guide) requestAnimationFrame(() => window.dispatchEvent(new Event('jx-' + guide + '-tour')))
+    if (pathname === '/' + guide) requestAnimationFrame(/* 等帮助弹窗退出后启动对应指引。 */ () => window.dispatchEvent(new Event('jx-' + guide + '-tour')))
     else void navigate('/' + guide + '?guide=' + guide)
   }
   return createPortal(<dialog ref={dialog} className={cleaning ? "attendance-help cleaning-guide" : "attendance-help"} aria-labelledby="attendance-help-title"

@@ -7,9 +7,9 @@ const browser = await chromium.launch({ executablePath:process.env.JX_BROWSER_PA
 try {
   const page = await browser.newPage({ viewport:{ width:1440,height:900 } })
   page.setDefaultTimeout(6000)
-  const button = name => page.getByRole('button',{ name,exact:true })
-  const field = name => page.getByLabel(name,{ exact:true })
-  const cell = value => page.getByRole('cell',{name:value,exact:true}).first()
+  const button = /* 按准确按钮名定位浏览器操作目标。 */ name => page.getByRole('button',{ name,exact:true })
+  const field = /* 按表单标签定位要核对的字段。 */ name => page.getByLabel(name,{ exact:true })
+  const cell = /* 按显示值找到预览中的目标单元格。 */ value => page.getByRole('cell',{name:value,exact:true}).first()
   // 按实际控件中心核对预览反馈，避免把上方字段标签算入居中高度。
   async function checkAlignment() {
     const layout = await page.locator('.jq-editor-layout').boundingBox()
@@ -26,7 +26,7 @@ try {
       assert.ok(layout.x >= 0 && layout.x + layout.width <= page.viewportSize().width)
     }
   }
-  page.on('dialog', dialog => dialog.accept())
+  page.on('dialog', /* 在自动化验证中确认删除操作。 */ dialog => dialog.accept())
   await page.goto((process.argv[2] ?? 'http://127.0.0.1:5173/') + '#/cleaning')
   const headers = ['序号','姓名','金额','手机号','证件号','邮箱']
   const book = XLSX.utils.book_new()
@@ -88,7 +88,7 @@ try {
   await field('公式').press('End')
   await field('公式').press('2')
   assert.equal(await field('公式').inputValue(),'[金额]*2')
-  const boxes = await Promise.all([field('公式'),field('结果列名'),button('预览')].map(el=>el.boundingBox()))
+  const boxes = await Promise.all([field('公式'),field('结果列名'),button('预览')].map(/* 读取公式区控件坐标以验证排版。 */ el=>el.boundingBox()))
   assert.ok(Math.abs(boxes[1].y-boxes[0].y)<2)
   assert.ok(Math.abs(boxes[2].y-boxes[0].y)<2)
   await checkAlignment()

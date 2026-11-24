@@ -406,16 +406,17 @@ export function ImportCheck({
   const editableResult=selectedResult && (queryHistory(selectedResult)||restored) ? selectedResult : undefined
   const workInput=editableResult ? parent : selectedResult??input
   const headerBase = tool==='cleaning' && project && originalSheet && workInput ? activeHeaderIndex(project.versions,workInput) : 0
+  /** 切换表头前核对已保存的结果和当前草稿。 */
   function changeHeader(index:number) {
     if (!project || !originalSheet || !input) return
     if ((editingCleaning || (!!selectedResult && headerIndex(selectedResult)===undefined) || replayTarget || restored?.length) &&
         !window.confirm('从新表头开始清洗？已保存的结果可在「数据版本」中查看，当前预览会关闭。')) return
-    void store.run(async()=>{
-      await store.commit(current=>{
+    void store.run(/* 在项目事务中提交表头变更。 */ async()=>{
+      await store.commit(/* 仅对当前修订应用新的表头位置。 */ current=>{
         if (current.id!==project.id || current.revision!==project.revision) throw new Error('项目已变化，请重新选择表头行。')
         return selectSheetHeader(current,originalSheet,index)
       })
-      setCleaningSession(n=>n+1)
+      setCleaningSession(/* 重新初始化当前表的清洗会话。 */ n=>n+1)
     })
   }
   const projectActions = (
@@ -528,13 +529,13 @@ export function ImportCheck({
                 <summary>数据与项目</summary>
                 <div className="project-tools-content">
                   {tool==='cleaning' && <>{versionPicker}
-                    {canRollback && <button className="secondary" onClick={()=>void rollback()}>回退到此版本</button>}
+                    {canRollback && <button className="secondary" onClick={/* 回退到选定的数据版本。 */ ()=>void rollback()}>回退到此版本</button>}
                     {rollbackError && <p role="alert">{rollbackError}</p>}
-                    {cleaningResult && <button className="secondary" onClick={()=>void store.run(async()=>{
-                      await store.commit(current=>restoreCleaningResult(current,input.id,'undo'))
+                    {cleaningResult && <button className="secondary" onClick={/* 撤销最近一次清洗结果。 */ ()=>void store.run(/* 将撤销操作写入本地项目。 */ async()=>{
+                      await store.commit(/* 恢复撤销前的数据版本。 */ current=>restoreCleaningResult(current,input.id,'undo'))
                     })}>撤销上次结果</button>}
-                    {cleaningState?.redoId && <button className="secondary" onClick={()=>void store.run(async()=>{
-                      await store.commit(current=>restoreCleaningResult(current,input.id,'redo'))
+                    {cleaningState?.redoId && <button className="secondary" onClick={/* 重做最近撤销的清洗。 */ ()=>void store.run(/* 将重做操作写入本地项目。 */ async()=>{
+                      await store.commit(/* 重新选中上次撤销的结果。 */ current=>restoreCleaningResult(current,input.id,'redo'))
                     })}>恢复上次结果</button>}
                   </>}
                   {transfer && project && tool && (
@@ -625,13 +626,13 @@ export function ImportCheck({
         <div className="tool-content">
           {tool==='cleaning' && workInput && <QueryWorkbench key={[project.id,input.id,workInput.id,selectedResult?.id,replayTarget?.id,cleaningSession].join(':')}
             sourceSheetId={headerIndex(workInput)!==undefined?originalSheet?.id:undefined} onEditing={setEditingCleaning} input={workInput} result={editableResult} restored={restored}
-            fileName={inputFileName} sourceBytes={inputSource?.bytes} mergeOwnerId={inputSource?.id} sheets={[...originalSheets,...project.versions.filter(v=>v.kind==='source' && v.mergeOwnerId && v.mergeOwnerId===inputSource?.id)]} busy={busy || saving}
+            fileName={inputFileName} sourceBytes={inputSource?.bytes} mergeOwnerId={inputSource?.id} sheets={[...originalSheets,...project.versions.filter(/* 仅显示属于当前主表的外部数据源。 */ v=>v.kind==='source' && v.mergeOwnerId && v.mergeOwnerId===inputSource?.id)]} busy={busy || saving}
             recovery={fromAttendance && <button className="secondary" disabled={busy || saving}
-              onClick={()=>move('attendance',(selectedResult??input).id)}>返回考勤核对</button>}
-            onSave={(tableSteps, output, file) => store.transact(current => {
+              onClick={/* 将选定版本交给考勤工作台。 */ ()=>move('attendance',(selectedResult??input).id)}>返回考勤核对</button>}
+            onSave={/* 原子保存步骤和本次生成的结果。 */ (tableSteps, output, file) => store.transact(/* 核对修订与输入版本后创建结果快照。 */ current => {
               if (current.id!==project.id || current.revision !== project.revision || current.modules.cleaning.inputId !== input.id)
                 throw new Error('当前项目已变化，请重新预览。')
-              const version = resultVersion(workInput, 'cleaning', output.rows, 'cleaning', {tableSteps,sourceColumns:output.sourceColumns,sumPolicy,formulaPolicy}, '表格工作台')
+              const version = resultVersion(workInput, 'cleaning', output.rows, 'cleaning', {tableSteps,sourceColumns:output.sourceColumns,groupKeys:output.groupKeys,sumPolicy,formulaPolicy}, '表格工作台')
               version.sourceRows = output.sourceRows
               if(output.dateCells?.length)version.dateCells=output.dateCells
               const merged=attachMergeFile(current,file,tableSteps)
@@ -640,7 +641,7 @@ export function ImportCheck({
                   pipeline:undefined,replayVersionId:undefined,redoId:undefined,draft:undefined}
               }}
             })}
-            onExport={(rows,format,dates) => downloadRows(rows,input.sheetName,'jx-cleaning.xlsx',format,dates)} />}
+            onExport={/* 按当前工作表及日期格式导出清洗结果。 */ (rows,format,dates) => downloadRows(rows,input.sheetName,'jx-cleaning.xlsx',format,dates)} />}
           {(tool === 'statistics' || tool === 'chart') && (
             <Statistics
               view={tool}

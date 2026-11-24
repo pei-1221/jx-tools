@@ -25,11 +25,12 @@ export function compileFormula(source: string, headers: string[]) {
   }
   type Expr = (row: Cell[]) => Fraction
   let pos = 0
+  /** 解析单个数值、正负号、字段或括号。 */
   function atom(): Expr {
     const token = tokens[pos++]
     if (token === '-') {
       const next=atom()
-      return row => {const value=next(row);return {...value,numerator:-value.numerator}}
+      return /* 仅反转分子符号以保留精确值。 */ row => {const value=next(row);return {...value,numerator:-value.numerator}}
     }
     if (token === '+') return atom()
     if (token === '(') {
@@ -40,7 +41,7 @@ export function compileFormula(source: string, headers: string[]) {
     if (token?.startsWith('[')) {
       const index = headers.indexOf(token.slice(1, -1).replaceAll(']]', ']'))
       if (index < 0) throw new Error('找不到字段 ' + token)
-      return row => {
+      return /* 从当前行取出字段并按十进制读取。 */ row => {
         const cell=row[index]
         const value=numeric(cell)
         return decimalFraction(typeof cell==='string' ? cell.trim() : String(value))
@@ -49,8 +50,9 @@ export function compileFormula(source: string, headers: string[]) {
     if (!token || !/^[\d.]/.test(token)) throw new Error('请填写完整的计算公式。')
     numeric(token)
     const value = decimalFraction(token)
-    return () => value
+    return /* 常量表达式复用预先解析的值。 */ () => value
   }
+  /** 按优先级结合左右操作数。 */
   function expression(level: number): Expr {
     let node = atom()
     while (true) {
@@ -59,11 +61,11 @@ export function compileFormula(source: string, headers: string[]) {
       if (priority < level) break
       pos++
       const left = node, right = expression(priority + 1)
-      node = row => operate(left(row),op,right(row))
+      node = /* 用精确分数计算当前二元运算。 */ row => operate(left(row),op,right(row))
     }
     return node
   }
   const calc = expression(1)
   if (pos !== tokens.length) throw new Error('运算符或括号的位置有误。')
-  return (row:Cell[]) => formulaNumber(calc(row))
+  return /* 完成整条公式后转换为可存储数值。 */ (row:Cell[]) => formulaNumber(calc(row))
 }

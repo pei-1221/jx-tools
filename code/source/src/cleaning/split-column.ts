@@ -25,8 +25,8 @@ export function splitColumn(grid: Grid, q: Query, column: number): Grid {
   }
   if (width < 2) throw new Error('这一列没有找到所选分隔符，请重新选择。')
   if (q.outputNames && q.outputNames.length !== width) throw new Error('拆分列数已变化，请重新设置列名。')
-  const occupied = new Set(headers.filter((_, i) => keep || i !== column).map(h => h.trim()))
-  const titles = Array.from({length:width}, (_, i) => {
+  const occupied = new Set(headers.filter(/* 收集拆分后仍存在的字段。 */ (_, i) => keep || i !== column).map(/* 对实际字段名去空格后检查冲突。 */ h => h.trim()))
+  const titles = Array.from({length:width}, /* 逐项生成并校验拆分列名。 */ (_, i) => {
     let name = q.outputNames?.[i]?.trim()
     if (q.outputNames) {
       if (!name || name.length > limits.textLength || occupied.has(name)) throw new Error('结果列名不能为空、过长或重名。')
@@ -39,18 +39,19 @@ export function splitColumn(grid: Grid, q: Query, column: number): Grid {
     occupied.add(name)
     return name
   })
+  /** 在原列或其右侧插入一组字段。 */
   function insert<T>(values: T[], fields: T[]) {
     return [...values.slice(0,start), ...fields, ...values.slice(column + 1)]
   }
-  const output = rows.map((row, r) => {
+  const output = rows.map(/* 分别生成拆分后的表头及数据行。 */ (row, r) => {
     if (!r) return insert<Cell>(row, titles)
     const value = row[column] ?? null
     const pieces = typeof value === 'string' ? value.split(separator) : [value]
-    const parts = Array.from({length:width}, (_,i) => pieces[i] === '' ? null : pieces[i] ?? null)
+    const parts = Array.from({length:width}, /* 缺失或空片段保持空值。 */ (_,i) => pieces[i] === '' ? null : pieces[i] ?? null)
     // 短行可能没有源列；先补足左侧，确保新列仍与表头对齐。
-    const left = Array.from({length:start}, (_,i) => row[i] ?? null)
+    const left = Array.from({length:start}, /* 补齐本行原有字段的位置。 */ (_,i) => row[i] ?? null)
     return [...left, ...parts, ...row.slice(column + 1)]
   })
-  const origins = grid.sourceColumns ?? headers.map((_,i) => i)
+  const origins = grid.sourceColumns ?? headers.map(/* 按原顺序记录默认来源列号。 */ (_,i) => i)
   return {...grid, headers:insert(headers,titles), rows:output, sourceColumns:insert(origins,Array<number>(width).fill(-1))}
 }

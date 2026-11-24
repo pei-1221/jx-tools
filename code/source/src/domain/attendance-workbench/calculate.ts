@@ -183,7 +183,7 @@ export function calculateWorkbench(
             waiveOut = last < segment[1] && !shortenedByRestOrLeave
           if (shortenedByRestOrLeave && !selected[j]) {
             // 改短的班次可能落在原下班窗口外，仅自动采用恰在新终点的唯一已核实补卡。
-            const verified = records.filter(p => p.manual && p.seconds === last)
+            const verified = records.filter(/* 筛选对应末次打卡时刻的手工记录。 */ p => p.manual && p.seconds === last)
             if (verified.length === 1) selected[j] = verified[0]
           }
           const arrival = selected[i],

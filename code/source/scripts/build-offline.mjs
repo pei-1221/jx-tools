@@ -30,6 +30,6 @@ const tags = await offlineGuideTags(values, process.env.VITE_HELP_PUBLIC_URL)
 const page = values['guide-trial'] ? 'help-admin' : values['start-page'] ?? (values['published-snapshot'] ? 'help' : '')
 if (!['', 'help', 'cleaning', 'attendance', 'help-admin'].includes(page)) throw Error('离线入口无效')
 const route = page ? '<script>if(!location.hash)location.replace("#/' + page + '")</script>' : ''
-html = html.replace('</head>', () => tags + route + '</head>')
+html = html.replace('</head>', /* 在单文件页面插入路由初始化脚本。 */ () => tags + route + '</head>')
 await fs.writeFile(values.output ?? new URL('../../jx-v41-offline.html', root), html)
 process.stdout.write('Built standalone V41 HTML with inline worker.\n')

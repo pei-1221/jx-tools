@@ -1,10 +1,10 @@
 export { cleaningGuide } from './guide-document'
 const assets = import.meta.glob<string>('./help-shots/*.jpg', { eager: true, import: 'default', query: '?inline' })
 export const cleaningGuideImages: Record<string, string> = Object.fromEntries(
-  Object.entries(assets).map(([path, url]) => [path.split('/').pop()!.replace(/\.jpg$/, ''), url])
+  Object.entries(assets).map(/* 按图片文件名索引内置配图。 */ ([path, url]) => [path.split('/').pop()!.replace(/\.jpg$/, ''), url])
 )
 const workbooks = import.meta.glob<string>('../../docs/examples/指南示例/*.xlsx', { eager: true, import: 'default', query: '?url&inline' })
-const examples = Object.fromEntries(Object.entries(workbooks).map(([path, url]) => [path.split('/').pop()!, url]))
+const examples = Object.fromEntries(Object.entries(workbooks).map(/* 按文件名索引示例工作簿。 */ ([path, url]) => [path.split('/').pop()!, url]))
 const exampleByArticle: Record<string, string[]> = {
   'open-statement': ['银行流水示例'], 'filter-sort': ['银行流水示例'], 'remove-rows': ['银行流水示例'],
   'total-types': ['银行流水示例'], 'replace-cell': ['收支明细示例'], numbers: ['收支明细示例'],
@@ -15,6 +15,6 @@ const exampleByArticle: Record<string, string[]> = {
 }
 /** 提供可离线下载的同款演示工作簿。 */
 export function cleaningExamples(id: string) {
-  return (exampleByArticle[id] ?? []).map(name => ({ name: name + '.xlsx', url: examples[name + '.xlsx'] }))
+  return (exampleByArticle[id] ?? []).map(/* 将本章节的示例转换为下载入口。 */ name => ({ name: name + '.xlsx', url: examples[name + '.xlsx'] }))
 }
 

@@ -9,7 +9,7 @@ import { queryHistory, replayQuery, type Query } from '../src/cleaning/table-que
 import { columnTotal } from '../src/cleaning/table-totals.ts'
 
 /** 用虚构账单串起去尾注、筛选、合计、恢复和导出，核对金额和长编号。 */
-void test('账单清洗全流程在恢复后导出相同明细，保留交易号前导零', async () => {
+void test('账单清洗全流程在恢复后导出相同明细，保留交易号前导零', /* 验证账单清洗全流程在恢复后导出相同明细，保留交易号前导零。 */ async () => {
   const rows = [
     ['示例账单'], ['示例账期'], ['交易号','账务类型','收入'],
     ['00000000001234567891','收款','10.10'],
@@ -26,7 +26,7 @@ void test('账单清洗全流程在恢复后导出相同明细，保留交易号
   const filtered = replayQuery(input,[tail,filter],[])
   assert.equal(columnTotal(filtered,2),'30.30')
   assert.deepEqual(filtered.sourceRows,[4,6])
-  assert.deepEqual(filtered.rows.slice(1).map(row=>row[2]),['10.10','20.20'])
+  assert.deepEqual(filtered.rows.slice(1).map(/* 取出筛选后金额以核对账单合计。 */ row=>row[2]),['10.10','20.20'])
   const grid = replayQuery(input,plan,[])
   const result = resultVersion(input,'cleaning',grid.rows,'cleaning',{tableSteps:plan},'表格工作台')
   result.sourceRows = grid.sourceRows

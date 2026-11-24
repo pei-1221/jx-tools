@@ -15,7 +15,7 @@ export async function handle(event: Record<string, unknown>, db: UsageDB, identi
   const respond = (statusCode: number, data: object) => ({ statusCode, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }, body: JSON.stringify(data) })
   if (event.httpMethod === 'GET') return respond(200, { online: enabled })
   if (event.httpMethod !== 'POST') return respond(405, { error: '方法不支持' })
-  const headers = Object.fromEntries(Object.entries(event.headers ?? {}).map(([k,v]) => [k.toLowerCase(), v]))
+  const headers = Object.fromEntries(Object.entries(event.headers ?? {}).map(/* 统一请求头名称以便后续查找。 */ ([k,v]) => [k.toLowerCase(), v]))
   if (headers.origin !== origin || !/^application\/json(?:\s*;|$)/i.test(String(headers['content-type']))) return respond(403, { error: '来源或格式无效' })
   if (!enabled) return respond(200, { accepted: false })
   if (typeof event.body !== 'string' || event.body.length > 4096) return respond(400, { error: '请求无效' })

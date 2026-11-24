@@ -1,5 +1,6 @@
 import type { Cell } from '../domain/spreadsheet.ts'
 import type { CleaningStep } from './types.ts'
+import { decimalFraction, formulaNumber } from './formula-fraction.ts'
 import { timeText } from '../domain/attendance-data.ts'
 import { normalizeCleaningDate } from './date-conversion.ts'
 import { normalizePhone, normalizeCertificate, normalizeEmail } from './identity-conversion.ts'
@@ -88,7 +89,11 @@ export function convertCell(cell: Cell, step: CleaningStep, date1904: boolean): 
         throw new Error('疑似带前导零的编码，原值保留')
       if (raw.replace(/[^0-9]/g, '').replace(/^0+/, '').length > 15)
         throw new Error('超过15位有效数字，原值保留')
-      const value = Number(raw) / (percentage ? 100 : 1)
+      if (percentage) {
+        const fraction = decimalFraction(raw)
+        return formulaNumber({ numerator: fraction.numerator, denominator: fraction.denominator * 100n })
+      }
+      const value = Number(raw)
       if (!Number.isFinite(value)) throw new Error('数值超出范围')
       return value
     }

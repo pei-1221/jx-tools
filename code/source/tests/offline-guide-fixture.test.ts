@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-void test('验收后台读取发布快照的原文、空配图和上传图，编辑后可继续读取原发布版', async () => {
+void test('验收后台读取发布快照的原文、空配图和上传图，编辑后可继续读取原发布版', /* 验证验收后台读取发布快照的原文、空配图和上传图，编辑后可继续读取原发布版。 */ async () => {
   const { fixtures } = await import(new URL('../scripts/help-fixture.mjs', import.meta.url).href)
   const guide = fixtures.attendance
   const actor = { uid: 'test-editor', anonymous: false }

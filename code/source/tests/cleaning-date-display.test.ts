@@ -40,13 +40,13 @@ void test('date preview reads the source formats and preserves serials, plain nu
   assert.equal(worksheetDateDisplay(new Uint8Array(), '样例.xlsx', '原表'), undefined)
 })
 
-void test('交易时间按源格样式显示，导出重开后仍可用原数值计算', () => {
+void test('交易时间按源格样式显示，导出重开后仍可用原数值计算', /* 验证交易时间按源格样式显示，导出重开后仍可用原数值计算。 */ () => {
   const workbook = utils.book_new()
   const times = [0.437627314814815, null, 1/3, 0.375, 0.375, 1.375, 0]
   const patterns = ['h:mm:ss', null, 'h:mm:ss', 'hh:mm', null, '[h]:mm', 'h:mm:ss']
   const expected = ['10:30:11', null, '8:00:00', '09:00', null, '33:00', '0:00:00']
-  const sheet = utils.aoa_to_sheet([['交易时间'], ...times.map(value => [value])])
-  patterns.forEach((pattern, i) => { if (pattern) sheet['A'+(i+2)].z = pattern })
+  const sheet = utils.aoa_to_sheet([['交易时间'], ...times.map(/* 把各个时间样例写成单列。 */ value => [value])])
+  patterns.forEach(/* 为样本设置指定的时间格式。 */ (pattern, i) => { if (pattern) sheet['A'+(i+2)].z = pattern })
   utils.book_append_sheet(workbook, sheet, '流水')
   for (const extension of ['xlsx','xls'] as const) {
     const bytes = new Uint8Array(write(workbook,{type:'array',bookType:extension}))
@@ -54,7 +54,7 @@ void test('交易时间按源格样式显示，导出重开后仍可用原数值
     const input = createProject(bytes,name,'cleaning').versions[0]
     const dates = worksheetDateEntries(bytes,name,'流水')!.dates
     const cells: ExportDates['cells'] = []
-    times.forEach((value,i) => {
+    times.forEach(/* 逐项核对导入后的时间文本和原始数值。 */ (value,i) => {
       const entry = dates.get(0)?.get(input.sourceRows[i])
       assert.equal(entry?.text ?? null, expected[i])
       assert.equal(input.rows[i+1][0],value)
@@ -62,7 +62,7 @@ void test('交易时间按源格样式显示，导出重开后仍可用原数值
     })
     const exported = exportWorksheet(input.rows,'流水','xlsx',{date1904:false,cells})
     const result = read(exported,{type:'array',cellNF:true}).Sheets['流水']
-    times.forEach((value,i) => {
+    times.forEach(/* 逐格核对导出工作簿的数值、空值与格式。 */ (value,i) => {
       const cell = result['A'+(i+2)]
       if (value === null) { assert.equal(cell,undefined); return }
       assert.equal(cell.t,'n')

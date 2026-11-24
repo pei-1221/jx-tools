@@ -31,7 +31,7 @@ function readXmlSpreadsheet(bytes: Uint8Array): string {
   const root = /^<(?:(\w+):)?Workbook(?=\s)([^<>]*)>/.exec(opening)
   const namespace = root?.[1] ? 'xmlns:' + root[1] : 'xmlns'
   const attributes = root?.[2].matchAll(/\s+([^\s=]+)\s*=\s*(["'])(.*?)\2/gs)
-  if (!attributes || !Array.from(attributes).some(([, name, , value]) =>
+  if (!attributes || !Array.from(attributes).some(/* 核实电子表格的 XML 命名空间。 */ ([, name, , value]) =>
     name === namespace && value === 'urn:schemas-microsoft-com:office:spreadsheet') ||
     /<!(?:DOCTYPE|ENTITY)\b/i.test(xml) || !xml.trimEnd().endsWith('</' + (root?.[1] ? root[1] + ':' : '') + 'Workbook>'))
     throw new Error('请选择有效的 CSV、XLSX 或 XLS 文件。')

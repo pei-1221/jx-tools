@@ -118,7 +118,7 @@ export function validateProject(value: unknown): asserts value is ProjectSnapsho
     if(data.mergeOwnerId!==undefined && (typeof data.mergeOwnerId!=='string' || !sourceIds.has(data.mergeOwnerId) || data.kind!=='source'))
       throw new Error('追加工作表的主文件引用无效。')
     if(data.dateCells!==undefined && (!Array.isArray(data.dateCells) || data.dateCells.length>2_000_000 ||
-      !data.dateCells.every(cell=>Array.isArray(cell) && cell.length===4 && Number.isInteger(cell[0]) && cell[0]>0 &&
+      !data.dateCells.every(/* 验证项目中每项日期格式的坐标和值。 */ cell=>Array.isArray(cell) && cell.length===4 && Number.isInteger(cell[0]) && cell[0]>0 &&
         Number.isInteger(cell[1]) && cell[1]>=0 && typeof (data.rows as unknown[][])[cell[0]]?.[cell[1]]==='number' &&
         typeof cell[2]==='string' && typeof cell[3]==='string'))) throw new Error('追加工作表日期格式无效。')
     ids.add(data.id)

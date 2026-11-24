@@ -36,6 +36,7 @@ function createFixture(imageIdsAllowed) {
       revisions = [{ id: version, document, createdAt: '', note: '随包发布快照' }]
       state = { revision: 1, draft: globalThis.structuredClone(document), publishedId: version }
     },
+    /** 清空测试草稿、修订与图片。 */
     reset() { state = null; revisions = []; assets.clear() } }
 }
 export const fixtures = { attendance: createFixture(new Set(helpArticles.flatMap(/* 汇总各篇内置帮助使用的截图。 */ a => a.steps.map(/* 提取操作步骤关联的截图标识。 */ s => s.shot)))), cleaning: createFixture(cleaningImageIds) }

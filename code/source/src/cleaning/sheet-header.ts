@@ -6,7 +6,7 @@ export function withSheetHeader(source:DataVersion,index:number):DataVersion {
   if (source.kind!=='source' || !Number.isSafeInteger(index) || index<0 || index>=source.rows.length)
     throw new Error('请选择工作表中有效的表头行。')
   const header=[...source.rows[index]]
-  if (!header.some(cell=>String(cell??'').trim())) throw new Error('空白行不能作为表头。')
+  if (!header.some(/* 判断候选表头是否至少有一个有效字段。 */ cell=>String(cell??'').trim())) throw new Error('空白行不能作为表头。')
   const dateCells:NonNullable<DataVersion['dateCells']>=[]
   for (const [row,col,format,text] of source.dateCells??[]) {
     if (row===index) header[col]=text
@@ -27,24 +27,24 @@ export function activeHeaderIndex(versions:DataVersion[], input:DataVersion) {
     const index=headerIndex(version)
     if (index!==undefined) return index
     const parent:string|undefined=version.parentId
-    version=versions.find(v=>v.id===parent)
+    version=versions.find(/* 沿父版本编号寻找对应工作表。 */ v=>v.id===parent)
   }
   return 0
 }
 
 /** 同张表重复选择同一行时复用已保存的输入版本。 */
 export function preferredHeader(versions:DataVersion[],source:DataVersion) {
-  return versions.find(v=>v.parentId===source.id && headerIndex(v)!==undefined && headerIndex(v)===source.cleaningHeaderIndex)??source
+  return versions.find(/* 查找已存在的指定表头版本。 */ v=>v.parentId===source.id && headerIndex(v)!==undefined && headerIndex(v)===source.cleaningHeaderIndex)??source
 }
 
 /** 仅切换本模块的输入并记住工作表偏好，保留历史结果供切换。 */
 export function selectSheetHeader(project:Project, source:DataVersion, index:number):Project {
-  let versions=project.versions.map(v=>v.id===source.id?{...source,cleaningHeaderIndex:index}:v)
-  let input=preferredHeader(versions,versions.find(v=>v.id===source.id)!)
+  let versions=project.versions.map(/* 仅为当前工作表更新表头设置。 */ v=>v.id===source.id?{...source,cleaningHeaderIndex:index}:v)
+  let input=preferredHeader(versions,versions.find(/* 重新取得带新表头设置的源版本。 */ v=>v.id===source.id)!)
   if (index && input.id===source.id) {
     const view=withSheetHeader(source,index)
     input=resultVersion(source,'cleaning',view.rows,'cleaning',{headerIndex:index},'指定表头行')
-    input.label='表头 · '+view.rows[0].filter(v=>v!=null && v!=='').slice(0,3).join('、').slice(0,80)
+    input.label='表头 · '+view.rows[0].filter(/* 核对表头是否含可用字段。 */ v=>v!=null && v!=='').slice(0,3).join('、').slice(0,80)
     input.sourceRows=view.sourceRows
     input.dateCells=view.dateCells
     versions=[...versions,input]

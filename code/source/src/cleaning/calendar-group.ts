@@ -15,10 +15,10 @@ export function calendarColumns(grid:Grid, selected:string[]) {
   if (!selected.length) return []
   const formatted = new Set<number>()
   for (const [,column,format] of grid.dateCells ?? []) if (hasCalendarFormat(format)) formatted.add(column)
-  return selected.filter(name=>{
+  return selected.filter(/* 挑选包含日期数据的分组维度。 */ name=>{
     const c = grid.headers.indexOf(name)
     if (formatted.has(c) || /日期|年月日|(?:^|[_ -])date(?:$|[_ -])|datetime|timestamp/i.test(name)) return true
-    return grid.rows.some((row,r)=>{
+    return grid.rows.some(/* 结合字段名和实际内容识别日期。 */ (row,r)=>{
       if (!r) return false
       const value=row[c]
       if (/时间|date|time/i.test(name) && /^\d{8}$/.test(String(value))) return true

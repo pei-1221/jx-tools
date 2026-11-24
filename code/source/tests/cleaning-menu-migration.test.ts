@@ -15,11 +15,12 @@ import type { CleaningStep } from '../src/cleaning/types.ts'
 
 const sample=createProject(exportTables([{name:'名单',rows:[['姓名','工号'],[' 张  三　','JX\u200b001'],['李\u00a0四','同号'],['王五','同号'],[null,null]]}]),'示例.xlsx','cleaning')
 const source=sample.versions[0]
+/** 构造带核对标志的旧版清洗步骤。 */
 function step(action:Action,columns:string[],extra:Partial<Query>={}):Query{
   return {action,columns,mode:'',sheet:'',target:'结果',value:'',extra:'',review:true,...extra}
 }
 
-void test('左右两级菜单均与箭头同向并保持在视窗内',()=>{
+void test('左右两级菜单均与箭头同向并保持在视窗内',/* 验证左右两级菜单均与箭头同向并保持在视窗内。 */ ()=>{
   for(const [x,side] of [[20,'right'],[1000,'left']] as const){
     let parent:Panel={left:x,top:200,width:176}
     for(let i=0;i<2;i++){
@@ -33,8 +34,8 @@ void test('左右两级菜单均与箭头同向并保持在视窗内',()=>{
   assert.equal(placeChild({left:510,top:0,width:172},10,3,{width:720,height:500},'right').side,'left')
 })
 
-void test('空格工具按列处理，零宽字符单独清理；行处理保留源行',()=>{
-  const text=(action:Action)=>replayQuery(source,[step(action,['姓名'])],[]).rows[1][0]
+void test('空格工具按列处理，零宽字符单独清理；行处理保留源行',/* 验证空格工具按列处理，零宽字符单独清理；行处理保留源行。 */ ()=>{
+  const text=/* 读取指定文本整理操作的首行结果。 */ (action:Action)=>replayQuery(source,[step(action,['姓名'])],[]).rows[1][0]
   assert.deepEqual([text('trim'),text('collapseSpaces'),text('removeSpaces')],['张  三',' 张 三 ','张三'])
   const plan=[step('removeSpaces',['姓名']),step('invisible',['工号']),step('removeEmptyRows',[]),step('markDuplicates',['工号'])]
   const out=replayQuery(source,plan,[])
@@ -43,7 +44,7 @@ void test('空格工具按列处理，零宽字符单独清理；行处理保留
   assert.equal(source.rows[1][1],'JX\u200b001')
 })
 
-void test('旧流程、人工草稿、备份恢复和新版步骤重放一致',async()=>{
+void test('旧流程、人工草稿、备份恢复和新版步骤重放一致',/* 验证旧流程、人工草稿、备份恢复和新版步骤重放一致。 */ async()=>{
   const rules:CleaningStep[]=[{id:'spaces',operation:'removeSpaces',columns:[0]}]
   const legacy=executeCleaningPlan(saveCleaningPlan(sample,source.id,rules),source.id,rules)
   const snapshot=migrateProject(await unpackProject(await packProject(legacy)))
@@ -57,7 +58,7 @@ void test('旧流程、人工草稿、备份恢复和新版步骤重放一致',a
   assert.equal(original.rows[1][0],' 张  三　')
 })
 
-void test('新版回退保留历史规则，结果可绑定考勤，已使用的版本受到保护',()=>{
+void test('新版回退保留历史规则，结果可绑定考勤，已使用的版本受到保护',/* 验证新版回退保留历史规则，结果可绑定考勤，已使用的版本受到保护。 */ ()=>{
   const plan=[step('manual',['姓名'],{decisions:[{id:2,original:source.rows[1][0],value:'张三'}]})]
   const out=replayQuery(source,plan,[])
   const corrected={...resultVersion(source,'cleaning',out.rows,'cleaning',{tableSteps:plan},'修正姓名'),sourceRows:out.sourceRows}
@@ -68,6 +69,6 @@ void test('新版回退保留历史规则，结果可绑定考勤，已使用的
   assert.equal(rollback.next.modules.cleaning.resultId,corrected.id)
   const next=bindVersion(rollback.next,'attendance',corrected.id)
   assert.equal(next.modules.attendance.inputId,corrected.id)
-  assert.equal(next.versions.find(v=>v.id===corrected.id)!.rows[1][0],'张三')
-  assert.throws(()=>planCleaningRollback(bindVersion(project,'attendance',later.id),corrected.id),/引用/)
+  assert.equal(next.versions.find(/* 确认恢复的修正版本仍可定位。 */ v=>v.id===corrected.id)!.rows[1][0],'张三')
+  assert.throws(/* 验证被考勤引用的数据版本受到回退保护。 */ ()=>planCleaningRollback(bindVersion(project,'attendance',later.id),corrected.id),/引用/)
 })

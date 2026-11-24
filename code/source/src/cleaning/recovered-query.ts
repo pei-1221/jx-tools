@@ -9,9 +9,9 @@ function batch(rules:CleaningStep[]):Query {
 
 /** 将旧项目的单元格编辑转为可重放的修改记录。 */
 function editsRule(input:DataVersion,edits:CellEdit[],reason:string):CleaningStep {
-  const records=new Map(edits.map(edit=>[edit.row+':'+edit.column,edit]))
-  return {id:'recovered-edits',operation:'manualCorrection',columns:[...new Set(edits.map(e=>e.column))],
-    corrections:[...records.values()].map(e=>({inputRow:e.row,column:e.column,value:e.value,
+  const records=new Map(edits.map(/* 按行列定位历史单元格修改。 */ edit=>[edit.row+':'+edit.column,edit]))
+  return {id:'recovered-edits',operation:'manualCorrection',columns:[...new Set(edits.map(/* 收集历史修改涉及的列。 */ e=>e.column))],
+    corrections:[...records.values()].map(/* 将历史修改转换为带原值的核对记录。 */ e=>({inputRow:e.row,column:e.column,value:e.value,
       original:input.rows[e.row]?.[e.column]??null,reason:reason.trim()||'从项目恢复'}))}
 }
 

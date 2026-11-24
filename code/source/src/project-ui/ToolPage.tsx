@@ -63,7 +63,7 @@ export function ToolPage({
             aria-expanded={attendance || cleaning ? undefined : guide.visible}
             aria-haspopup={attendance || cleaning ? 'dialog' : undefined}
             aria-controls={!cleaning && guide.visible ? 'tool-guide' : undefined}
-            onClick={() => {
+            onClick={/* 根据工作台模块打开相应使用帮助。 */ () => {
               if (attendance) openAttendanceHelp()
               else if (cleaning) openCleaningGuide()
               else if (guide.visible) closeGuide()

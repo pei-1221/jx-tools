@@ -27,13 +27,13 @@ export function addDateOffset(grid:Grid,q:Query,column:number,date1904:boolean,r
     throw new Error('天数须为非负整数，请选择加或减。')
   const days = Number(q.value) * (q.mode==='subtract' ? -1 : 1)
   const title = q.target.trim()
-  if (!title || title.length>limits.textLength || grid.headers.some(h=>h.trim()===title))
+  if (!title || title.length>limits.textLength || grid.headers.some(/* 检查日期结果列名是否重复。 */ h=>h.trim()===title))
     throw new Error('请填写未使用的结果列名。')
   checkTableShape(grid.rows.length,grid.headers.length+1,'日期加减结果')
   const dest = column+1
-  const dateCells:ExportDates['cells'] = (grid.dateCells??[]).map(([r,c,f,t])=>[r,c>=dest?c+1:c,f,t])
-  const decisions = new Map(q.decisions?.map(d=>[d.id,d]))
-  const rows = grid.rows.map((row,r)=>{
+  const dateCells:ExportDates['cells'] = (grid.dateCells??[]).map(/* 将插入位置之后的日期格式右移。 */ ([r,c,f,t])=>[r,c>=dest?c+1:c,f,t])
+  const decisions = new Map(q.decisions?.map(/* 按记录索引日期核对决定。 */ d=>[d.id,d]))
+  const rows = grid.rows.map(/* 逐行写入新日期并记录异常。 */ (row,r)=>{
     let result:Cell = r===0 ? title : null
     const original = row[column] ?? null
     if (r && original!==null && String(original).trim()) {
@@ -52,10 +52,10 @@ export function addDateOffset(grid:Grid,q:Query,column:number,date1904:boolean,r
         }
       }
     }
-    const left = Array.from({length:dest},(_,i)=>row[i]??null)
+    const left = Array.from({length:dest},/* 补齐新增字段左侧的原始列。 */ (_,i)=>row[i]??null)
     return [...left,result,...row.slice(dest)]
   })
-  const sourceColumns = [...(grid.sourceColumns ?? grid.headers.map((_,i)=>i))]
+  const sourceColumns = [...(grid.sourceColumns ?? grid.headers.map(/* 建立未调整列序时的来源映射。 */ (_,i)=>i))]
   sourceColumns.splice(dest,0,-1)
   const headers = [...grid.headers]
   headers.splice(dest,0,title)

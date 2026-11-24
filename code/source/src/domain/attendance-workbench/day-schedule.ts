@@ -33,11 +33,11 @@ export function halfDaySegments(w: AttendanceWorkspace): Interval[] {
 /** 两卡制遇到休息或假期提前结束出勤时，剩余班段仍需核实离岗卡。 */
 export function needsShortenedShiftDeparture(r: Rules, last: number, end: number, notes: Supplement[]): boolean {
   if (r.mode !== 'two' || last >= end) return false
-  const remaining = workSegments(r).map(part => intersect(part, [last, end]))
-  return notes.some(note => {
-    if (note.type !== '休息日确认' && !leaveTypes.some(type => type === note.type)) return false
+  const remaining = workSegments(r).map(/* 取工作段与末次打卡后区间的交集。 */ part => intersect(part, [last, end]))
+  return notes.some(/* 检查已登记休息或请假是否覆盖剩余时段。 */ note => {
+    if (note.type !== '休息日确认' && !leaveTypes.some(/* 识别已配置的请假类型。 */ type => type === note.type)) return false
     const period: Interval = [seconds(note.start), seconds(note.end)]
-    return remaining.some(part => length([intersect(part, period)]) > 0)
+    return remaining.some(/* 判断登记时段与剩余工作时间是否相交。 */ part => length([intersect(part, period)]) > 0)
   })
 }
 

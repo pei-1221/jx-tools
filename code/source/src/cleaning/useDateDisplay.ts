@@ -16,7 +16,7 @@ export function useDateDisplay(bytes: Uint8Array | undefined, name: string, shee
         const display = dates.dates.get(column)?.get(row)
         return display && display.value === cell ? display.text : undefined
       }
-      setResult({ bytes, name, sheet, lookup:Object.assign(lookup,{origin:dates.origin,format:(row:number,col:number,value:unknown)=>{
+      setResult({ bytes, name, sheet, lookup:Object.assign(lookup,{origin:dates.origin,format:/* 核对来源值后返回该单元格的原始格式。 */ (row:number,col:number,value:unknown)=>{
         const entry=dates.dates.get(col)?.get(row)
         return entry?.value===value?entry?.format:undefined
       }}) })
