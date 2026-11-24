@@ -1,4 +1,4 @@
-import { openAttendanceHelp } from '../attendance/AttendanceHelp'
+import { openAttendanceHelp, openCleaningGuide } from '../attendance/AttendanceHelp'
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { ToolDefinition } from '../tool-directory'
@@ -22,6 +22,7 @@ export function ToolPage({
   existing?: boolean
 }) {
   const attendance = tool.path === 'attendance'
+  const cleaning = tool.path === 'cleaning'
   const guide = useFirstVisitGuide(tool.path, !loaded && !attendance)
   const guideButton = useRef<HTMLButtonElement>(null)
   const inlineGuide = guide.visible && !loaded
@@ -58,9 +59,15 @@ export function ToolPage({
             ref={guideButton}
             type="button"
             className="secondary"
-            aria-expanded={attendance ? undefined : guide.visible}
-            aria-controls={guide.visible ? 'tool-guide' : undefined}
-            onClick={/* 点击时，按考勤选择对应结果。 */ () => attendance ? openAttendanceHelp() : guide.visible ? closeGuide() : guide.setVisible(true)}
+            aria-expanded={attendance || cleaning ? undefined : guide.visible}
+            aria-haspopup={attendance || cleaning ? 'dialog' : undefined}
+            aria-controls={!cleaning && guide.visible ? 'tool-guide' : undefined}
+            onClick={() => {
+              if (attendance) openAttendanceHelp()
+              else if (cleaning) openCleaningGuide()
+              else if (guide.visible) closeGuide()
+              else guide.setVisible(true)
+            }}
           >
             <span className="guide-symbol" aria-hidden="true">?</span>
             {attendance ? '使用帮助' : '使用指南'}
