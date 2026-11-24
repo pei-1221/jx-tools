@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { openAttendanceHelp } from './attendance/AttendanceHelp'
-import { builtinHelp } from './help-admin/builtin'
+import { openAttendanceHelp, openCleaningGuide } from './attendance/AttendanceHelp'
+import { guides, type Guide } from './help-admin/guides'
 import { refreshPublishedHelp, usePublishedHelp } from './help-admin/published-help'
 import type { HelpDocument } from './help-admin/model'
 import { UsageSetting } from './operations/UsageSetting'
@@ -15,20 +15,20 @@ const mailTemplate = '我在使用：\n操作到这一步：\n我遇到的问题
 const mailLink = 'mailto:' + supportEmail + '?subject=' + encodeURIComponent('JX TOOLS 使用反馈') + '&body=' + encodeURIComponent(mailTemplate.replaceAll('\n', '\r\n'))
 
 /** 按稳定标识打开共用阅读器，标题取自当前发布版本。 */
-function ArticleRow({ article }: { article: HelpDocument['articles'][number] }) {
+function ArticleRow({ article, guide = 'attendance' }: { guide?: Guide; article: HelpDocument['articles'][number] }) {
   return <button type="button" className="help-article-row"
-    onClick={/* 直接定位所选问题。 */ () => openAttendanceHelp(article.id)}>
+    onClick={/* 直接定位所选问题。 */ () => guide === 'cleaning' ? openCleaningGuide(article.id) : openAttendanceHelp(article.id)}>
     {article.title}<span aria-hidden="true">›</span>
   </button>
 }
 
 /** 列出常查问题，并保留编辑器发布的完整分类、文章及排序。 */
-function AttendanceDirectory() {
-  const published = usePublishedHelp()
-  const doc = published?.document ?? builtinHelp
-  useEffect(/* 进入考勤目录时获取最新发布的帮助。 */ () => { void refreshPublishedHelp() }, [])
+function GuideDirectory({ guide }: { guide: Guide }) {
+  const published = usePublishedHelp(guide)
+  const doc = published?.document ?? guides[guide].document
+  useEffect(/* 进入考勤目录时获取最新发布的帮助。 */ () => { void refreshPublishedHelp(guide) }, [guide])
   const articlesById = new Map(doc.articles.map(/* 以标识定位编辑器发布的文章。 */ article => [article.id, article]))
-  const orderedIds = new Set([...featuredIds, ...articlesById.keys()])
+  const orderedIds = new Set([...(guide === 'attendance' ? featuredIds : []), ...articlesById.keys()])
   const featured = Array.from(orderedIds)
     .map(/* 首先取常查文章，其余按发布顺序补足。 */ id => articlesById.get(id))
     .filter(/* 忽略已经删除的文章。 */ article => article !== undefined)
@@ -37,19 +37,19 @@ function AttendanceDirectory() {
     {doc.categories.filter(/* 场景入口沿用当前发布的章名与排序。 */ category => category.id === 'chapter-8').map(/* 把两个最常遇到的实例放在列表顶部。 */ category => {
       const cases = doc.articles.filter(/* 只显示该章当前仍在发布的案例。 */ item => item.categoryId === category.id)
       return <section className="case-directory" key={category.id}><h3>{category.title}</h3>
-        {cases.slice(0, 2).map(/* 打开用户选中的典型场景。 */ item => <ArticleRow key={item.id} article={item} />)}
+        {cases.slice(0, 2).map(/* 打开用户选中的典型场景。 */ item => <ArticleRow guide={guide} key={item.id} article={item} />)}
         {cases.length > 2 && <details className="help-detail"><summary>更多考勤场景（{cases.length - 2}）</summary>
-          {cases.slice(2).map(/* 其余问题按同一章节顺序展示。 */ item => <ArticleRow key={item.id} article={item} />)}
+          {cases.slice(2).map(/* 其余问题按同一章节顺序展示。 */ item => <ArticleRow guide={guide} key={item.id} article={item} />)}
         </details>}
       </section>
     })}
-    {featured.map(/* 目录标题和阅读器使用同一篇文章。 */ article => <ArticleRow key={article.id} article={article} />)}
+    {featured.map(/* 目录标题和阅读器使用同一篇文章。 */ article => <ArticleRow guide={guide} key={article.id} article={article} />)}
     <details className="help-detail">
       <summary>按章节查看全部问题</summary>
       {doc.categories.map(/* 按发布顺序显示各章节和所含问题。 */ category =>
         <section key={category.id} className="help-chapter"><h3>{category.title}</h3>
           {doc.articles.filter(/* 仅展示本章文章。 */ article => article.categoryId === category.id)
-            .map(/* 按发布顺序创建问题入口。 */ article => <ArticleRow key={article.id} article={article} />)}
+            .map(/* 按发布顺序创建问题入口。 */ article => <ArticleRow guide={guide} key={article.id} article={article} />)}
         </section>)}
     </details>
   </>
@@ -99,7 +99,7 @@ export function HelpCenter() {
         <div className="help-reading-head"><h2>{title}</h2>
           {tool && <Link className="help-outline" to={'/' + tool.path}>打开{section === 'attendance' ? '考勤工具' : tool.label}</Link>}
         </div>
-        {section === 'attendance' ? <AttendanceDirectory /> : tool ?
+        {section === 'attendance' || section === 'cleaning' ? <GuideDirectory guide={section} /> : tool ?
           <div className="help-detail-group">
             <details open><summary>如何使用{tool.label}？</summary><GuideSteps steps={tool.guide} /></details>
             <details><summary>如何备份项目或换设备？</summary><p>在首页点击「备份项目」并保存项目包。在新设备打开首页，点击「恢复项目」并选择该文件。</p></details>

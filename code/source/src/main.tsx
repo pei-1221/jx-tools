@@ -25,7 +25,7 @@ function App() {
     <div className="app-frame">
       <AttendanceHelp />
       <PublicOperations />
-      <TopNavigation key={pathname} currentTool={tool?.path} />
+      {pathname === '/help-admin' ? <header className="guide-admin-header"><b>JX</b><strong>JX TOOLS</strong><span>管理后台</span></header> : <TopNavigation key={pathname} currentTool={tool?.path} />}
       <main className={'workspace' + (tool ? '' : ' site-workspace')}>
         {pathname === '/help-admin' ? <HelpAdmin /> : <>
           {!mode && <InformationPage path={pathname} />}

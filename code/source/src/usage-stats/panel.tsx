@@ -30,7 +30,7 @@ function Panel() {
       .finally(() => { if (current) setBusy(false) })
     return () => { current = false }
   }, [signed, days, tick])
-  return <><header><b>JX</b><strong>JX TOOLS</strong><span>管理后台</span>{signed && <button onClick={() => { setData(undefined); setSigned(false); setError(''); void auth.signOut().catch(() => setError('云端会话退出失败，请关闭浏览器')) }}>退出</button>}</header>
+  return <><header><b>JX</b><strong>JX TOOLS</strong><span>管理后台</span>{signed && <a href="../#/help-admin">使用指南管理</a>}{signed && <button onClick={() => { setData(undefined); setSigned(false); setError(''); void auth.signOut().catch(() => setError('云端会话退出失败，请关闭浏览器')) }}>退出</button>}</header>
     <main><section className="title"><h1>考勤使用统计</h1>{signed && <div className="switch">{([1,7] as const).map(d => <button key={d} aria-pressed={d===days} onClick={() => { if (days!==d) {setData(undefined);setDays(d)} }}>{d===1?'今天':'近 7 天'}</button>)}</div>}</section>
     {!signed && <form onSubmit={e => {
       e.preventDefault();const f=new FormData(e.currentTarget);setBusy(true);setError('')

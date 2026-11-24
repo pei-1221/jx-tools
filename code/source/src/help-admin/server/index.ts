@@ -1,6 +1,7 @@
 import cloudbase from '@cloudbase/node-sdk'
 import process from 'node:process'
 import { randomUUID } from 'node:crypto'
+import { cleaningImageIds } from '../../cleaning/guide-document.ts'
 import { helpArticles } from '../../attendance/help-content.ts'
 import { imageIds, type HelpState, type HelpRevision, type HelpDocument } from '../model.ts'
 import { HelpService, requireAdmin, type Asset, type HelpStore, type Transaction } from './service.ts'
@@ -14,23 +15,27 @@ const db = app.database()
 const collection = 'jx_help_cms'
 const admins = new Set((process.env.HELP_ADMIN_UIDS ?? '').split(',').map(/* 清理管理员白名单中每个用户编号两端的空白。 */ x => x.trim()).filter(Boolean))
 const builtins = new Set(helpArticles.flatMap(/* 取得每篇内置文章各步骤引用的图片标识。 */ a => a.steps.map(/* 从单步内容提取用于校验的图片编号。 */ s => s.shot)))
-const store: HelpStore = {
-  state: /* 读取帮助编辑器的当前草稿状态。 */ () => read<HelpState>(db.collection(collection).doc('state')),
-  revision: /* 按发布版本编号读取历史快照。 */ id => read<HelpRevision>(db.collection(collection).doc(`version-${id}`)),
-  asset: /* 将素材编号映射到云数据库中的图片记录。 */ id => read<Asset>(db.collection(collection).doc(id.replace(':', '-'))),
-  revisions: /* 按发布时间倒序读取最近一百个版本。 */ async () => (await db.collection(collection).where({ kind: 'version' }).orderBy('createdAt', 'desc').limit(100).get()).data as HelpRevision[],
-  transaction: /* 开启云事务，正文状态和快照写入成功后统一提交，异常时回滚。 */ async <T>(work: (tx: Transaction) => Promise<T>): Promise<T> => {
-    const tx = await db.startTransaction()
-    try {
-      const c = tx.collection(collection)
-      const result = await work({ state: /* 在事务快照内读取草稿及其版本号。 */ () => read<HelpState>(c.doc('state'), true), revision: /* 在同一事务读取指定历史版本，供回退操作使用。 */ id => read<HelpRevision>(c.doc(`version-${id}`), true),
-        putState: /* 在事务内保存最新草稿状态并标记记录类型。 */ async state => { await c.doc('state').set({ ...state, kind: 'state' }) },
-        putRevision: /* 在事务内保存带类型标识的历史版本快照。 */ async rev => { await c.doc(`version-${rev.id}`).set({ ...rev, kind: 'version' }) } })
-      await tx.commit(); return result
-    } catch (error) { await tx.rollback('help operation failed'); throw error }
-  },
+/** 考勤沿用原记录键，清洗使用独立的草稿、版本与图片。 */
+function moduleStore(prefix: string, imageIds: Set<string>) {
+  const store: HelpStore = {
+    state: /* 读取帮助编辑器的当前草稿状态。 */ () => read<HelpState>(db.collection(collection).doc(prefix + 'state')),
+    revision: /* 按发布版本编号读取历史快照。 */ id => read<HelpRevision>(db.collection(collection).doc(`${prefix}version-${id}`)),
+    asset: /* 将素材编号映射到云数据库中的图片记录。 */ id => read<Asset>(db.collection(collection).doc(prefix + id.replace(':', '-'))),
+    revisions: /* 按发布时间倒序读取最近一百个版本。 */ async () => (await db.collection(collection).where({ kind: prefix + 'version' }).orderBy('createdAt', 'desc').limit(100).get()).data as HelpRevision[],
+    transaction: /* 开启云事务，正文状态和快照写入成功后统一提交，异常时回滚。 */ async <T>(work: (tx: Transaction) => Promise<T>): Promise<T> => {
+      const tx = await db.startTransaction()
+      try {
+        const c = tx.collection(collection)
+        const result = await work({ state: /* 在事务快照内读取草稿及其版本号。 */ () => read<HelpState>(c.doc(prefix + 'state'), true), revision: /* 在同一事务读取指定历史版本，供回退操作使用。 */ id => read<HelpRevision>(c.doc(`${prefix}version-${id}`), true),
+          putState: /* 在事务内保存最新草稿状态并标记记录类型。 */ async state => { await c.doc(prefix + 'state').set({ ...state, kind: prefix + 'state' }) },
+          putRevision: /* 在事务内保存带类型标识的历史版本快照。 */ async rev => { await c.doc(`${prefix}version-${rev.id}`).set({ ...rev, kind: prefix + 'version' }) } })
+        await tx.commit(); return result
+      } catch (error) { await tx.rollback('help operation failed'); throw error }
+    },
+  }
+  return { store, service: new HelpService(store, imageIds, admins), prefix }
 }
-const service = new HelpService(store, builtins, admins)
+const guides = { attendance: moduleStore('', builtins), cleaning: moduleStore('cleaning-', cleaningImageIds) }
 /** 仅记录操作名和筛选后的错误代码，保护身份与数据库细节。 */
 function logFailure(operation: string, error: unknown) {
   const candidate = error && typeof error === 'object' && 'code' in error ? error.code : undefined
@@ -40,7 +45,7 @@ function logFailure(operation: string, error: unknown) {
     shapeMismatch: error instanceof Error && error.message === 'Database response invalid' }))
 }
 /** 按文档实际引用分批获取图片限时地址，素材缺失时中止。 */
-async function images(document: HelpDocument, requireAll = false) {
+async function images(store: HelpStore, document: HelpDocument, requireAll = false) {
   const ids = imageIds(document), output: Record<string, string> = {}
   // Batch URL requests; never return private draft assets through the public route.
   for (let offset = 0; offset < ids.length; offset += 50) {
@@ -65,16 +70,24 @@ export async function main(event: Record<string, unknown>) {
     const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': process.env.HELP_PUBLIC_ORIGIN ?? 'https://jianxutools.cn', 'X-Content-Type-Options': 'nosniff' }
     if (event.httpMethod !== 'GET') return { statusCode: 405, headers, body: JSON.stringify({ error: '只允许读取已发布帮助' }) }
     try {
+      const params = event.queryStringParameters ?? event.queryString ?? event.rawQueryString
+      const guide = typeof params === 'string' ? new URLSearchParams(params).get('guide') : params && typeof params === 'object' && 'guide' in params ? params.guide : undefined
+      if (guide && guide !== 'attendance' && guide !== 'cleaning') return { statusCode: 404, headers, body: '{}' }
+      const module = guide === 'cleaning' ? 'cleaning' : 'attendance'
+      const { service, store } = guides[module]
       const version = await service.publicVersion()
-      return { statusCode: version ? 200 : 404, headers, body: JSON.stringify(version ? { version: version.id, document: version.document, images: await images(version.document, true) } : { error: '尚未发布' }) }
+      return { statusCode: version ? 200 : 404, headers, body: JSON.stringify(version ? { guide: module, version: version.id, document: version.document, images: await images(store, version.document, true) } : { error: '尚未发布' }) }
     } catch (error) { logFailure('public-read', error); return { statusCode: 503, headers, body: JSON.stringify({ error: '帮助服务暂不可用' }) } }
   }
   try {
     const identity = app.auth().getUserInfo()
     const actor = { uid: identity.uid, anonymous: identity.isAnonymous }
     requireAdmin(actor, admins)
-    switch (event.action) {
-      case 'read': { const state = await service.read(actor); return { ok: true, data: { state, images: state ? await images(state.draft) : {} } } }
+    const action = String(event.action)
+    const cleaning = action.startsWith('cleaning:')
+    const { service, store, prefix } = guides[cleaning ? 'cleaning' : 'attendance']
+    switch (cleaning ? action.slice(9) : action) {
+      case 'read': { const state = await service.read(actor); return { ok: true, data: { state, images: state ? await images(store, state.draft) : {} } } }
       case 'save': return { ok: true, data: await service.save(actor, typeof event.revision === 'number' ? event.revision : NaN, event.document) }
       case 'publish': return { ok: true, data: await service.publish(actor, typeof event.revision === 'number' ? event.revision : NaN, String(event.note ?? '')) }
       case 'rollback': {
@@ -85,9 +98,9 @@ export async function main(event: Record<string, unknown>) {
       case 'upload': {
         if (typeof event.source !== 'string' || !event.source.trim() || event.source.length > 200) throw Error('请填写图片来源版本和场景（不超过200字）')
         const file = validatePng(event.base64), id = randomUUID()
-        const uploaded = await app.uploadFile({ cloudPath: `help-content/${id}.png`, fileContent: file })
+        const uploaded = await app.uploadFile({ cloudPath: `help-content/${cleaning ? 'cleaning/' : ''}${id}.png`, fileContent: file })
         const asset = { id: `asset:${id}`, fileId: uploaded.fileID, source: event.source, createdAt: new Date().toISOString() }
-        await db.collection(collection).doc(`asset-${id}`).set({ ...asset, kind: 'asset' })
+        await db.collection(collection).doc(`${prefix}asset-${id}`).set({ ...asset, kind: 'asset' })
         const urls = await app.getTempFileURL({ fileList: [{ fileID: uploaded.fileID, maxAge: 3600 }] })
         return { ok: true, data: { id: asset.id, url: urls.fileList[0]?.tempFileURL } }
       }

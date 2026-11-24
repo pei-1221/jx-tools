@@ -5,7 +5,7 @@ import { runtimeLicenses } from './runtime-licenses.mjs'
 
 const root = new URL('../', import.meta.url)
 const admin = process.argv.includes('--admin')
-const output = new URL(admin ? 'dist-admin/' : 'dist/', root)
+const output = new URL(admin ? 'dist-admin/' : process.argv.includes('--guide-trial') ? 'test-results/guide-trial/' : 'dist/', root)
 const notice = new URL('assets/THIRD-PARTY-LICENSES.txt', output)
 const marker = '\n\n# JX TOOLS · 内联代码和样式随附声明'
 const primary = (await readFile(notice, 'utf8')).split(marker)[0].trimEnd()

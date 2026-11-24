@@ -4,11 +4,11 @@ import { Buffer } from 'node:buffer'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
 import { readOfflineHelp } from '../src/help-admin/offline-help.ts'
-const { values } = parseArgs({ options: { 'published-snapshot': { type: 'string' }, output: { type: 'string' } } })
+const { values } = parseArgs({ options: { 'guide-trial': { type: 'boolean' }, 'published-snapshot': { type: 'string' }, output: { type: 'string' } } })
 const root = new URL('../', import.meta.url)
 // 使用本次源码生成页面和内联 Worker，避免交付上一次构建的清洗逻辑。
-execSync('npm run build', { cwd: root, stdio: 'inherit' })
-const dist = new URL('dist/', root)
+execSync(values['guide-trial'] ? 'node scripts/build-guide-trial.mjs && node scripts/complete-licenses.mjs --guide-trial' : 'npm run build', { cwd: root, stdio: 'inherit' })
+const dist = new URL(values['guide-trial'] ? 'test-results/guide-trial/' : 'dist/', root)
 let html = await fs.readFile(new URL('index.html', dist), 'utf8')
 const script = /<script type="module" crossorigin src="\.\/(assets\/[^"<>]+\.js)"><\/script>/
 const style = /<link rel="stylesheet" crossorigin href="\.\/(assets\/[^"<>]+\.css)">/
@@ -34,5 +34,6 @@ if (values['published-snapshot']) {
   html = html.replace('</head>', /* 原样嵌入数据，避免正文中的替换符被字符串替换解析。 */ () =>
     '<script type="application/json" id="jx-published-help">' + data + '</script><script>if(!location.hash) location.replace("#/help")</script></head>')
 }
+if (values['guide-trial']) html = html.replace('<head>', '<head><script>if(!location.hash)location.replace("#/help-admin")</script>')
 await fs.writeFile(values.output ?? new URL('../../jx-v41-offline.html', root), html)
 process.stdout.write('Built standalone V41 HTML with inline worker.\n')

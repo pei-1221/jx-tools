@@ -1,5 +1,5 @@
 import cloudbase from '@cloudbase/js-sdk'
-import { builtinImageIds } from './builtin'
+import { guides, type Guide } from './guides'
 import { imageIds, validateHelp, HELP_LIMITS, type PublishedHelp } from './model'
 const env = String(import.meta.env.VITE_HELP_ENV_ID ?? '')
 const functionName = String(import.meta.env.VITE_HELP_FUNCTION ?? 'jx-help-content')
@@ -32,10 +32,11 @@ export async function logout() { if (developmentApi) { testSession = ''; return 
 /** 判断编辑器是否拥有有效的登录会话。 */
 export async function hasSession() { if (!adminConfigured) return false; if (developmentApi) return !!testSession; const result = await sdk().auth({ persistence: 'session' }).getSession(); return !result.error && !!result.data.session }
 /** 读取公开版本并校验文档结构及图片来源。 */
-export async function loadPublished(): Promise<PublishedHelp | null> {
+export async function loadPublished(guide: Guide = 'attendance'): Promise<PublishedHelp | null> {
   const url = String(import.meta.env.VITE_HELP_PUBLIC_URL ?? '')
   if (location.protocol === 'file:' || !url) return null
   const endpoint = new URL(url)
+  if (guide === 'cleaning') endpoint.searchParams.set('guide', guide)
   if (endpoint.protocol !== 'https:' && !(import.meta.env.DEV && endpoint.origin === developmentApi)) return null
   const response = await fetch(endpoint, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) })
   if (!response.ok || !response.body) return null
@@ -43,8 +44,9 @@ export async function loadPublished(): Promise<PublishedHelp | null> {
   try { while (true) { const { done, value } = await reader.read(); if (done) break; size += value.length; if (size > 1_500_000) throw Error('帮助响应过大'); chunks.push(value) } } finally { await reader.cancel() }
   const bytes = new Uint8Array(size); let offset = 0
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length }
-  const value = JSON.parse(new TextDecoder().decode(bytes)) as PublishedHelp
-  const document = validateHelp(value.document, builtinImageIds)
+  const value = JSON.parse(new TextDecoder().decode(bytes)) as PublishedHelp & { guide?: Guide }
+  if ((value.guide ?? 'attendance') !== guide) return null
+  const document = validateHelp(value.document, guides[guide].imageIds)
   if (typeof value.version !== 'string' || !/^[a-f0-9-]{36}$/.test(value.version)) throw Error('帮助版本无效')
   const images: Record<string, string> = {}
   for (const [id, src] of Object.entries(value.images ?? {})) {
