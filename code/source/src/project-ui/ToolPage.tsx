@@ -2,6 +2,7 @@ import { openAttendanceHelp, openCleaningGuide } from '../attendance/AttendanceH
 import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { ToolDefinition } from '../tool-directory'
+import { CleaningTour } from '../cleaning/CleaningTour'
 import { AttendanceTour } from '../attendance/AttendanceTour'
 import { FirstVisitGuide, useFirstVisitGuide } from './FirstVisitGuide'
 
@@ -23,7 +24,7 @@ export function ToolPage({
 }) {
   const attendance = tool.path === 'attendance'
   const cleaning = tool.path === 'cleaning'
-  const guide = useFirstVisitGuide(tool.path, !loaded && !attendance)
+  const guide = useFirstVisitGuide(tool.path, !loaded && !attendance && !cleaning)
   const guideButton = useRef<HTMLButtonElement>(null)
   const inlineGuide = guide.visible && !loaded
   const layout = [
@@ -95,6 +96,7 @@ export function ToolPage({
         {inlineGuide && guideCard}
         {children}
       </section>
+      {cleaning && <CleaningTour ready={ready} loaded={loaded} />}
       {attendance && <AttendanceTour ready={ready} existing={existing} />}
     </>
   )

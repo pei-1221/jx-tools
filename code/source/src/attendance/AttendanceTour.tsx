@@ -112,8 +112,8 @@ export function AttendanceTour({ ready, existing }: { ready: boolean; existing: 
 
 type Box = { top: number; left: number; width: number; height: number }
 /** 把当前步骤定位到实际控件，并提供可关闭、可翻页的引导。 */
-function TourOverlay({ tour, onIndex, onClose }: {
-  tour: ActiveTour; onIndex: (index: number) => void; onClose: () => void
+export function TourOverlay({ tour, onIndex, onClose, cleaning = false, nextLabel }: {
+  tour: Pick<ActiveTour, 'steps' | 'index'>; cleaning?: boolean; nextLabel?: string; onIndex: (index: number) => void; onClose: () => void
 }) {
   const step = tour.steps[tour.index]
   const card = useRef<HTMLDivElement>(null)
@@ -128,7 +128,8 @@ function TourOverlay({ tour, onIndex, onClose }: {
   useEffect(/* 在页面尺寸和目标位置变化时更新浮层，维护键盘操作范围。 */ () => {
     const element = visible(step.target)
     if (!element) return
-    element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
+    const initial = element.getBoundingClientRect()
+    if (!cleaning || initial.top < 52 || initial.bottom > innerHeight || initial.left < 0 || initial.right > innerWidth) element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' })
     let frame = 0
     /** 测量控件位置以放置引导层。 */
     const measure = () => {
@@ -140,9 +141,10 @@ function TourOverlay({ tour, onIndex, onClose }: {
         width: Math.max(0, Math.min(width - 6, r.right + 5) - Math.max(6, r.left - 5)),
         height: Math.max(0, Math.min(height - 6, r.bottom + 5) - Math.max(6, r.top - 5)) }
       const ch = card.current?.offsetHeight ?? 230, cw = card.current?.offsetWidth ?? 460
-      const below = box.top + box.height + ch + 24 <= height
+      const preferAbove = cleaning && tour.index === 4 && box.top >= ch + 24
+      const below = !preferAbove && box.top + box.height + ch + 24 <= height
       let top = below ? box.top + box.height + 14 : box.top - ch - 14
-      let left = box.left + (box.width - cw) / 2
+      let left = cleaning ? (preferAbove ? box.left + box.width - cw : box.left) : box.left + (box.width - cw) / 2
       // Tall/narrow panels: place the card beside the target if vertical space is insufficient.
       if (top < 10) {
         top = Math.max(10, (height - ch) / 2)
@@ -166,12 +168,12 @@ function TourOverlay({ tour, onIndex, onClose }: {
       window.removeEventListener('resize', schedule)
       document.removeEventListener('scroll', schedule, true)
     }
-  }, [step])
+  }, [step, cleaning, tour.index, target])
   useEffect(/* 同步组件与外部状态，注册事件监听。 */ () => {
     /** 处理指引中的键盘操作。 */
     const keyboard = (event: KeyboardEvent) => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose() }
-      if (event.key === 'Tab') {
+      if (!cleaning && event.key === 'Tab') {
         const controls = [card.current, visible(step.target)].flatMap(/* 汇集引导面板和可见目标中的交互元素，以便限制焦点范围。 */ root => root ?
           [...(root.matches('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, a[href]') ? [root] : []), ...root.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, a[href]')] : [])
           .filter(/* 保留满足“长度大于0”的记录。 */ node => node.getClientRects().length > 0)
@@ -183,9 +185,9 @@ function TourOverlay({ tour, onIndex, onClose }: {
     }
     document.addEventListener('keydown', keyboard, true)
     return /* 退出当前作用域时，解绑事件监听。 */ () => document.removeEventListener('keydown', keyboard, true)
-  }, [onClose, step])
+  }, [onClose, step, cleaning])
   const b = layout?.box
-  return createPortal(<div className="attendance-tour-layer" onClick={/* 按下指针时，阻止当前事件继续冒泡。 */ event => event.stopPropagation()} onPointerDown={/* 点击时，阻止当前事件继续冒泡。 */ event => event.stopPropagation()}>
+  return createPortal(<div className={cleaning ? "attendance-tour-layer cleaning-tour" : "attendance-tour-layer"} onClick={/* 按下指针时，阻止当前事件继续冒泡。 */ event => event.stopPropagation()} onPointerDown={/* 点击时，阻止当前事件继续冒泡。 */ event => event.stopPropagation()}>
     {b && <>
       <div className="attendance-tour-shade" style={{ top: 0, left: 0, width: '100%', height: b.top }} />
       <div className="attendance-tour-shade" style={{ top: b.top + b.height, left: 0, width: '100%', bottom: 0 }} />
@@ -193,8 +195,8 @@ function TourOverlay({ tour, onIndex, onClose }: {
       <div className="attendance-tour-shade" style={{ top: b.top, left: b.left + b.width, right: 0, height: b.height }} />
       <div className="attendance-tour-focus" style={b} />
     </>}
-    {layout?.below && <div className="attendance-tour-arrow" style={{ top: layout.top - 6, left: Math.max(layout.left + 22, Math.min(layout.left + 420, layout.box.left + layout.box.width / 2)) }} />}
-    <div ref={card} className="attendance-tour-card" role="dialog" aria-label="考勤新手指引"
+    {layout && (layout.below || cleaning) && <div className="attendance-tour-arrow" style={{ top: layout.below ? layout.top - 6 : layout.top + (card.current?.offsetHeight ?? 0) - 6, transform: layout.below ? undefined : 'rotate(225deg)', left: Math.max(layout.left + 16, Math.min(layout.left + (card.current?.offsetWidth ?? 460) - 24, layout.box.left + layout.box.width / 2 - 6)) }} />}
+    <div ref={card} className="attendance-tour-card" role="dialog" aria-label={cleaning ? "数据清洗新手指引" : "考勤新手指引"}
       aria-labelledby="attendance-tour-title" aria-describedby="attendance-tour-text" tabIndex={-1}
       style={{ top: layout?.top ?? 12, left: layout?.left ?? 12, visibility: layout ? 'visible' : 'hidden' }}>
       <div className="attendance-tour-top"><span>新手指引 · {tour.index + 1} / {tour.steps.length}</span>
@@ -205,7 +207,7 @@ function TourOverlay({ tour, onIndex, onClose }: {
         <button type="button" className="attendance-tour-skip" onClick={onClose}>跳过指引</button>
         <div>{tour.index > 0 && <button type="button" className="secondary" onClick={/* 点击时，通知调用方执行 onIndex。 */ () => onIndex(tour.index - 1)}>上一步</button>}
           <button type="button" onClick={/* 点击时，按索引小于tour.steps.length - 1选择对应结果。 */ () => tour.index < tour.steps.length - 1 ? onIndex(tour.index + 1) : onClose()}>
-            {tour.index < tour.steps.length - 1 ? '下一步 →' : step.action ? '开始操作' : '完成指引'}
+            {nextLabel ?? (tour.index < tour.steps.length - 1 ? '下一步 →' : step.action ? '开始操作' : '完成指引')}
           </button></div>
       </div>
     </div>

@@ -13,3 +13,6 @@
 @media print { .attendance-tour-layer { display:none !important; } }
 
 .attendance-tour-arrow { position:fixed; width:12px; height:12px; transform:rotate(45deg); background:#fff; border-top:1px solid #dce4f1; border-left:1px solid #dce4f1; z-index:1; }
+
+/* 清洗时可直接操作表头、条件或预览结果。 */
+.cleaning-tour .attendance-tour-shade,.cleaning-tour .attendance-tour-arrow { pointer-events:none; }

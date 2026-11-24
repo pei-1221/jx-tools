@@ -76,14 +76,14 @@ export function AttendanceHelp() {
   /** 重新启动新手指引。 */
   function replay() {
     close()
-    if (pathname === '/attendance') requestAnimationFrame(/* 进入考勤页后再触发新手引导，确保目标页面已挂载。 */ () => window.dispatchEvent(new Event('jx-attendance-tour')))
-    else void navigate('/attendance?guide=attendance')
+    if (pathname === '/' + guide) requestAnimationFrame(() => window.dispatchEvent(new Event('jx-' + guide + '-tour')))
+    else void navigate('/' + guide + '?guide=' + guide)
   }
   return createPortal(<dialog ref={dialog} className={cleaning ? "attendance-help cleaning-guide" : "attendance-help"} aria-labelledby="attendance-help-title"
     onCancel={/* 取消时，更新zoom，关闭帮助并回到原操作位置。 */ event => { event.preventDefault(); event.stopPropagation(); if (zoom) setZoom(undefined); else close() }}
     onClose={/* 窗口关闭后，更新展开状态为假，更新zoom。 */ () => { setOpen(false); setZoom(undefined) }}>
     {open && <div className="attendance-help-frame">
-      <header inert={!!zoom}><div><span>{draft ? '草稿预览' : '帮助中心'} / {moduleName}</span><h1 id="attendance-help-title">{cleaning ? '数据清洗使用指南' : '考勤使用帮助'}</h1></div><div className="attendance-help-actions">{!cleaning && !draft && <button className="secondary" onClick={replay}>新手指引</button>}<button type="button" className="secondary attendance-help-close" aria-label="关闭使用帮助" title="关闭使用帮助" onClick={close}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button></div></header>
+      <header inert={!!zoom}><div><span>{draft ? '草稿预览' : '帮助中心'} / {moduleName}</span><h1 id="attendance-help-title">{cleaning ? '数据清洗使用指南' : '考勤使用帮助'}</h1></div><div className="attendance-help-actions">{!draft && <button className="secondary" onClick={replay}>新手指引</button>}<button type="button" className="secondary attendance-help-close" aria-label="关闭使用帮助" title="关闭使用帮助" onClick={close}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg></button></div></header>
       <div className="attendance-help-layout" inert={!!zoom}>
         <aside><label className="attendance-help-search">搜索操作或问题<input type="search" value={query} onChange={/* 输入或选择改变时，更新query。 */ e => setQuery(e.target.value)} placeholder={cleaning ? '例如：筛选、合计' : '例如：休息日有打卡'} /></label>
           {query.trim() && <section className="attendance-help-search-results" aria-label="搜索结果"><p role="status">{results.length ? `找到 ${results.length} 个问题` : '未找到匹配问题，可从下方目录查看'}</p>{results.map(/* 转换 results 中的每一项，生成操作按钮。 */ a => <button key={a.id} onClick={/* 点击时，切换到所选问题。 */ () => choose(a.id)}>{a.title}</button>)}</section>}
