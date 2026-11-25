@@ -6,7 +6,7 @@ import { AccountSecurity, SecurityError, type Session } from './account-security
 import { publicSecurityRoute, privateSecurityRoute } from './security-routes.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes, createHash } from 'node:crypto';
-import { Store, password, equals, validOtp, modules, usage, metrics, type Account, type Usage } from './store.ts';
+import { Store, password, equals, validOtp, modules, metrics, type Account, type Usage } from './store.ts';
 type Item = {
     id: string;
     module: string;
@@ -49,19 +49,20 @@ export function createApp(source: Store | RecordStore, options: Options) {
         if (!route.startsWith('/api/') && serveStatic?.(req, res, route)) return;
         if (!route.startsWith('/api/'))
             return send(res, 404, { error: '不存在' });
+        // 对旧客户端保持禁用响应。提前返回，不解析事件或写入设备、限流等统计请求记录。
+        if (route === '/api/public/events' && req.method === 'POST')
+            return send(res, 200, { accepted: false });
+        if (route === '/api/public/config' && req.method === 'GET')
+            return send(res, 200, { online: false, modules: [] });
         const ip = options.trustProxy ? String(req.headers['x-real-ip'] ?? req.socket.remoteAddress) : req.socket.remoteAddress ?? 'unknown';
         if (await limited(ip, 300))
             return send(res, 429, { error: '请求过于频繁，请稍后再试' });
-        // 仅用户站的匿名统计写入可使用它自己的源；管理操作仍校验后台源。
-        const publicEvent = route === '/api/public/events' && !!options.publicOrigin && req.headers.origin === options.publicOrigin;
-        if (req.method !== 'GET' && ((!publicEvent && req.headers.origin !== options.origin) || !req.headers['content-type']?.startsWith('application/json')))
+        if (req.method !== 'GET' && (req.headers.origin !== options.origin || !req.headers['content-type']?.startsWith('application/json')))
             return send(res, 403, { error: '请求来源无效' });
         const cookie = req.headers.cookie?.match(/(?:^|;\s*)jx_admin=([a-f0-9]{64})(?:;|$)/)?.[1];
         const session = cookie ? await store.get<Session>('session', cookie) : undefined;
         const account = session && session.expires > Date.now() ? await store.get<Account>('account', session.account) : undefined;
         const actor = account && !account.disabled && !account.pending && ['owner', 'operator', 'viewer'].includes(account.role) ? account : undefined;
-        if (req.method === 'GET' && route === '/api/public/config')
-            return send(res, 200, { online: true, modules: await Promise.all(modules.map(/* 读取模块开关，未配置时仅考勤默认启用。 */ async (id) => await store.get('module', id) ?? { id, enabled: id === 'attendance' })) });
         let body: Record<string, unknown> = {};
         if (req.method !== 'GET') {
             try {
@@ -81,22 +82,6 @@ export function createApp(source: Store | RecordStore, options: Options) {
             }
             catch {
                 return send(res, 400, { error: '请求格式错误' });
-            }
-        }
-        if (route === '/api/public/events' && req.method === 'POST') {
-            try {
-                const event = usage(body);
-                if (event.module !== 'attendance' || (await store.get<{
-                    enabled: boolean;
-                }>('module', event.module))?.enabled === false)
-                    return send(res, 200, { accepted: false });
-                // One terminal result per operation prevents retries changing success/failure counts.
-                const key = event.operation + ':' + (event.outcome === 'start' ? 'start' : 'terminal');
-                await store.insert('event', key, event);
-                return send(res, 200, { accepted: true });
-            }
-            catch {
-                return send(res, 400, { error: '统计字段无效' });
             }
         }
         if (route === '/api/public/feedback' && req.method === 'POST') {
@@ -226,9 +211,7 @@ export function createApp(source: Store | RecordStore, options: Options) {
                 }>('improvement', code))?.status ?? '待处理' }))) : summary.flowStarts >= 30 && summary.flowCompleted / summary.flowStarts < 0.5 ? [{ id: 'FLOW_DROP', revision: (await store.get<{revision?:number}>('improvement','FLOW_DROP'))?.revision??0, title: '开始处理后完成导出的比例偏低', evidence: `${summary.flowStarts}次流程中${summary.flowCompleted}次完成导出`, certainty: '可能原因', action: '结合反馈检查离开最多的步骤，先验证是否仅预览无需导出，再决定改动。', metric: '同批流程导出完成率', status: (await store.get<{
                         status: string;
                     }>('improvement', 'FLOW_DROP'))?.status ?? '待处理' }] : [];
-            return send(res, 200, { ...summary, newDevices, returningDevices: summary.devices - newDevices, versions, suggestions, insufficient: summary.flowStarts < 30, modules: await Promise.all(modules.filter(/* 选择账号有权查看且符合当前筛选的模块。 */ id => scope(id) && (module === 'all' || id === module)).map(/* 将模块采集开关、接入情况与本期指标合并。 */ async (id) => ({ id, integrated: id === 'attendance', enabled: (await store.get<{
-                        enabled: boolean;
-                    }>('module', id))?.enabled ?? id === 'attendance', ...metrics(events.filter(/* 只汇总当前模块的使用事件。 */ e => e.module === id)) }))) });
+            return send(res, 200, { ...summary, newDevices, returningDevices: summary.devices - newDevices, versions, suggestions, insufficient: summary.flowStarts < 30, modules: await Promise.all(modules.filter(/* 选择账号有权查看且符合当前筛选的模块。 */ id => scope(id) && (module === 'all' || id === module)).map(/* 将模块采集开关、接入情况与本期指标合并。 */ async (id) => ({ id, integrated: id === 'attendance', enabled: false, ...metrics(events.filter(/* 只汇总当前模块的使用事件。 */ e => e.module === id)) }))) });
         }
         if (route === '/api/admin/feedback' && req.method === 'GET')
             return send(res, 200, paged(filtered(await store.list<Item>('feedback'))));
@@ -239,9 +222,7 @@ export function createApp(source: Store | RecordStore, options: Options) {
                     note: string;
                 }>('error-state', e.id))?.note ?? '' })))));
         if (route === '/api/admin/modules' && req.method === 'GET' && actor.role === 'owner')
-            return send(res, 200, await Promise.all(modules.filter(/* 筛选当前查看范围内的模块配置。 */ id => scope(id) && (module === 'all' || id === module)).map(/* 读取模块的启用状态和是否已接入采集。 */ async (id) => ({ id, integrated: id === 'attendance', enabled: (await store.get<{
-                    enabled: boolean;
-                }>('module', id))?.enabled ?? id === 'attendance' }))));
+            return send(res, 200, await Promise.all(modules.filter(/* 筛选当前查看范围内的模块配置。 */ id => scope(id) && (module === 'all' || id === module)).map(/* 读取模块的启用状态和是否已接入采集。 */ async (id) => ({ id, integrated: id === 'attendance', enabled: false }))));
         if (route === '/api/admin/accounts' && req.method === 'GET' && actor.role === 'owner')
             return send(res, 200, (await store.list<Account>('account')).map(safe));
         if (route === '/api/admin/audit' && req.method === 'GET' && actor.role === 'owner')
@@ -269,12 +250,8 @@ export function createApp(source: Store | RecordStore, options: Options) {
             });
             return send(res, 200, { ok: true });
         }
-        if (req.method === 'POST' && route === '/api/admin/modules' && actor.role === 'owner') {
-            if (body.id !== 'attendance' || typeof body.enabled !== 'boolean')
-                return send(res, 400, { error: '模块尚未接入' });
-            await store.transaction(/* 同一事务更新考勤采集开关和审计记录。 */ async () => { await assertCurrentActor(); await store.put('module', 'attendance', { enabled: body.enabled }); await store.audit(actor.name, '更改统计采集开关', 'attendance'); });
-            return send(res, 200, { ok: true });
-        }
+        if (req.method === 'POST' && route === '/api/admin/modules' && actor.role === 'owner')
+            return send(res, 410, { error: '使用统计已停用' });
         if (req.method === 'POST' && route === '/api/admin/accounts' && actor.role === 'owner') {
             // Account administration requires a fresh authenticator code, not just a stolen session.
             if (!validOtp(actor.totp, String(body.verify ?? '')))

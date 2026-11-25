@@ -145,10 +145,6 @@ export function InformationPage({ path }: { path: string }) {
               <dd>导入文件在本设备处理。项目和结果保存在当前浏览器；清理浏览器数据或换设备前，请先下载备份。</dd>
             </div>
             <div>
-              <dt>使用统计</dt>
-              <dd>考勤使用统计默认关闭。可在<Link to="/support">支持与反馈</Link>查看统计内容，随时更改选择。</dd>
-            </div>
-            <div>
               <dt>项目备份</dt>
               <dd>支持普通和加密项目包。更换设备前可先备份。</dd>
             </div>

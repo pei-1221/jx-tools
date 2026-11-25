@@ -1,5 +1,4 @@
 import { formulaPolicy, sumPolicy } from './cleaning/restore-sums'
-import { startOperation, trackOperation } from './operations/client'
 import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Attendance } from './Attendance'
@@ -177,24 +176,17 @@ export function ImportCheck({
         )
       )
         return
-      const finish = tool === 'attendance' ? startOperation('import') : undefined
-      try {
-        const imported = await task('create', { file, tool })
-        if (project)
-          await store.commit(/* 提交状态，把导入结果接入已有项目。 */ (current) => attachImportedProject(current, imported, tool))
-        else
-          await store.open(
-            existing
-              ? attachImportedProject(existing, imported, tool)
-              : imported,
-            false
-          )
-        setTransferId('')
-        finish?.('success')
-      } catch (error) {
-        finish?.(error instanceof Error && error.message === '操作已取消，原项目保持不变。' ? 'cancel' : 'failure')
-        throw error
-      }
+      const imported = await task('create', { file, tool })
+      if (project)
+        await store.commit(/* 提交状态，把导入结果接入已有项目。 */ (current) => attachImportedProject(current, imported, tool))
+      else
+        await store.open(
+          existing
+            ? attachImportedProject(existing, imported, tool)
+            : imported,
+          false
+        )
+      setTransferId('')
     })
   }
 
@@ -721,7 +713,7 @@ export function ImportCheck({
                 )
               }
               onExport={/* 汇集用户勾选的报表，并按确认的名称导出。 */ async (sheets, draft, name) => {
-                await trackOperation('export', /* 让 Worker 生成含多个工作表的 XLSX 文件。 */ () => downloads.tables(sheets, attendanceExportName(name, project.modules.attendance.config.month, draft)))
+                await downloads.tables(sheets, attendanceExportName(name, project.modules.attendance.config.month, draft))
                 window.dispatchEvent(new Event('jx-exported'))
               }}
               onClean={/* 响应 onClean，将目标工具绑定到指定数据版本后切换页面。 */ () => move('cleaning', input.id)}

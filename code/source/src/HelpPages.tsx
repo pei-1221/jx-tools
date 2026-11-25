@@ -4,7 +4,6 @@ import { openAttendanceHelp, openCleaningGuide } from './attendance/AttendanceHe
 import { guides, type Guide } from './help-admin/guides'
 import { refreshPublishedHelp, usePublishedHelp } from './help-admin/published-help'
 import type { HelpDocument } from './help-admin/model'
-import { UsageSetting } from './operations/UsageSetting'
 import { GuideSteps, homeGuide } from './project-ui/FirstVisitGuide'
 import { tools } from './tool-directory'
 
@@ -136,6 +135,5 @@ export function SupportPage() {
       <p className="mail-note">请用虚构姓名举例，无需发送员工考勤原表。</p>
     </section>
     <p className="mail-status" role="status">{status}</p>
-    <details className="usage-disclosure"><summary>匿名使用统计设置</summary><UsageSetting /></details>
   </section>
 }

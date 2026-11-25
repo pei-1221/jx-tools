@@ -361,7 +361,7 @@
 .help-reading button.help-article-row:hover:not(:disabled), .help-outline:hover { color: #234eac; background: #f4f7fc; }
 .help-article-row span { font-size: 22px; line-height: 1; color: #667998; }
 .help-detail, .help-detail-group details { border-bottom: 1px solid #e5eaf1; }
-.help-reading summary, .usage-disclosure summary { cursor: pointer; padding: 14px 6px; font-weight: 600; }
+.help-reading summary { cursor: pointer; padding: 14px 6px; font-weight: 600; }
 .help-detail-group p { margin: 0 8px 12px; }
 .help-chapter { margin: 10px 0 18px 12px; }
 .help-chapter h3 { margin: 0; padding: 10px 8px; font-size: 15px; background: #f5f7fa; }
@@ -379,11 +379,9 @@
 .mail-card button.mail-copy { color: #315bb6; padding: 6px 8px; }
 .mail-card button.mail-copy:hover:not(:disabled) { background: #edf3ff; }
 .mail-template { white-space: pre-line; background: #f4f6fa; border-radius: 7px; padding: 14px 16px; margin: 14px 0 10px; user-select: all; }
-.mail-card .mail-note, .usage-disclosure { font-size: 13px; color: #5c6779; }
+.mail-card .mail-note { font-size: 13px; color: #5c6779; }
 .mail-card .mail-note, .mail-status { margin: 0; }
 .mail-status:not(:empty) { margin-top: 12px; color: #284da9; }
-.usage-disclosure { margin-top: 8px; }
-.usage-disclosure label { display: inline-flex; align-items: baseline; gap: 6px; }
 @media (max-width: 700px) {
   .help-columns { display: block; }
   .help-tools { display: none; }
@@ -399,5 +397,4 @@
 .case-directory { margin: 18px 0; padding: 14px 18px 6px; border: 1px solid #dce3ed; border-radius: 10px; }
 .case-directory h3 { margin: 0; font-size: 16px; color: #253956; }
 .case-directory > .help-detail { border-bottom: 0; }
-.usage-disclosure p { line-height: 1.65; }
 @media (max-width: 700px) { .case-directory { padding: 12px 10px 4px; } }

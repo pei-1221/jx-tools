@@ -1,21 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { initializeOperations, recordStage } from './client'
+import { clearLegacyUsageSettings } from './client'
 import './operations.css'
 
-/** 保留统计授权与导出结果提示，遇到困难时进入邮件反馈页。 */
+/** 显示导出结果提示，遇到困难时进入邮件反馈页。 */
 export function PublicOperations() {
   const [notice, setNotice] = useState(false)
-  useEffect(/* 初始化统计并监听考勤访问及导出。 */ () => {
-    void initializeOperations()
+  useEffect(/* 清除旧统计设置并监听导出结果。 */ () => {
+    clearLegacyUsageSettings()
     /** 在导出后提供反馈入口。 */
     const exported = () => setNotice(true)
-    /** 进入考勤页时记录已授权的访问。 */
-    const visit = () => { if (location.hash === '#/attendance') recordStage('visit') }
-    window.addEventListener('hashchange', visit)
     window.addEventListener('jx-exported', exported)
     return /* 页面卸载时移除事件监听。 */ () => {
-      window.removeEventListener('hashchange', visit)
       window.removeEventListener('jx-exported', exported)
     }
   }, [])

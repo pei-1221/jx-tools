@@ -33,7 +33,7 @@ async function fixture(publicOrigin?: string) {
     return {status:res.status,body:await res.json() as Record<string,unknown>,cookie:res.headers.get('set-cookie')?.split(';')[0]??''}
   }
   /** 以指定账号完成测试登录，保留会话和防伪凭据。 */
-  async function login(name:string) {const r=await request('auth/login',{name,password:'test-only-long-password',otp:otp(secret)});assert.equal(r.status,200);return {cookie:r.cookie,csrf:String(r.body.csrf)}}
+  async function login(name:string, code=otp(secret)) {const r=await request('auth/login',{name,password:'test-only-long-password',otp:code});assert.equal(r.status,200);return {cookie:r.cookie,csrf:String(r.body.csrf)}}
   return {store,request,login,/* 断开现有连接，待服务器关闭再释放存储。 */ close:async()=>{server.closeAllConnections();await new Promise<void>(/* 等待服务关闭完成后继续清理测试资源。 */ r=>server.close(/* 关闭回调触发后解除等待。 */ ()=>r()));store.close()}}
 }
 void test('admin denies anonymous reads, foreign origins, missing CSRF, wrong passwords and OTP',/* 分别检查匿名请求、跨源、缺少请求凭证以及密码和动态码错误。 */ async()=>{
@@ -41,20 +41,22 @@ void test('admin denies anonymous reads, foreign origins, missing CSRF, wrong pa
   assert.equal((await f.request('admin/overview')).status,401)
   assert.equal((await f.request('auth/login',{name:'owner',password:'wrong',otp:otp(secret)})).status,401)
   assert.equal((await f.request('auth/login',{name:'owner',password:'test-only-long-password',otp:'bad'})).status,401)
-  const owner=await f.login('owner')
+  const usedCode=otp(secret)
+  const owner=await f.login('owner',usedCode)
   assert.equal((await f.request('admin/modules',{id:'attendance',enabled:false},owner,{Origin:'https://evil.example'})).status,403)
   assert.equal((await f.request('admin/modules',{id:'attendance',enabled:false},owner,{'X-CSRF-Token':'wrong'})).status,403)
-  assert.equal((await f.request('auth/login',{name:'owner',password:'test-only-long-password',otp:otp(secret)})).status,401)
+  assert.equal((await f.request('auth/login',{name:'owner',password:'test-only-long-password',otp:usedCode})).status,401)
   assert.equal((await f.request('auth/logout',{},owner)).status,200)
   assert.equal((await f.request('admin/overview',undefined,owner)).status,401)
  }finally{await f.close()}
 })
-void test('public site origin is accepted for opted-in events only', /* 用户站可提交统计事件，管理写入仍局限于后台站点。 */ async () => {
+void test('retired event route ignores public posts', /* 旧用户站请求返回停用结果，管理写入仍局限于后台站点。 */ async () => {
   const headers = { Origin: 'https://public.example.test' }
   const f = await fixture(headers.Origin)
   try {
     const eventResult = await f.request('public/events', event(), undefined, headers)
     assert.equal(eventResult.status, 200)
+    assert.equal(eventResult.body.accepted, false)
     const owner = await f.login('owner')
     assert.equal((await f.request('admin/modules', { id: 'attendance', enabled: false }, owner, headers)).status, 403)
   } finally { await f.close() }
@@ -96,18 +98,17 @@ void test('stale feedback editor cannot overwrite a newer note or append a succe
     assert.equal((await f.request('admin/feedback', { id, status: '已完成', note: '刷新后保存', expectedRevision: 1 }, session)).status, 200)
   } finally { await f.close() }
 })
-void test('event retry and terminal conflicts do not inflate counts; paused collection preserves tools API',/* 统计重试和冲突结束状态不能增加计数，暂停采集后工具仍可使用。 */ async()=>{
+void test('retired collection ignores prior configuration and cannot be re-enabled', /* 历史开关及旧客户端均不能恢复采集，历史记录保持原样。 */ async()=>{
  const f=await fixture();try {
-  const start=event();await f.request('public/events',start);await f.request('public/events',start)
-  await f.request('public/events',{...start,id:randomUUID(),outcome:'success'})
-  await f.request('public/events',{...start,id:randomUUID(),outcome:'failure',code:'IMPORT_FAILED'})
-  assert.equal(f.store.list('event').length,2)
+  const prior=usage(event())
+  f.store.insert('event','historical',prior)
+  f.store.put('module','attendance',{enabled:true})
   const owner=await f.login('owner')
-  assert.equal((await f.request('admin/overview',undefined,owner)).body.success,1)
-  await f.request('admin/modules',{id:'attendance',enabled:false},owner)
-  assert.equal((await f.request('public/events',event())).body.accepted,false)
+  assert.equal((await f.request('public/config')).body.online,false)
+  assert.equal((await f.request('admin/modules',{id:'attendance',enabled:true},owner)).status,410)
+  for (const outcome of ['start','success','failure']) assert.equal((await f.request('public/events',event({outcome}))).body.accepted,false)
+  assert.deepEqual(f.store.list('event'),[prior])
   assert.equal((await f.request('health')).status,200)
-  assert.equal(f.store.list('event').length,2)
  }finally{await f.close()}
 })
 void test('metrics deduplicate devices and cohort flows; cancellation is separate from successful attempts',/* 按设备去重并核算分组流程，单独记录取消与成功。 */ ()=>{

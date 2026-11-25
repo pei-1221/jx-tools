@@ -1,4 +1,3 @@
-import { recordStage, trackOperation } from './operations/client'
 import './attendance/overview.css'
 import { useMemo, useRef, useState } from 'react'
 import { ImportOverview } from './attendance/ImportOverview'
@@ -195,7 +194,7 @@ export function Attendance({
           source!.employees.find(/* 按当天结果中的工号关联员工档案。 */ (e) => e.id === day.employee)!.name
         )
       )
-    await trackOperation('review', /* 通知调用方执行 onSaveWorkspace。 */ () => onSaveWorkspace(w, 'records'))
+    await onSaveWorkspace(w, 'records')
     setReceipt(changes)
   }
   /** 只保存当前工作区的考勤符号设置。 */
@@ -365,8 +364,7 @@ export function Attendance({
           onChange={change}
           onBack={/* 返回时，更新步骤为0。 */ () => setStep(0)}
           onCalculate={/* 响应 onCalculate，执行操作并在成功、失败或取消时记录对应结果，记录已到达的流程步骤。 */ async () => {
-            await trackOperation('rules', onCalculate)
-            recordStage('review')
+            await onCalculate()
             setStep(2)
           }}
         />
