@@ -15,7 +15,7 @@
 
 ## 考勤使用统计停用与账号协议 · 2026-11-25
 
-负责人确认停止考勤使用统计，以个人身份运营，沿用官网支持邮箱 526947468@qq.com。更新涉及用户站、旧统计云函数和独立后台服务。正式站切换步骤与验收口径见[停用交接](records/ATTENDANCE-USAGE-RETIREMENT-2026-11-25.md)。[用户协议](docs/account/user-agreement-draft.md)和[隐私政策](docs/account/privacy-policy-draft.md)均为审核稿。
+负责人确认停止考勤使用统计，以个人身份运营，沿用官网支持邮箱 jxtools1221@foxmail.com。更新涉及用户站、旧统计云函数和独立后台服务。正式站切换步骤与验收口径见[停用交接](records/ATTENDANCE-USAGE-RETIREMENT-2026-11-25.md)。[用户协议](docs/account/user-agreement-draft.md)和[隐私政策](docs/account/privacy-policy-draft.md)均为审核稿。
 
 ## 数据清洗上线交接 · 2026-11-24
 

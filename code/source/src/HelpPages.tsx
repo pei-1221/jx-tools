@@ -9,7 +9,7 @@ import { tools } from './tool-directory'
 
 const topics = [...tools, { path: 'backup', label: '备份与恢复' }]
 const featuredIds = ['import', 'formats', 'bulk', 'export']
-const supportEmail = '526947468@qq.com'
+const supportEmail = 'jxtools1221@foxmail.com'
 const mailTemplate = '我在使用：\n操作到这一步：\n我遇到的问题或建议：'
 const mailLink = 'mailto:' + supportEmail + '?subject=' + encodeURIComponent('JX TOOLS 使用反馈') + '&body=' + encodeURIComponent(mailTemplate.replaceAll('\n', '\r\n'))
 
