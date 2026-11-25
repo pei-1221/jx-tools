@@ -1,3 +1,4 @@
+import { useAccount } from '../account/context'
 import { Fragment, useMemo, useEffect, useRef, useState } from 'react'
 import {dataTask} from '../workers/client'
 import {limits} from '../domain/resource-limits'
@@ -108,7 +109,8 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
   },[input,sheets,editor,plan])
   const inspectingDate=editor?.q.calendarGroup && active!==undefined && checking?.issues[active]
   const visible=(duplicate || inspectingDate) && checking?checking.before:preview??manualInput??current
-  const totalKey = 'jx-cleaning-totals:' + input.id
+  const { space } = useAccount()
+  const totalKey = space.owner === null ? 'jx-cleaning-totals:' + input.id : JSON.stringify(['jx-totals',space.owner,input.id])
   const [totalChoices,setTotalChoices] = useState<Map<string,boolean>>(/* 从会话恢复表底合计列的选择。 */ () => {
     try { return new Map(JSON.parse(sessionStorage.getItem(totalKey) ?? '[]')) }
     catch { return new Map() }

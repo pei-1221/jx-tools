@@ -1,3 +1,5 @@
+import { useAccount } from './account/context'
+import { accountsEnabled } from './account/client'
 import { openAttendanceHelp } from './attendance/AttendanceHelp'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -91,6 +93,7 @@ function Disclosure({
 
 /** 显示站点导航并标记当前工具。 */
 export function TopNavigation({ currentTool }: { currentTool?: Tool }) {
+  const account = useAccount()
   const current = tools.find(/* 查找首个满足“path等于currentTool”的记录。 */ (tool) => tool.path === currentTool)
   return (
     <header className="top-header">
@@ -128,13 +131,15 @@ export function TopNavigation({ currentTool }: { currentTool?: Tool }) {
           label={
             <>
               <span className="top-avatar" aria-hidden="true">
-                访
+                {account.user ? '用' : '访'}
               </span>
-              访客
+              {account.user?.label ?? '访客'}
             </>
           }
           id="top-guest"
         >
+          {accountsEnabled && <button className="jx-account-item" onClick={account.login}>{account.user ? '切换账号' : '登录'}</button>}
+          {account.user && <button className="jx-account-item" onClick={account.logout}>退出账号</button>}
           <Link to="/help" onClick={/* 考勤页就地打开帮助窗口，其余页面沿链接进入帮助中心。 */ event => {
             if (currentTool === 'attendance') {
               event.preventDefault()

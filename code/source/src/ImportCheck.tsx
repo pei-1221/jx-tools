@@ -1,5 +1,5 @@
 import { formulaPolicy, sumPolicy } from './cleaning/restore-sums'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Attendance } from './Attendance'
 import { Statistics } from './Statistics'
@@ -14,6 +14,7 @@ import {
   restoreCleaningResult,
 } from './cleaning/project-actions'
 import { DataPreview } from './DataPreview'
+import { useAccount } from './account/context'
 import { useLocalProject } from './useLocalProject'
 import { attendanceExportName } from './domain/attendance-export'
 import { fileDownloads, saveDownload } from './project-ui/file-downloads'
@@ -63,7 +64,8 @@ export function ImportCheck({
   mode?: Tool | 'home'
   onContinue: (tool: Tool) => void
 }) {
-  const store = useLocalProject()
+  const { space } = useAccount()
+  const store = useLocalProject(space)
   const { task, processing, cancel } = useDataTask()
   const downloads = fileDownloads(task)
   const { project, busy, saving } = store
@@ -74,6 +76,14 @@ export function ImportCheck({
   const [cleaningSession, setCleaningSession] = useState(0)
   const [editingCleaning,setEditingCleaning]=useState(false)
   const [rollbackError, setRollbackError] = useState('')
+  useEffect(() => {
+    /** 正在读写或存在未应用预览时，先完成当前工具操作。 */
+    function beforeSwitch(event: Event) {
+      if (busy || saving || processing || editingCleaning || packageMode) event.preventDefault()
+    }
+    window.addEventListener('jx-before-account-switch', beforeSwitch)
+    return () => window.removeEventListener('jx-before-account-switch', beforeSwitch)
+  }, [busy, saving, processing, editingCleaning, packageMode])
   const onHome = mode === 'home'
   const tool = mode && mode !== 'home' ? mode : undefined
   const input =
@@ -166,7 +176,7 @@ export function ImportCheck({
     event.currentTarget.value = ''
     if (!file || !tool) return
     void store.run(/* 在任务内执行，兼容旧项目中已保存的核对状态，创建数据处理 Worker 并提交指定任务。 */ async () => {
-      const existing = project ?? (store.recent ? await upgradeReviewState((await dataTask('prepare', { project: store.recent })).project, true) : undefined)
+      const existing = project ?? (store.recent ? await upgradeReviewState((await dataTask('prepare', { project: store.recent })).project, space.owner === null) : undefined)
       if (
         existing?.modules[tool].inputId &&
         !window.confirm(

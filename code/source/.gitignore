@@ -37,3 +37,6 @@ test-results/
 dist-admin/
 
 dist-usage/
+
+# 本机账号验收临时密钥和数据库。
+account-trial-data/

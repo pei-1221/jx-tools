@@ -1,5 +1,9 @@
 # Work / Codex 代码交接
 
+## 邮箱登录与本机项目隔离 · 2026-11-25
+
+负责人已验收停用考勤统计后的导出、数据清洗和使用指南。公共账号登录已进入本机验收。测试方法、工作区隔离边界和腾讯云联调条件见[账号交接](records/ACCOUNT-WORKSPACES-2026-11-25.md)。收费仍关闭。
+
 ## 考勤使用统计停用与账号协议 · 2026-11-25
 
 负责人确认停止考勤使用统计，以个人身份运营，沿用官网支持邮箱 526947468@qq.com。更新涉及用户站、旧统计云函数和独立后台服务。正式站切换步骤与验收口径见[停用交接](records/ATTENDANCE-USAGE-RETIREMENT-2026-11-25.md)。[用户协议](docs/account/user-agreement-draft.md)和[隐私政策](docs/account/privacy-policy-draft.md)均为审核稿。

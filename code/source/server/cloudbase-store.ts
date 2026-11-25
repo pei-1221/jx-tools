@@ -25,8 +25,8 @@ export class CloudBaseStore implements RecordStore {
   private readonly db: CloudDatabase
   private readonly collection: string
   /** 限定后台集合命名空间并初始化加密器。 */
-  constructor(db: CloudDatabase, secret: string, collection = 'jx_admin_records') {
-    if (!/^jx_admin_[a-z0-9_]+$/.test(collection)) throw new Error('后台须使用独立的 jx_admin_ 集合')
+  constructor(db: CloudDatabase, secret: string, collection = 'jx_admin_records', purpose: 'admin' | 'user' = 'admin') {
+    if (purpose === 'user' ? collection !== 'jx_public_accounts' : !/^jx_admin_[a-z0-9_]+$/.test(collection)) throw new Error('账号与后台须使用各自独立的集合')
     this.vault = new Vault(secret)
     this.db = db
     this.collection = collection
