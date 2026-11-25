@@ -47,6 +47,9 @@ export function accountHttp(service: EmailAccounts, origin: string, legal: Legal
       try { body = JSON.parse(Buffer.concat(chunks).toString()); if (!body || typeof body !== 'object' || Array.isArray(body)) throw Error() }
       catch { throw new AccountError(400, '请求格式无效。') }
       if (Object.keys(body).some(key => !fields[action].includes(key) || (key === 'releaseOthers' ? typeof body[key] !== 'boolean' : typeof body[key] !== 'string'))) throw new AccountError(400, '请求包含无关字段。')
+      if (service.closedMailbox && (!['send', 'verify', 'logout'].includes(action) || body.releaseOthers === true)) {
+        throw new AccountError(403, '封闭验收仅开放验证码登录与退出。')
+      }
       const peer = req.socket.remoteAddress ?? 'unknown'
       const proof = { code: body.code, challenge: body.challenge }
       const login = (result: Awaited<ReturnType<EmailAccounts['verify']>>) => {
