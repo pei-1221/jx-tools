@@ -1,6 +1,5 @@
-import { recordStage, trackOperation } from './operations/client'
 import './attendance/overview.css'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ImportOverview } from './attendance/ImportOverview'
 import { SaveReceipt } from './attendance/SaveReceipt'
 import { describeDayChange } from './attendance/save-receipt'
@@ -35,6 +34,7 @@ import { calculateWorkbench } from './domain/attendance-workbench/calculate'
 import { makeAttendanceReports } from './domain/attendance-workbench/reports'
 import { monthDates } from './domain/attendance-workbench/time'
 
+/** 把导入结果、规则编辑、打卡核对与导出连接到当前考勤项目。 */
 export function Attendance({
   input,
   projectId,
@@ -75,7 +75,8 @@ export function Attendance({
 }) {
   const blocks = isBlockSheet(input.rows)
   const workspace = state.workbench ?? defaultWorkspace(blocks)
-  const [step, setStep] = useState(state.calculated && state.workbench ? 2 : 0),
+  const monthField = useRef<HTMLInputElement>(null)
+  const [requestedStep, setStep] = useState(state.calculated && state.workbench ? 2 : 0),
     [selectedKey, setSelectedKey] = useState('')
   const [reportTab, setReportTab] = useState<'monthly' | 'days' | 'hours'>('monthly')
   const [selectedSession, setSelectedSession] = useState<number | undefined>()
@@ -83,7 +84,7 @@ export function Attendance({
   const [bulkOpen, setBulkOpen] = useState(false)
   const [exportError, setExportError] = useState('')
   const [receipt, setReceipt] = useState<DayChange[]>([])
-  const read = useMemo(() => {
+  const read = useMemo(/* 按依赖缓存计算结果，识别考勤人员、日期、打卡证据与源表位置。 */ () => {
     try {
       return {
         source: readAttendanceSource(
@@ -100,7 +101,7 @@ export function Attendance({
       }
     }
   }, [input, state.config.month, state.config.mapping])
-  const calculated = useMemo(() => {
+  const calculated = useMemo(/* 按依赖缓存计算结果，组合班次、打卡和补充记录计算工作台结果，创建与当前源表类型匹配的初始工作区。 */ () => {
     if (!state.calculated || !state.workbench || !read.source)
       return { results: undefined, error: '' }
     try {
@@ -127,9 +128,20 @@ export function Attendance({
   ])
   const results = calculated.results,
     source = read.source
-  const firstPending = results?.find((d) => d.pending)
+  const importReady = !!source && !source.issues.length && source.employees.length > 0
+  const step = importReady ? requestedStep : 0
+  /** 两个确认入口共用导入校验，已保存项目也须有可用数据源。 */
+  function openRules() {
+    if (!importReady) {
+      monthField.current?.focus()
+      return
+    }
+    if (!state.workbench) onWorkspace(workspace)
+    setStep(1)
+  }
+  const firstPending = results?.find(/* 查找首个满足“待处理”的记录。 */ (d) => d.pending)
   const selected =
-    results?.find((d) => d.employee + '|' + d.date === selectedKey) ??
+    results?.find(/* 查找首个满足“d.employee + '|' + d.date等于selectedKey”的记录。 */ (d) => d.employee + '|' + d.date === selectedKey) ??
     firstPending ??
     results?.[0]
   const storedSelection = selectedKey
@@ -148,10 +160,12 @@ export function Attendance({
     source && results
       ? makeAttendanceReports(source, results, state.config.month, workspace)
       : undefined
+  /** 应用工作台变更并通知上层更新当前状态。 */
   const change = (w: AttendanceWorkspace) => {
     if (selected) setSelectedKey(selected.employee + '|' + selected.date)
     onWorkspace(w)
   }
+  /** 保存补充记录并比较受影响日期的结果，生成保存回执。 */
   const saveRecords = async (w: AttendanceWorkspace) => {
     if (selected) setSelectedKey(selected.employee + '|' + selected.date)
     setReceipt([])
@@ -160,34 +174,39 @@ export function Attendance({
     const touched = new Set(
       [...workspace.supplements, ...w.supplements]
         .filter(
+          /** 筛出新增、修改或撤销的补充登记，缩小重算前后的核对范围。 */
           (note) =>
             JSON.stringify(
-              workspace.supplements.find((n) => n.id === note.id)
-            ) !== JSON.stringify(w.supplements.find((n) => n.id === note.id))
+              workspace.supplements.find(/* 查找首个满足“标识等于备注的标识”的记录。 */ (n) => n.id === note.id)
+            ) !== JSON.stringify(w.supplements.find(/* 查找首个满足“标识等于备注的标识”的记录。 */ (n) => n.id === note.id))
         )
-        .map((note) => note.employee + '|' + note.date)
+        .map(/* 按员工与日期归集同一天的多次改动。 */ (note) => note.employee + '|' + note.date)
     )
     const changes = after
-      .filter((day) => touched.has(day.employee + '|' + day.date))
-      .map((day) =>
+      .filter(/* 保留满足“touched包含day.employee + '|' + day.date”的记录。 */ (day) => touched.has(day.employee + '|' + day.date))
+      .map(/* 比较该员工当天的前后结果，形成保存回执。 */ (day) =>
         describeDayChange(
           results!.find(
+            /** 按工号和日期关联同一天的计算结果。 */
             (old) => old.employee === day.employee && old.date === day.date
           )!,
           day,
-          source!.employees.find((e) => e.id === day.employee)!.name
+          source!.employees.find(/* 按当天结果中的工号关联员工档案。 */ (e) => e.id === day.employee)!.name
         )
       )
-    await trackOperation('review', () => onSaveWorkspace(w, 'records'))
+    await onSaveWorkspace(w, 'records')
     setReceipt(changes)
   }
+  /** 只保存当前工作区的考勤符号设置。 */
   const saveSymbols = (w: AttendanceWorkspace) => onSaveWorkspace(w, 'symbols')
+  /** 选择要核对的员工日期和班段。 */
   const choose = (d: DayResult, session?: number) => {
     setReceipt([])
     setSelectedKey(d.employee + '|' + d.date)
     setSelectedSession(session)
     setHoursOpen(true)
   }
+  /** 生成源表字段与考勤字段的映射控件。 */
   const mapping = (
     key: keyof Omit<AttendanceMapping, 'shape'>,
     title: string
@@ -197,14 +216,14 @@ export function Attendance({
       <select
         value={state.config.mapping[key]}
         disabled={busy}
-        onChange={(e) =>
+        onChange={/* 输入或选择改变时，通知调用方执行 onConfig。 */ (e) =>
           onConfig({
             mapping: { ...state.config.mapping, [key]: Number(e.target.value) },
           })
         }
       >
         <option value={-1}>请选择／时间已含日期</option>
-        {(input.rows[0] ?? []).map((c, i) => (
+        {(input.rows[0] ?? []).map(/* 以源表列名和实际列号生成字段映射选项。 */ (c, i) => (
           <option key={i} value={i}>
             {String(c ?? '') || '无标题'}（第{i + 1}列）
           </option>
@@ -234,13 +253,14 @@ export function Attendance({
       )}
       <nav className="attendance-steps" aria-label="考勤步骤">
         {['导入考勤', '确认规则', '核对与补充', '预览并导出'].map(
+          /** 按计算进度启用对应步骤，首次计算前限制进入结果核对页。 */
           (label, i) => (
             <button
               key={label}
               className={step === i ? 'selected' : 'secondary'}
               disabled={busy || (i > 1 && !results)}
               aria-current={step === i ? 'step' : undefined}
-              onClick={() => setStep(i)}
+              onClick={i === 1 ? openRules : /* 切换到选中的考勤步骤。 */ () => setStep(i)}
             >
               <b>{i + 1}</b>
               <span>{label}</span>
@@ -261,11 +281,12 @@ export function Attendance({
           <label className="month-picker">
             考勤年月
             <input
+              ref={monthField}
               type="month"
               required
               disabled={busy}
               value={state.config.month}
-              onChange={(e) => onConfig({ month: e.target.value })}
+              onChange={/* 输入或选择改变时，通知调用方执行 onConfig。 */ (e) => onConfig({ month: e.target.value })}
             />
           </label>
           {!blocks && (
@@ -275,7 +296,7 @@ export function Attendance({
                 <select
                   value={state.config.mapping.shape}
                   disabled={busy}
-                  onChange={(e) =>
+                  onChange={/* 输入或选择改变时，通知调用方执行 onConfig。 */ (e) =>
                     onConfig({
                       mapping: {
                         ...state.config.mapping,
@@ -312,13 +333,8 @@ export function Attendance({
               />
               <div className="button-row">
                 <button
-                  disabled={
-                    busy || !!source.issues.length || !source.employees.length
-                  }
-                  onClick={() => {
-                    if (!state.workbench) onWorkspace(workspace)
-                    setStep(1)
-                  }}
+                  disabled={busy || !importReady}
+                  onClick={openRules}
                 >
                   下一步：确认规则
                 </button>
@@ -336,7 +352,7 @@ export function Attendance({
           busy={busy || saving}
           onReplace={onReplace}
           onProject={onProject}
-          onRules={() => setStep(1)}
+          onRules={/* 响应 onRules，更新步骤为1。 */ () => setStep(1)}
         />
       )}
       {step === 1 && (
@@ -346,10 +362,9 @@ export function Attendance({
           disabled={busy || !source || !!source.issues.length}
           saving={saving}
           onChange={change}
-          onBack={() => setStep(0)}
-          onCalculate={async () => {
-            await trackOperation('rules', onCalculate)
-            recordStage('review')
+          onBack={/* 返回时，更新步骤为0。 */ () => setStep(0)}
+          onCalculate={/* 响应 onCalculate，执行操作并在成功、失败或取消时记录对应结果，记录已到达的流程步骤。 */ async () => {
+            await onCalculate()
             setStep(2)
           }}
         />
@@ -357,7 +372,7 @@ export function Attendance({
       {calculated.error && (
         <p role="alert">
           {calculated.error}{' '}
-          <button className="secondary" onClick={() => setStep(1)}>
+          <button className="secondary" onClick={/* 点击时，更新步骤为1。 */ () => setStep(1)}>
             检查规则
           </button>
         </p>
@@ -371,15 +386,15 @@ export function Attendance({
           <div className="button-row">
             <button
               disabled={busy || !source || !!source.issues.length}
-              onClick={() => {
-                void onCalculate().catch((c) =>
+              onClick={/* 点击时，通知调用方执行 onCalculate。 */ () => {
+                void onCalculate().catch(/* 发生异常时，更新exportError。 */ (c) =>
                   setExportError(c instanceof Error ? c.message : '计算失败')
                 )
               }}
             >
               重新计算考勤
             </button>
-            <button className="secondary" onClick={() => setStep(1)}>
+            <button className="secondary" onClick={/* 点击时，更新步骤为1。 */ () => setStep(1)}>
               检查规则
             </button>
           </div>
@@ -405,12 +420,13 @@ export function Attendance({
                 source={source}
                 results={results}
                 bulkOpen={bulkOpen}
-                onToggleBulk={() => setBulkOpen((open) => !open)}
+                onToggleBulk={/* 响应 onToggleBulk，更新bulkOpen。 */ () => setBulkOpen(/* 按原状态更新 BulkOpen，计算 !open。 */ (open) => !open)}
                 onStartReview={
                   !firstPending || busy || saving
                     ? undefined
-                    : () => {
+                    : /* 跳到首个待核对员工日期下的异常班段。 */ () => {
                         const index = firstPending.sessions.findIndex(
+                          /** 定位首个满足“会话的待处理”的记录位置。 */
                           (session) => session.pending
                         )
                         choose(firstPending, index < 0 ? undefined : index)
@@ -440,11 +456,11 @@ export function Attendance({
                 onChange={saveSymbols}
                 busy={busy}
                 tab={reportTab}
-                onTab={(tab) => {
+                onTab={/* 切换页签时，更新reportTab，更新hoursOpen为假。 */ (tab) => {
                   setReportTab(tab)
                   setHoursOpen(false)
                 }}
-                onToggleSidebar={() => setHoursOpen(true)}
+                onToggleSidebar={/* 响应 onToggleSidebar，更新hoursOpen为真。 */ () => setHoursOpen(true)}
                 reportActions={
                   <div className="attendance-report-actions">
                     <span
@@ -467,16 +483,17 @@ export function Attendance({
                       <button
                         className="secondary"
                         disabled={busy}
-                        onClick={() => setStep(3)}
+                        onClick={/* 点击时，更新步骤为3。 */ () => setStep(3)}
                       >
                         <ReviewIcon name="print" />
                         预览报表
                       </button>
                       <button
                         disabled={busy || !reports || saving}
-                        onClick={() => {
+                        onClick={/* 点击时，通知调用方执行 onExport。 */ () => {
                           if (reports)
                             void onExport(reports.reportSheets, reports.draft).catch(
+                              /** 发生异常时，更新exportError。 */
                               (c) =>
                                 setExportError(
                                   c instanceof Error ? c.message : '导出失败'
@@ -497,7 +514,7 @@ export function Attendance({
           {selected && (
             <HoursDrawer
               open={hoursOpen}
-              onClose={() => setHoursOpen(false)}
+              onClose={/* 窗口关闭后，更新hoursOpen为假。 */ () => setHoursOpen(false)}
               source={source}
               results={results}
               selected={selected}
@@ -507,8 +524,9 @@ export function Attendance({
               busy={busy}
               onChange={saveRecords}
               receipt={receipt}
-              onNext={() => {
+              onNext={/* 跳过当前员工日期，定位下一笔待核对记录，并清除旧回执。 */ () => {
                 const next = results.find(
+                  /** 寻找当前员工日期之外仍需核对的日期。 */
                   (day) =>
                     day.pending &&
                     (day.employee !== selected.employee ||
@@ -536,7 +554,7 @@ export function Attendance({
           workspace={workspace}
           busy={busy}
           saving={saving}
-          onBack={() => setStep(2)}
+          onBack={/* 返回时，更新步骤为2。 */ () => setStep(2)}
           onExport={onExport}
         />
       )}

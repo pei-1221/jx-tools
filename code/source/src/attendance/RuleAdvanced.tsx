@@ -1,5 +1,6 @@
 import type { Rules } from '../domain/attendance-workbench/types'
 import { RuleTime } from './RuleSchedule'
+/** 编辑取卡窗口等高级考勤规则。 */
 export function RuleAdvanced({
   rules: r,
   onChange: patch,
@@ -7,9 +8,10 @@ export function RuleAdvanced({
   rules: Rules
   onChange: (patch: Partial<Rules>) => void
 }) {
+  /** 为指定窗口边界提供编辑控件。 */
   const windowPoint = (index: number, field: 'from' | 'to', value: string) =>
     patch({
-      points: r.points.map((p, i) =>
+      points: r.points.map(/* 转换 points 中的每一项，按i等于索引选择对应结果。 */ (p, i) =>
         i === index ? { ...p, [field]: value } : p
       ) as Rules['points'],
     })
@@ -33,12 +35,12 @@ export function RuleAdvanced({
                 <RuleTime
                   label="上班取卡窗口起"
                   value={r.points[0].from}
-                  onChange={(v) => windowPoint(0, 'from', v)}
+                  onChange={/* 输入或选择改变时，为指定窗口边界提供编辑控件。 */ (v) => windowPoint(0, 'from', v)}
                 />
                 <RuleTime
                   label="上班取卡窗口止"
                   value={r.points[0].to}
-                  onChange={(v) => windowPoint(0, 'to', v)}
+                  onChange={/* 输入或选择改变时，为指定窗口边界提供编辑控件。 */ (v) => windowPoint(0, 'to', v)}
                 />
               </div>
             </div>
@@ -49,12 +51,12 @@ export function RuleAdvanced({
                   <RuleTime
                     label="中午取卡窗口起"
                     value={r.noonFrom}
-                    onChange={(v) => patch({ noonFrom: v })}
+                    onChange={/* 把本字段的编辑合并到当前考勤规则，保留其他设置。 */ (v) => patch({ noonFrom: v })}
                   />
                   <RuleTime
                     label="中午取卡窗口止"
                     value={r.noonTo}
-                    onChange={(v) => patch({ noonTo: v })}
+                    onChange={/* 把本字段的编辑合并到当前考勤规则，保留其他设置。 */ (v) => patch({ noonTo: v })}
                   />
                 </div>
               </div>
@@ -65,12 +67,12 @@ export function RuleAdvanced({
                 <RuleTime
                   label="下班取卡窗口起"
                   value={r.points[3].from}
-                  onChange={(v) => windowPoint(3, 'from', v)}
+                  onChange={/* 输入或选择改变时，为指定窗口边界提供编辑控件。 */ (v) => windowPoint(3, 'from', v)}
                 />
                 <RuleTime
                   label="下班取卡窗口止"
                   value={r.points[3].to}
-                  onChange={(v) => windowPoint(3, 'to', v)}
+                  onChange={/* 输入或选择改变时，为指定窗口边界提供编辑控件。 */ (v) => windowPoint(3, 'to', v)}
                 />
               </div>
             </div>
@@ -83,7 +85,7 @@ export function RuleAdvanced({
                 min="1"
                 max="720"
                 value={r.gapMinutes}
-                onChange={(e) => patch({ gapMinutes: Number(e.target.value) })}
+                onChange={/* 把本字段的编辑合并到当前考勤规则，保留其他设置。 */ (e) => patch({ gapMinutes: Number(e.target.value) })}
               />
             </label>
           )}
@@ -105,17 +107,17 @@ export function RuleAdvanced({
                 min="0"
                 max="1439"
                 value={r.graceMinutes}
-                onChange={(e) =>
+                onChange={/* 把本字段的编辑合并到当前考勤规则，保留其他设置。 */ (e) =>
                   patch({ graceMinutes: Number(e.target.value) })
                 }
               />
             </label>
-            {(['lateMode', 'earlyMode'] as const).map((key) => (
+            {(['lateMode', 'earlyMode'] as const).map(/* 分别为迟到和早退显示当前采用的计算规则。 */ (key) => (
               <label key={key}>
                 {key === 'lateMode' ? '迟到' : '早退'}分钟计算
                 <select
                   value={r[key]}
-                  onChange={(e) => patch({ [key]: e.target.value })}
+                  onChange={/* 把本字段的编辑合并到当前考勤规则，保留其他设置。 */ (e) => patch({ [key]: e.target.value })}
                 >
                   <option value="scheduled">从规定时间计算</option>
                   <option value="excess">仅计算超出宽限部分</option>

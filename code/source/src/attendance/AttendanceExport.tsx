@@ -11,6 +11,7 @@ import type {
   DayResult,
 } from '../domain/attendance-workbench/types'
 import type { ExportTable } from '../domain/spreadsheet'
+/** 预览考勤报表并收集导出选项。 */
 export function AttendanceExport({
   source,
   results,
@@ -49,16 +50,17 @@ export function AttendanceExport({
   } catch (c) {
     nameError = c instanceof Error ? c.message : '请检查文件名。'
   }
-  const pending = results.filter((d) => d.pending).length,
+  const pending = results.filter(/* 只列仍需人工核对的记录。 */ (d) => d.pending).length,
     columns = summaryColumnIndices(reports.summaryRows[0])
   const preview =
     tab === 'monthly'
       ? reports.monthlyRows
-      : tab === 'days' ? reports.dayRows : reports.summaryRows.map((row, index) =>
-          columns.map((col) =>
+      : tab === 'days' ? reports.dayRows : reports.summaryRows.map(/* 转换 summaryRows 中的每一项，转换各项数据。 */ (row, index) =>
+          columns.map(/* 转换 列 中的每一项，按索引等于0选择对应结果。 */ (col) =>
             index === 0 ? summaryHeading(row[col]) : row[col]
           )
         )
+  /** 校验导出名称并提交选定报表。 */
   async function download() {
     if (downloading || busy || saving || nameError) return
     setDownloading(true)
@@ -80,7 +82,7 @@ export function AttendanceExport({
   const button = (
     <button
       disabled={busy || saving || downloading || !!nameError}
-      onClick={() => void download()}
+      onClick={/* 点击时，校验导出名称并提交选定报表。 */ () => void download()}
     >
       {downloading
         ? '正在生成…'
@@ -92,13 +94,13 @@ export function AttendanceExport({
       <div className="export-layout">
         <section className="card export-preview">
           <div className="attendance-tabs">
-            {(['monthly', 'days', 'hours'] as const).map((t) => (
+            {(['monthly', 'days', 'hours'] as const).map(/* 按月报、天数或工时类别切换导出预览。 */ (t) => (
               <button
                 role="tab"
                 aria-selected={tab === t}
                 className={tab === t ? 'selected' : 'secondary'}
                 key={t}
-                onClick={() => setTab(t)}
+                onClick={/* 点击时，更新页签。 */ () => setTab(t)}
               >
                 {t === 'monthly' ? '考勤明细' : t === 'days' ? '天数统计' : '工时表'}
               </button>
@@ -133,7 +135,7 @@ export function AttendanceExport({
               workspace={workspace}
               busy={false}
               readOnly
-              onSelect={() => undefined}
+              onSelect={/* 导出预览为只读，选中行不会改写考勤核对状态。 */ () => undefined}
             />
           ) : (
             <DataPreview rows={preview} pageSize={20} />
@@ -190,7 +192,7 @@ export function AttendanceExport({
               <input
                 aria-label="导出文件名称"
                 value={name}
-                onChange={(e) => {
+                onChange={/* 输入或选择改变时，更新名称，更新message为“”。 */ (e) => {
                   setName(e.target.value)
                   setMessage('')
                 }}

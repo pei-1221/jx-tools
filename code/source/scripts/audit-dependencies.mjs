@@ -18,7 +18,7 @@ for (const [name, item] of Object.entries(report.vulnerabilities)) {
   for (const via of item.via) {
     if (typeof via === 'string') {
       if (!report.vulnerabilities[via]) unresolved.push(`${name}: unrecognized dependency ${via}`)
-    } else if (name !== 'picomatch' || via.url !== known || via.name !== 'picomatch' || !item.nodes.every(node => locations.includes(node))) {
+    } else if (name !== 'picomatch' || via.url !== known || via.name !== 'picomatch' || !item.nodes.every(/* 只允许审计报告中已逐一确认执行过隔离措施的安装路径。 */ node => locations.includes(node))) {
       unresolved.push(`${name}: ${via.url}`)
     }
   }

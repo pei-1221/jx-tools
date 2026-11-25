@@ -12,6 +12,7 @@ import type {
   DayResult,
 } from '../domain/attendance-workbench/types'
 
+/** 展示原始打卡、节点选择、补充记录和当日认可工时。 */
 export function ReviewSidebar({
   source,
   results,
@@ -41,13 +42,15 @@ export function ReviewSidebar({
 }) {
   const [editing, setEditing] = useState(false)
   const [punchEdit, setPunchEdit] = useState<{ employee: string; date: string; node: number } | null>(null)
-  const pending = results.filter((d) => d.pending)
+  const pending = results.filter(/* 只列仍需人工核对的记录。 */ (d) => d.pending)
+  /** 格式化打卡时间供核对展示。 */
   const stamp = (n: number) => showTime(n).replace(/:00$/, '')
   const selectedName = source.employees.find(
+    /** 查找首个满足“标识等于选中项的员工”的记录。 */
     (e) => e.id === selected?.employee
   )?.name
-  const otherRest = pending.find((d) => d !== selected && d.rest)
-  const otherMissing = pending.find((d) => d !== selected && !d.rest)
+  const otherRest = pending.find(/* 查找首个满足“d不等于选中项且休息”的记录。 */ (d) => d !== selected && d.rest)
+  const otherMissing = pending.find(/* 查找首个满足“d不等于选中项且不满足“休息””的记录。 */ (d) => d !== selected && !d.rest)
   return (
     <aside className="review-sidebar">
       <div className="review-panel-title">
@@ -71,14 +74,14 @@ export function ReviewSidebar({
           </div>
           <h3>原始打卡</h3>
           <div className="review-original-punches">
-            {selected.punches.some((p) => !p.manual) ? (
+            {selected.punches.some(/* 检查是否存在满足“不满足“manual””的记录。 */ (p) => !p.manual) ? (
               selected.punches
-                .filter((p) => !p.manual)
-                .map((p) => (
+                .filter(/* 保留满足“不满足“manual””的记录。 */ (p) => !p.manual)
+                .map(/* 展示当前核对记录关联的打卡来源。 */ (p) => (
                   <span
                     key={p.id}
                     className={
-                      selected.unused.some((u) => u.punch.id === p.id)
+                      selected.unused.some(/* 检查是否存在满足“标识等于标识”的记录。 */ (u) => u.punch.id === p.id)
                         ? 'not-used'
                         : ''
                     }
@@ -92,12 +95,12 @@ export function ReviewSidebar({
               <span className="muted">当天没有打卡记录</span>
             )}
           </div>
-          {selected.punches.some((p) => p.manual) && (
+          {selected.punches.some(/* 检查是否存在满足“manual”的记录。 */ (p) => p.manual) && (
             <p className="muted">
               人工补卡：
               {selected.punches
-                .filter((p) => p.manual)
-                .map((p) => stamp(p.seconds))
+                .filter(/* 保留满足“manual”的记录。 */ (p) => p.manual)
+                .map(/* 把实际打卡时刻格式化为核对侧栏中的时间文本。 */ (p) => stamp(p.seconds))
                 .join('、')}
               （详见当天补充记录）
             </p>
@@ -107,7 +110,7 @@ export function ReviewSidebar({
               <summary>
                 {selected.unused.length} 条记录未采用 · 查看原因
               </summary>
-              {selected.unused.map((u) => (
+              {selected.unused.map(/* 转换 unused 中的每一项，生成说明文字。 */ (u) => (
                 <p key={u.punch.id}>
                   {stamp(u.punch.seconds)}：{u.reason}（{u.punch.cell}）
                 </p>
@@ -119,12 +122,12 @@ export function ReviewSidebar({
             workspace={workspace}
             activeSession={activeSession}
             busy={busy}
-            onEditPunch={(node) => setPunchEdit({ employee: selected.employee, date: selected.date, node })}
+            onEditPunch={/* 响应 onEditPunch，更新punchEdit。 */ (node) => setPunchEdit({ employee: selected.employee, date: selected.date, node })}
           />
           {punchEdit && punchEdit.employee === selected.employee && punchEdit.date === selected.date && (
             <PunchSelectionDialog key={`${punchEdit.employee}|${punchEdit.date}|${punchEdit.node}`}
               source={source} workspace={workspace} day={selected} month={month} node={punchEdit.node}
-              busy={busy} onChange={onChange} onClose={() => setPunchEdit(null)} />
+              busy={busy} onChange={onChange} onClose={/* 窗口关闭后，更新punchEdit。 */ () => setPunchEdit(null)} />
           )}
           <p className="review-rule-caption">
             <ReviewIcon name="info" />
@@ -136,7 +139,7 @@ export function ReviewSidebar({
           {selected.issues.length > 1 && (
             <details className="review-unused">
               <summary>查看全部核对问题</summary>
-              {selected.issues.map((issue, i) => (
+              {selected.issues.map(/* 转换 选中项的问题 中的每一项，生成说明文字。 */ (issue, i) => (
                 <p key={i}>{issue}</p>
               ))}
             </details>
@@ -144,7 +147,7 @@ export function ReviewSidebar({
           <div className="review-day-actions">
             <button
               disabled={busy}
-              onClick={() => setEditing(!editing)}
+              onClick={/* 点击时，更新editing。 */ () => setEditing(!editing)}
               aria-expanded={editing}
             >
               补充记录
@@ -164,6 +167,7 @@ export function ReviewSidebar({
               busy={busy}
               onChange={onChange}
               receipt={(receipt ?? []).filter(
+                /** 保留满足“员工等于选中项的员工且日期等于选中项的日期”的记录。 */
                 (change) =>
                   change.employee === selected.employee &&
                   change.date === selected.date
@@ -177,7 +181,7 @@ export function ReviewSidebar({
         {otherRest && (
           <button
             className="review-issue-shortcut"
-            onClick={() => onSelect(otherRest)}
+            onClick={/* 点击时，通知调用方执行 onSelect。 */ () => onSelect(otherRest)}
           >
             <ReviewIcon name="alert" />
             <strong>休息日有打卡</strong>
@@ -188,7 +192,7 @@ export function ReviewSidebar({
         {otherMissing && (
           <button
             className="review-issue-shortcut"
-            onClick={() => onSelect(otherMissing)}
+            onClick={/* 点击时，通知调用方执行 onSelect。 */ () => onSelect(otherMissing)}
           >
             <ReviewIcon name="alert" />
             <strong>缺卡或取卡异常</strong>
@@ -205,11 +209,11 @@ export function ReviewSidebar({
         {!!pending.length && (
           <details className="review-other-issues">
             <summary>全部待核对记录 · {pending.length} 人日</summary>
-            {pending.map((d) => (
+            {pending.map(/* 转换 待处理 中的每一项，生成操作按钮。 */ (d) => (
               <button
                 className="secondary"
                 key={d.employee + d.date}
-                onClick={() => onSelect(d)}
+                onClick={/* 点击时，通知调用方执行 onSelect。 */ () => onSelect(d)}
               >
                 {d.employee} · {d.date.slice(5)} · {d.issues[0]}
               </button>

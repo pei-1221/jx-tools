@@ -1,5 +1,6 @@
 /** Read-only UI guidance. Selectors never trigger business actions. */
 export type TourStep = { target: string; title: string; text: string; action?: boolean }
+/** 定义引导目标、步骤说明及其关联页面。 */
 const step = (target: string, title: string, text: string, action = false): TourStep => ({ target, title, text, action })
 export const attendanceTours = {
   entry: [
@@ -21,7 +22,7 @@ export const attendanceTours = {
     step('.rule-workweek', '设置每周工作日', '蓝色为工作日，白色为休息日。点击星期切换，按本单位的每周安排设置。'),
     step('.rule-calendar-details', '调整节假日和调休日期', '展开“调整具体日期”，点击日期切换工作或休息。具体日期设置优先于每周安排；系统不会自动替您确定法定节假日。'),
     step('.rule-advanced:first-of-type', '检查取卡窗口', '展开“取卡设置”，确认允许取卡的时间范围。上班取窗口内最早卡，下班取最晚卡；四次打卡还需检查中午窗口与最小间隔。'),
-    step('.rule-advanced:last-of-type', '检查迟到与早退规则', '展开后设置宽限分钟，以及从规定时间或扣除宽限后计算。缺卡不会自动补造工时，也不会直接认定旷工。'),
+    step('.rule-advanced:last-of-type', '检查迟到与早退规则', '迟到先扣除重叠的已准假时长，再按此处设置的宽限和计时方式计算。缺卡不会自动补造工时，也不会直接认定旷工。'),
     step('.rule-summary-column', '核对摘要后开始计算', '核对每天工时、本月工作与休息天数、计划应出勤。确认无误后点击“确认规则，开始核对”；指引不会代您提交。', true),
   ],
   review: [
@@ -77,11 +78,12 @@ export const attendanceTours = {
 export type TourPage = keyof typeof attendanceTours
 export const tourStorageKey = 'jx:attendance-tour:v1'
 export type TourMemory = { version: 1; legacy: boolean; seen: TourPage[] }
+/** 读取并兼容已有的引导完成记录。 */
 export function readTourMemory(raw: string | null, legacySeen: boolean): TourMemory {
   try {
     const parsed = JSON.parse(raw ?? 'null') as TourMemory | null
     if (parsed?.version === 1 && typeof parsed.legacy === 'boolean' && Array.isArray(parsed.seen))
-      return { version: 1, legacy: parsed.legacy, seen: parsed.seen.filter(p => Object.hasOwn(attendanceTours, p)) }
+      return { version: 1, legacy: parsed.legacy, seen: parsed.seen.filter(/* 保留当前版本可识别的引导阶段，兼容旧阅读记录。 */ p => Object.hasOwn(attendanceTours, p)) }
   } catch { /* Invalid preference must never block attendance. */ }
   return { version: 1, legacy: legacySeen, seen: [] }
 }

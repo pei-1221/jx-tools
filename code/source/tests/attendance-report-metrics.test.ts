@@ -14,17 +14,19 @@ import { read, utils } from 'xlsx'
 import { strFromU8, unzipSync } from 'fflate'
 
 const month = '2026-10'
+/** 生成带午休的两卡制完整月份及报表对照样例。 */
 function fixture() {
   const w = defaultWorkspace(false)
   w.rules.lunch = { enabled: true, start: '12:00', end: '13:00' }
   const source: AttendanceSource = { layout: 'mapped', occupiedCells: 44, issues: [], employees: [{ id: '001', name: '合成甲', department: '测试' }], punches: [] }
-  for (const date of monthDates(month).filter(d => !isRestDate(d, w.rules))) {
+  for (const date of monthDates(month).filter(/* 按工作日历筛除休息日。 */ d => !isRestDate(d, w.rules))) {
     for (const t of ['09:00', '18:00']) source.punches.push({ id: date + t, employee: '001', date, seconds: seconds(t), cell: 'A1', raw: t })
   }
   return { w, source }
 }
+/** 构造带员工、日期、时段与依据的合成补录记录。 */
 const note = (date: string, type: Supplement['type'], start = '09:00', end = '18:00'): Supplement => ({ id: date + type, date, employee: '001', type, start, end, reason: '合成核实', confirmSchedule: true })
-void test('fixed calendar expected hours; hierarchy closes and rest-day business adds explained eight hours', () => {
+void test('fixed calendar expected hours; hierarchy closes and rest-day business adds explained eight hours', /* 固定日历应出勤与分层指标核对，休息日外出增量单独解释。 */ () => {
   const { w, source } = fixture()
   w.supplements = [note('2026-10-03', '外出')]
   const snapshot = structuredClone({ w, source }), results = calculateWorkbench(source, month, w)
@@ -42,21 +44,21 @@ void test('fixed calendar expected hours; hierarchy closes and rest-day business
   const next = makeMetricReports(source, calculateWorkbench(source, month, w), month, w).hourMetrics.rows[0]
   assert.equal(next.expected, 184); assert.equal(next.weekdayBusiness, 8); assert.equal(next.restBusiness, 0)
 })
-void test('equal totals cannot hide rest-day work offsetting working-day early departure', () => {
+void test('equal totals cannot hide rest-day work offsetting working-day early departure', /* 即使工时合计相同，也须揭示休息日工作与工作日早退的抵消。 */ () => {
   const { w, source } = fixture()
-  source.punches.find(p => p.id === '2026-10-01' + '18:00')!.seconds = seconds('17:00')
+  source.punches.find(/* 按唯一源卡标识找到指定日的十八点离岗卡。 */ p => p.id === '2026-10-01' + '18:00')!.seconds = seconds('17:00')
   w.supplements = [note('2026-10-03', '外出', '09:00', '10:00'), note('2026-10-03', '休息日确认', '10:00', '18:00')]
   const r = makeMetricReports(source, calculateWorkbench(source, month, w), month, w).hourMetrics.rows[0]
   assert.equal(r.recognized, 176); assert.equal(r.early, 1)
   assert.match(String(r.explanation), /早退1h/); assert.match(String(r.explanation), /休息日出勤认可1h/)
   assert.equal(r.unknown, 0)
 })
-void test('approved partial rest retains .5 attendance and real two hours; rest excludes lunch and calendar rest', () => {
+void test('approved partial rest retains .5 attendance and real two hours; rest excludes lunch and calendar rest', /* 已批半休保留半天出勤和两小时实绩，休息扣除午休及日历休息。 */ () => {
   const { w, source } = fixture(), date = '2026-10-28'
   w.supplements = [note(date, '休息日确认', '11:00')]
-  source.punches.find(p => p.id === date + '18:00')!.seconds = seconds('11:00')
+  source.punches.find(/* 按唯一源卡标识找到指定日的十八点离岗卡。 */ p => p.id === date + '18:00')!.seconds = seconds('11:00')
   const next = changePunchSelection(source, month, w, '001', date, 3, date + '18:00', '已核实')
-  const results = calculateWorkbench(source, month, next), day = results.find(d => d.date === date)!
+  const results = calculateWorkbench(source, month, next), day = results.find(/* 提取指定日期的计算结果。 */ d => d.date === date)!
   assert.equal(day.workedSeconds, 7200)
   assert.equal(dayHourMetrics(day, next).rest, 21600)
   const r = makeMetricReports(source, results, month, next)
@@ -67,10 +69,10 @@ void test('approved partial rest retains .5 attendance and real two hours; rest 
   assert.equal(r.dayMetrics.rows[0].rest, 9.5)
   assert.equal(r.hourMetrics.rows[0].unknown, 0)
 })
-void test('missing punches are unknown, not absence; classified holidays use actual unequal half lengths', () => {
+void test('missing punches are unknown, not absence; classified holidays use actual unequal half lengths', /* 缺卡保留未知状态，各类休假按实际半天长度计算。 */ () => {
   const { w, source } = fixture()
   w.supplements = [note('2026-10-01', '年假', '13:00'), note('2026-10-02', '旷工', '09:00', '12:00')]
-  source.punches = source.punches.filter(p => p.id !== '2026-10-05' + '18:00')
+  source.punches = source.punches.filter(/* 去掉指定工作日的离岗卡，构造缺卡场景。 */ p => p.id !== '2026-10-05' + '18:00')
   const r = makeMetricReports(source, calculateWorkbench(source, month, w), month, w)
   assert.equal(r.hourMetrics.rows[0].leave, 5); assert.equal(r.hourMetrics.rows[0].leave1, 5)
   assert.equal(r.dayMetrics.rows[0].leave1, .5)
@@ -80,20 +82,20 @@ void test('missing punches are unknown, not absence; classified holidays use act
   assert.match(String(r.hourMetrics.rows[0].explanation), /未确认8h/)
   assert.equal(r.hourMetrics.rows[0].early, 0)
 })
-void test('non-hour and nested columns stay out of default view; direct children follow each parent', () => {
+void test('non-hour and nested columns stay out of default view; direct children follow each parent', /* 默认工时视图排除非工时及嵌套列，展开顺序应与父子关系一致。 */ () => {
   const defaults = visibleMetricColumns(hourMetricColumns, false, [])
-  assert.deepEqual(defaults.map(c => c.key), ['id','name','department','expected','explanation','recognized','leave','rest','absence','unknown','late','early','overtime'])
+  assert.deepEqual(defaults.map(/* 提取报表指标的稳定键，用于核对显示列。 */ c => c.key), ['id','name','department','expected','explanation','recognized','leave','rest','absence','unknown','late','early','overtime'])
   const second = visibleMetricColumns(hourMetricColumns, true, [])
-  assert.ok(second.some(c => c.key === 'worked')); assert.ok(!second.some(c => c.key === 'weekdayWorked'))
+  assert.ok(second.some(/* 检查所选指标列表中是否已包含目标工时层级。 */ c => c.key === 'worked')); assert.ok(!second.some(/* 检查所选指标列表中是否已包含目标工时层级。 */ c => c.key === 'weekdayWorked'))
   const third = visibleMetricColumns(hourMetricColumns, true, ['worked'])
-  const i = third.findIndex(c => c.key === 'worked')
-  assert.deepEqual(third.slice(i, i + 3).map(c => c.key), ['worked','weekdayWorked','restWorked'])
-  assert.ok(third.every(c => !c.label.includes('天数')))
+  const i = third.findIndex(/* 找到打卡工时父指标的位置以核对展开次序。 */ c => c.key === 'worked')
+  assert.deepEqual(third.slice(i, i + 3).map(/* 提取报表指标的稳定键，用于核对显示列。 */ c => c.key), ['worked','weekdayWorked','restWorked'])
+  assert.ok(third.every(/* 检查工时展示列均不带天数名称。 */ c => !c.label.includes('天数')))
   const css = readFileSync(new URL('../src/attendance/metric-table.css', import.meta.url), 'utf8')
   assert.ok(!css.includes('tr:hover')); assert.ok(!css.includes('nth-child'))
   assert.ok(!css.includes('font-size:')); assert.ok(!css.includes('selected'))
 })
-void test('export uses identical metrics and header-only hierarchy styles; expected persists in legacy summary', () => {
+void test('export uses identical metrics and header-only hierarchy styles; expected persists in legacy summary', /* 导出与页面共用指标，仅标题应用层级样式，旧汇总仍保留应出勤。 */ () => {
   const { w, source } = fixture()
   w.supplements = [note('2026-10-01', '休息日确认')]
   const report = makeAttendanceReports(source, calculateWorkbench(source, month, w), month, w)
@@ -103,15 +105,15 @@ void test('export uses identical metrics and header-only hierarchy styles; expec
     const rows = utils.sheet_to_json(book.Sheets[sheet], { header: 1 }) as unknown[][]
     assert.equal(rows[2][4], '说明')
     const expected = metricMatrix(metrics)
-    expected.forEach((r, i) => assert.deepEqual(rows[i + 2].slice(0, r.length), r))
+    expected.forEach(/* 将报表每一数据行与对应导出单元格逐列对照。 */ (r, i) => assert.deepEqual(rows[i + 2].slice(0, r.length), r))
   }
   const files = unzipSync(bytes), styles = strFromU8(files['xl/styles.xml'])
   for (const c of ['FFF4CC','E4EFFF','E3F5F1']) assert.ok(styles.includes(c))
   const rows = calculateWorkbench(source, month, w)
-  assert.equal(report.hourMetrics.total.worked, hours(rows.reduce((n, d) => n + d.workedSeconds, 0)))
+  assert.equal(report.hourMetrics.total.worked, hours(rows.reduce(/* 汇总未经显示取整的每日打卡工时秒数。 */ (n, d) => n + d.workedSeconds, 0)))
 })
 
-void test('web shows only exceptional notes; export ends in nonzero full summary for both reports', () => {
+void test('web shows only exceptional notes; export ends in nonzero full summary for both reports', /* 页面展示异常说明，两类导出的末尾须保留完整非零汇总。 */ () => {
   const { w, source } = fixture()
   let reports = makeMetricReports(source, calculateWorkbench(source, month, w), month, w)
   assert.equal(reports.dayMetrics.rows[0].explanation, '—')
@@ -122,7 +124,7 @@ void test('web shows only exceptional notes; export ends in nonzero full summary
     assert.match(String(matrix[1].at(-1)), /应出勤/)
     assert.doesNotMatch(String(matrix[1].at(-1)), /因公外出0|休假0|旷工0|未确认0|待确认0|待核对0/)
   }
-  source.punches = source.punches.filter(p => p.id !== '2026-10-05' + '18:00')
+  source.punches = source.punches.filter(/* 去掉指定工作日的离岗卡，构造缺卡场景。 */ p => p.id !== '2026-10-05' + '18:00')
   reports = makeMetricReports(source, calculateWorkbench(source, month, w), month, w)
   assert.match(String(reports.dayMetrics.rows[0].explanation), /待确认1天/)
   assert.doesNotMatch(String(reports.dayMetrics.rows[0].explanation), /应出勤|实际出勤/)

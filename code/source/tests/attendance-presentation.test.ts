@@ -24,7 +24,7 @@ const input: DataVersion = {
   label: '试岗',
   sheetName: 'Sheet1',
   rows,
-  sourceRows: rows.slice(1).map((_: unknown, i: number) => i + 2),
+  sourceRows: rows.slice(1).map(/* 将数据数组索引换算成含表头的工作表行号。 */ (_: unknown, i: number) => i + 2),
   date1904: false,
 }
 const source = readAttendanceSource(input, '2026-10', {
@@ -38,9 +38,9 @@ const source = readAttendanceSource(input, '2026-10', {
 const workspace = defaultWorkspace(true)
 const days = calculateWorkbench(source, '2026-10', workspace)
 
-void test('rest cards awaiting audit have explicit text; ordinary and reviewed rest remain distinct', () => {
-  const waiting = days.find((d) => needsRestReview(d))!
-  const ordinary = days.find((d) => d.rest && !d.punches.length)!
+void test('rest cards awaiting audit have explicit text; ordinary and reviewed rest remain distinct', /* 区分普通休息、休息日有卡待核对、已完成核对三种状态。 */ () => {
+  const waiting = days.find(/* 查找休息日有卡、仍需人工核对的记录。 */ (d) => needsRestReview(d))!
+  const ordinary = days.find(/* 查找没有打卡的普通休息日作参照。 */ (d) => d.rest && !d.punches.length)!
   assert.equal(dayDisplayStatus(waiting), '休息日有卡待审核')
   assert.equal(dayDisplayStatus(ordinary), '休息')
   const reviewed = {
@@ -53,14 +53,14 @@ void test('rest cards awaiting audit have explicit text; ordinary and reviewed r
   assert.equal(dayDisplayStatus(reviewed), '休息')
 })
 
-void test('compact daily preview preserves report hours, includes all 31 dates and changes no export', () => {
+void test('compact daily preview preserves report hours, includes all 31 dates and changes no export', /* 紧凑预览显示三十一天，既有工时和导出内容不变。 */ () => {
   const before = makeAttendanceReports(source, days, '2026-10', workspace)
-  const employeeDays = days.filter((d) => d.employee === source.employees[0].id)
+  const employeeDays = days.filter(/* 挑选首位员工的全部日期。 */ (d) => d.employee === source.employees[0].id)
   const detailRows = [
     before.detailRows[0],
     ...before.detailRows
       .slice(1)
-      .filter((row) => row[0] === employeeDays[0].employee),
+      .filter(/* 从导出中筛出同一员工的记录。 */ (row) => row[0] === employeeDays[0].employee),
   ]
   const snapshot = structuredClone(before)
   const compact = compactDailyHours(detailRows, employeeDays)
@@ -75,7 +75,7 @@ void test('compact daily preview preserves report hours, includes all 31 dates a
     '请假(h)',
     '认可工时(h)',
   ])
-  compact.slice(1).forEach((row, i) => {
+  compact.slice(1).forEach(/* 逐日对照紧凑表的日期、字段数量及值。 */ (row, i) => {
     const day = employeeDays[i]
     assert.equal(row.length, 8)
     assert.equal(row[0], day.date)

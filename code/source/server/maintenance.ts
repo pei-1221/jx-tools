@@ -7,6 +7,7 @@ type Backup = {
     integrity: boolean;
     offsiteVerified?: boolean;
 };
+/** 读取实际存储健康、最近备份、邮件队列和服务审计状态。 */
 export async function maintenance(store: RecordStore, mailConfigured: boolean) {
     await store.health();
     const backup = await store.get<Backup>('maintenance', 'backup'), restore = await store.get<{
@@ -16,14 +17,15 @@ export async function maintenance(store: RecordStore, mailConfigured: boolean) {
     }>('maintenance', 'mail');
     const jobs = await store.list<MailJob>('mail');
     return { service: '服务可响应', database: store.backend + ' 持久化（部署与恢复待验收）', mailConfigured, mailAcceptedAt: mail?.lastAccepted ?? null, mailDelivery: '投递到收件箱待实测', backup: backup ?? null, backupPolicy: store.backend === 'SQLite' ? '7份每日、4份每周（需配置任务）' : '云数据库备份策略待配置与实测', restoreAt: restore?.at ?? null,
-        backupStale: !backup || Date.now() - backup.at > 36 * 3600000, settings: await store.get('maintenance', 'settings') ?? { alerts: false, email: '' }, pendingMail: jobs.filter(j => j.state === 'pending').length, failedMail: jobs.filter(j => j.state === 'failed').length,
+        backupStale: !backup || Date.now() - backup.at > 36 * 3600000, settings: await store.get('maintenance', 'settings') ?? { alerts: false, email: '' }, pendingMail: jobs.filter(/* 统计尚未处理完毕的邮件。 */ j => j.state === 'pending').length, failedMail: jobs.filter(/* 统计已经达到失败状态的邮件。 */ j => j.state === 'failed').length,
         events: (await store.list<{
             at: string;
             actor: string;
             action: string;
             target: string;
-        }>('audit')).filter(e => e.actor === 'service' || e.actor === 'server').slice(0, 50) };
+        }>('audit')).filter(/* 仅选取服务或服务器自身留下的维护记录。 */ e => e.actor === 'service' || e.actor === 'server').slice(0, 50) };
 }
+/** 主管理员可向已验证的本人邮箱测试发信，或修改告警设置。 */
 export async function maintenanceAction(store: RecordStore, security: AccountSecurity, actor: Account, body: Record<string, unknown>) {
     if (actor.role !== 'owner')
         return undefined;
@@ -46,6 +48,7 @@ export async function maintenanceAction(store: RecordStore, security: AccountSec
     }
     throw new Error('操作无效');
 }
+/** 按备份超时、发信失败及恢复状态判断是否需要通知主管理员。 */
 export async function checkMaintenanceAlerts(store: RecordStore, security: AccountSecurity) {
     const settings = await store.get<{
         alerts: boolean;
@@ -65,7 +68,7 @@ export async function checkMaintenanceAlerts(store: RecordStore, security: Accou
         return;
     if (!failed && !previous?.failed)
         return;
-    await store.transaction(async () => {
+    await store.transaction(/* 事务内再次去重，将告警邮件、状态和审计一起写入。 */ async () => {
         const fresh = await store.get<{failed:boolean;at:number}>('maintenance', 'alert-state');
         if (fresh?.failed === failed && Date.now() - fresh.at < 86400000) return;
         await security.queue(owner.email!, failed ? 'JX TOOLS 运行告警' : 'JX TOOLS 运行恢复', failed ? '备份超过36小时未成功，或邮件投递存在失败。请进入运行维护检查。' : '已检测到新的有效备份且未发现失败邮件。请确认业务状态。');

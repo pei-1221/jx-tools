@@ -1,5 +1,6 @@
 import { cleaningOperations } from './types.ts'
 import type { CleaningCorrection, CleaningStep } from './types.ts'
+/** 检查清洗步骤与当前列范围及参数是否相容。 */
 export function validateCleaningSteps(
   value: unknown,
   width: number,
@@ -19,6 +20,7 @@ export function validateCleaningSteps(
       !step.columns.length ||
       new Set(step.columns).size !== step.columns.length ||
       !step.columns.every(
+        /** 限制处理列为当前工作表范围内的非负整数。 */
         (c: unknown) => Number.isInteger(c) && Number(c) >= 0 && Number(c) < width
       )
     )

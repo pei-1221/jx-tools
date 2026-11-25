@@ -1,12 +1,14 @@
 import { Buffer } from 'node:buffer'
 import { inflateSync } from 'node:zlib'
 import { HELP_LIMITS } from '../model.ts'
+/** 为 PNG 类型和数据字节计算 CRC-32 校验值。 */
 function crc(bytes: Uint8Array) {
   let value = 0xffffffff
   for (const byte of bytes) { value ^= byte; for (let n = 0; n < 8; n++) value = (value >>> 1) ^ (0xedb88320 & -(value & 1)) }
   return (value ^ 0xffffffff) >>> 0
 }
 /** Accept browser-canonicalized 8-bit RGB/RGBA PNG only; strip ancillary chunks. */
+/** 校验 PNG 尺寸、分块校验和与解压上限，仅保留渲染必需的数据块。 */
 export function validatePng(base64: unknown): Buffer {
   if (typeof base64 !== 'string' || base64.length > Math.ceil(HELP_LIMITS.imageBytes / 3) * 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) throw Error('图片必须是 1 MiB 以内的 PNG')
   const bytes = Buffer.from(base64, 'base64')

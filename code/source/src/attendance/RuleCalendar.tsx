@@ -4,6 +4,7 @@ import {
   isRestDate,
   setCalendarDate,
 } from '../domain/attendance-workbench/calendar'
+/** 编辑工作日与休息日安排。 */
 export function RuleCalendar({
   rules,
   month,
@@ -25,7 +26,7 @@ export function RuleCalendar({
         选中的星期为工作日，其他星期为休息日。节假日、调休按本单位安排调整。
       </p>
       <div className="rule-workweek">
-        {['一', '二', '三', '四', '五', '六', '日'].map((label, i) => {
+        {['一', '二', '三', '四', '五', '六', '日'].map(/* 逐日绑定每周休息日选项和星期编号。 */ (label, i) => {
           const n = (i + 1) % 7,
             work = !rules.restWeekdays.includes(n)
           return (
@@ -34,12 +35,12 @@ export function RuleCalendar({
               key={n}
               className={work ? 'selected' : 'secondary'}
               aria-pressed={work}
-              onClick={() =>
+              onClick={/* 点击时，通知调用方执行 onChange。 */ () =>
                 onChange({
                   ...rules,
                   restWeekdays: work
                     ? [...rules.restWeekdays, n]
-                    : rules.restWeekdays.filter((d) => d !== n),
+                    : rules.restWeekdays.filter(/* 保留满足“d不等于n”的记录。 */ (d) => d !== n),
                 })
               }
             >
@@ -55,13 +56,13 @@ export function RuleCalendar({
           点击日期切换工作 / 休息，具体日期优先于每周安排。
         </p>
         <div className="rule-calendar-grid">
-          {['一', '二', '三', '四', '五', '六', '日'].map((t) => (
+          {['一', '二', '三', '四', '五', '六', '日'].map(/* 按从周一到周日的顺序显示日历列名。 */ (t) => (
             <small key={t}>周{t}</small>
           ))}
-          {Array.from({ length: first }, (_, i) => (
+          {Array.from({ length: first }, /* 按月初所处星期补齐空格，使日期与列名对齐。 */ (_, i) => (
             <span key={'blank' + i} />
           ))}
-          {dates.map((date) => {
+          {dates.map(/* 转换 dates 中的每一项，根据规则和日历覆盖判断是否休息，截取所需范围。 */ (date) => {
             const rest = isRestDate(date, rules),
               override =
                 rules.workDates.includes(date) || rules.restDates.includes(date)
@@ -71,7 +72,7 @@ export function RuleCalendar({
                 className={`${rest ? 'secondary' : 'selected'} ${override ? 'date-override' : ''}`}
                 key={date}
                 aria-label={`${date} ${rest ? '休息' : '工作'}`}
-                onClick={() => onChange(setCalendarDate(rules, date, !rest))}
+                onClick={/* 点击时，通知调用方执行 onChange。 */ () => onChange(setCalendarDate(rules, date, !rest))}
               >
                 {date.slice(-2)}
                 <small>{rest ? '休息' : '工作'}</small>

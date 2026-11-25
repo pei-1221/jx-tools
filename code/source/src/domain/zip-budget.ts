@@ -2,11 +2,16 @@ import { Inflate } from 'fflate'
 import { limits } from './resource-limits.ts'
 
 /** Validate both central metadata and actual streamed output before SheetJS sees a ZIP. */
+/** 在交给工作簿解析器前，交叉核对 ZIP 目录、分段边界及实际解压总量，超预算立即拒绝。 */
 export function checkZipBudget(bytes: Uint8Array, budget = limits.inflatedBytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  /** 按 ZIP 的小端格式读取两字节目录字段。 */
   const u16 = (p: number) => view.getUint16(p, true)
+  /** 按 ZIP 的小端格式读取四字节长度和偏移量。 */
   const u32 = (p: number) => view.getUint32(p, true)
+  /** 以统一的错误结束读取，避免把部分不可信内容当作工作表。 */
   const fail = () => { throw new Error('XLSX 压缩目录无效或使用了不支持的压缩格式。') }
+  /** 检查扩展目录字段边界并拒绝不支持的 ZIP64 元数据。 */
   const checkExtra = (offset: number, length: number) => {
     const end = offset + length
     while (offset < end) {
@@ -51,6 +56,7 @@ export function checkZipBudget(bytes: Uint8Array, budget = limits.inflatedBytes)
         (u32(local + 22) !== 0 && u32(local + 22) !== expanded))) fail()
     ranges.push([local, dataStart + compressed])
     let entryBytes = 0
+    /** 对实际输出逐块累计大小，防止压缩目录虚报解压长度。 */
     const accept = (chunk: Uint8Array) => {
       entryBytes += chunk.length
       actual += chunk.length
@@ -67,6 +73,6 @@ export function checkZipBudget(bytes: Uint8Array, budget = limits.inflatedBytes)
     cursor += 46 + nameLength + extra + comment
   }
   if (cursor !== end) fail()
-  ranges.sort((a, b) => a[0] - b[0])
-  if (ranges.some((range, i) => i > 0 && range[0] < ranges[i - 1][1])) fail()
+  ranges.sort(/* 按文件片段的物理起点排序，便于检查重叠字节。 */ (a, b) => a[0] - b[0])
+  if (ranges.some(/* 发现多个条目占用同一片段时拒绝整份压缩包。 */ (range, i) => i > 0 && range[0] < ranges[i - 1][1])) fail()
 }

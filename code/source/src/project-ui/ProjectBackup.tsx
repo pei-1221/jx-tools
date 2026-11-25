@@ -4,6 +4,7 @@ import type { ProjectSnapshot } from '../domain/project'
 import { useDataTask } from '../workers/useDataTask'
 import { FileTaskStatus } from './FileTaskStatus'
 
+/** 收集项目备份或恢复所需的口令。 */
 function Password({
   label,
   value,
@@ -23,13 +24,13 @@ function Password({
           type={visible ? 'text' : 'password'}
           value={value}
           autoComplete="off"
-          onChange={(e) => onChange(e.target.value)}
+          onChange={/* 输入或选择改变时，通知调用方执行 onChange。 */ (e) => onChange(e.target.value)}
         />
         <button
           type="button"
           className="secondary"
           aria-label={visible ? '隐藏' + label : '显示' + label}
-          onClick={() => setVisible(!visible)}
+          onClick={/* 点击时，更新可见状态。 */ () => setVisible(!visible)}
         >
           {visible ? '隐藏' : '显示'}
         </button>
@@ -38,17 +39,19 @@ function Password({
   )
 }
 
+/** 展示备份涉及的数据源摘要。 */
 function SourceSummary({ project }: { project?: ProjectSnapshot }) {
   if (!project || project.version === 1 || !project.sources) return null
   return (
     <p className="muted">
       包含 {project.sources.length} 份原始文件（含历史）：
-      {project.sources.map((source) => source.fileName).join('、')}
+      {project.sources.map(/* 转换 数据来源 中的每一项，取出fileName。 */ (source) => source.fileName).join('、')}
     </p>
   )
 }
 
 /** Passwords and decrypted snapshots live only for the lifetime of this dialog. */
+/** 组织项目备份、选包和恢复操作。 */
 export function ProjectBackup({
   mode,
   project,
@@ -75,11 +78,12 @@ export function ProjectBackup({
   const [snapshot, setSnapshot] = useState<ProjectSnapshot>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
+  useEffect(/* 同步组件与外部状态，打开模态窗口。 */ () => {
     const node = dialog.current
     node?.showModal()
-    return () => node?.close()
+    return /* 退出当前作用域时，关闭当前资源。 */ () => node?.close()
   }, [])
+  /** 统一处理备份或恢复任务的执行状态。 */
   async function run(task: () => Promise<void>) {
     if (lock.current) return
     lock.current = true
@@ -94,12 +98,13 @@ export function ProjectBackup({
       setBusy(false)
     }
   }
+  /** 选择并预检需要恢复的项目包。 */
   async function select(selected: File) {
     setFile(undefined)
     setSnapshot(undefined)
     setPassword('')
     setError('')
-    await run(async () => {
+    await run(/* 在任务内执行，开始一次受控的数据操作，更新文件。 */ async () => {
       const info = await task('inspect', { file: selected })
       setFile({
         name: selected.name,
@@ -109,8 +114,9 @@ export function ProjectBackup({
       if (info.mode === 'plain') setSnapshot(await task('unpack', { file: selected }))
     })
   }
+  /** 按用户选择的格式和密码在本机生成项目备份。 */
   function download() {
-    void run(async () => {
+    void run(/* 生成项目包并触发本地下载，操作通过统一任务状态反馈。 */ async () => {
       if (!project) throw new Error('请先打开项目。')
       if (encrypted && (!password || password !== confirmation))
         throw new Error('请输入密码，并确保两次输入一致。')
@@ -120,7 +126,7 @@ export function ProjectBackup({
       a.href = url
       a.download = encrypted ? 'jx-encrypted.jx' : 'jx-project.jx'
       a.click()
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      window.setTimeout(/* 下载启动后释放备份文件的临时地址。 */ () => URL.revokeObjectURL(url), 1000)
       onClose()
     })
   }
@@ -129,7 +135,7 @@ export function ProjectBackup({
       ref={dialog}
       className={'project-backup-dialog' + (mode === 'restore' ? ' project-restore-dialog' : '')}
       aria-labelledby="project-dialog-title"
-      onCancel={(e) => {
+      onCancel={/* 取消时，通知调用方执行 onClose。 */ (e) => {
         e.preventDefault()
         if (!lock.current) onClose()
       }}
@@ -160,7 +166,7 @@ export function ProjectBackup({
                 type="radio"
                 name="backup-kind"
                 checked={!encrypted}
-                onChange={() => setEncrypted(false)}
+                onChange={/* 输入或选择改变时，更新encrypted为假。 */ () => setEncrypted(false)}
               />
               <span>
                 <strong>普通备份</strong>
@@ -172,7 +178,7 @@ export function ProjectBackup({
                 type="radio"
                 name="backup-kind"
                 checked={encrypted}
-                onChange={() => setEncrypted(true)}
+                onChange={/* 输入或选择改变时，更新encrypted为真。 */ () => setEncrypted(true)}
               />
               <span>
                 <strong>加密备份</strong>
@@ -184,7 +190,7 @@ export function ProjectBackup({
                 <Password
                   label="设置密码"
                   value={password}
-                  onChange={(value) => {
+                  onChange={/* 输入或选择改变时，更新密码，更新错误信息为“”。 */ (value) => {
                     setPassword(value)
                     setError('')
                   }}
@@ -192,7 +198,7 @@ export function ProjectBackup({
                 <Password
                   label="确认密码"
                   value={confirmation}
-                  onChange={(value) => {
+                  onChange={/* 输入或选择改变时，更新confirmation，更新错误信息为“”。 */ (value) => {
                     setConfirmation(value)
                     setError('')
                   }}
@@ -209,7 +215,7 @@ export function ProjectBackup({
               accept=".jx,.jianxu"
               hidden
               aria-label="选择项目备份文件"
-              onChange={(e) => {
+              onChange={/* 输入或选择改变时，选择并预检需要恢复的项目包。 */ (e) => {
                 const f = e.target.files?.[0]
                 e.target.value = ''
                 if (f) void select(f)
@@ -227,7 +233,7 @@ export function ProjectBackup({
                     : '支持普通和加密项目包'}
                 </small>
               </div>
-              <button type="button" className="secondary" onClick={() => picker.current?.click()}>
+              <button type="button" className="secondary" onClick={/* 点击时，触发控件操作。 */ () => picker.current?.click()}>
                 {file ? '重新选择' : '选择文件'}
               </button>
             </div>
@@ -237,7 +243,7 @@ export function ProjectBackup({
                 <Password
                   label="备份密码"
                   value={password}
-                  onChange={(value) => {
+                  onChange={/* 输入或选择改变时，更新密码，更新错误信息为“”。 */ (value) => {
                     setPassword(value)
                     setError('')
                   }}
@@ -281,8 +287,8 @@ export function ProjectBackup({
         ) : snapshot ? (
           <button
             disabled={busy}
-            onClick={() =>
-              void run(async () => {
+            onClick={/* 点击时，统一处理备份或恢复任务的执行状态。 */ () =>
+              void run(/* 在任务内执行，通知调用方执行 onRestore，通知调用方执行 onClose。 */ async () => {
                 await onRestore(snapshot)
                 onClose()
               })
@@ -293,8 +299,8 @@ export function ProjectBackup({
         ) : file?.encrypted ? (
           <button
             disabled={busy || !password}
-            onClick={() =>
-              void run(async () => {
+            onClick={/* 点击时，统一处理备份或恢复任务的执行状态。 */ () =>
+              void run(/* 在任务内执行，更新snapshot，开始一次受控的数据操作。 */ async () => {
                 setSnapshot(await task('unpack', { file: file.raw, password }))
                 setPassword('')
               })

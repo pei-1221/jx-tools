@@ -16,5 +16,58 @@
 .help-admin .help-admin-checkbox { display:flex; align-items:center; }.help-admin-checkbox input { width:auto; }
 .help-admin-publish { margin-top:20px; padding:24px; border:1px solid #dce5ef; border-radius:10px; background:white; }.help-admin-history { padding:14px 0; border-bottom:1px solid #e3eaf4; }
 .help-admin-notice,.help-admin-error { padding:12px 16px; background:#edf3ff; border-radius:6px; }.help-admin-error { color:#a62b26; background:#fff1f0; }
-.help-admin-preview { position:fixed; inset:0; margin:auto; width:min(1000px,calc(100vw - 32px)); max-height:90dvh; box-sizing:border-box; padding:24px; border:1px solid #dce5ef; border-radius:12px; overflow:auto; }.help-admin-preview::backdrop { background:#142b4866; }.help-admin-preview img { max-width:100%; }.help-admin-preview li p { white-space:pre-wrap; }.help-admin-preview article { margin:24px 0; border-bottom:1px solid #dce5ef; }
 @media(max-width:800px) { .help-admin-layout { grid-template-columns:1fr; }.help-admin-layout aside { border-right:0; border-bottom:1px solid #dce5ef; }.help-admin-editor,.help-admin-publish { padding:16px; }.help-admin-step { padding:12px; }.help-admin-heading h1 { font-size:22px; } }
+.help-admin { max-width:1560px; }
+.help-admin-toolbar { background:#fff; border:1px solid #d8e1ee; border-radius:7px; padding:10px 15px; margin:0 0 14px; }
+.help-admin-toolbar>span { margin:0 0 0 auto; color:#596c83; font-size:13px; }
+.guide-tabs,.guide-actions,.guide-release { display:flex; align-items:center; gap:6px; }
+.guide-tabs { padding:3px; background:#f1f4f9; border-radius:6px; }
+.guide-tabs button,.help-admin .guide-leaf { background:transparent; color:#334b68; border:0; }
+.guide-tabs button[aria-pressed=true] { background:#fff; color:#2457b2; box-shadow:0 1px 3px #19396224; }
+.help-admin-layout { grid-template-columns:clamp(205px,18vw,275px) minmax(0,1fr); align-items:start; gap:14px; border:0; background:transparent; }
+.help-admin-layout aside,.help-admin-editor { background:#fff; border:1px solid #d8e1ee; border-radius:7px; }
+.help-admin-layout aside { padding:16px 12px; max-height:80vh; overflow:auto; }
+.guide-chapter,.guide-organize { padding:10px 0; border-top:1px solid #e4eaf3; }
+.guide-chapter:first-of-type { margin-top:16px; }
+.guide-chapter summary,.guide-organize summary,.help-admin-publish summary { cursor:pointer; padding:5px; font-weight:600; }
+.help-admin .guide-leaf { text-align:left; display:block; width:100%; padding:8px 10px 8px 20px; }
+.help-admin .guide-leaf[aria-current=page],.help-admin .guide-leaf:hover:not(:disabled) { background:#edf3ff; color:#2457b2; box-shadow:inset 3px 0 #396ad1; }
+.help-admin-editor h2 { margin:4px 0; font-size:22px; }
+.help-admin-editor small { color:#607189; }
+.guide-pencil { display:inline-grid; place-items:center; width:36px; height:36px; padding:0; }
+.guide-release { flex-wrap:wrap; justify-content:flex-end; padding:0 0 14px; align-items:end; }
+.guide-release label { margin:0; min-width:200px; }
+.help-admin-publish { padding:12px 16px; }
+@media(max-width:760px){.help-admin-layout{grid-template-columns:1fr}.help-admin-layout aside{max-height:38vh}.help-admin-toolbar{gap:7px}.help-admin-toolbar>span{flex:1;text-align:right}}
+
+.guide-admin-header { display:flex; align-items:center; gap:12px; min-height:54px; padding:0 3vw; background:#fff; border-bottom:1px solid #dce4ee; }
+.guide-admin-header b { background:#182b43; color:white; border-radius:5px; padding:4px 8px; }
+.guide-admin-header span { border-left:1px solid #dce4ee; padding-left:15px; color:#5d7288; }
+
+.help-admin-step { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(170px,1fr); gap:3px 18px; }
+.help-admin-step .help-admin-row,.help-admin-step>label:first-of-type { grid-column:1 / -1; }
+.help-admin-step>label,.guide-step-image { margin:7px 0; }
+.guide-step-image { display:grid; align-content:start; gap:7px; min-width:0; }
+.guide-step-image>.help-admin-thumbnail { max-height:110px; }
+.guide-step-image summary,.guide-extra summary { cursor:pointer; color:#285ab4; }
+@media(max-width:700px){.help-admin-step{grid-template-columns:1fr}}
+
+/* 后台阅读态采用公开帮助的字号、图片说明、文字链接与章节导航。 */
+.help-admin .guide-search { margin:0; font-size:13px; }
+.help-admin-editor .help-admin-row h2 { scroll-margin-top:68px; }
+.guide-reader { margin-top:24px; }
+.guide-reader h3 { margin:0 0 10px; font-size:16px; line-height:1.7; }
+.guide-reader p { font-size:14px; line-height:1.9; margin:0 0 12px; }
+.guide-reader figure { margin:12px 0 0; }
+.guide-reader figcaption { margin-top:8px; font-size:12px; color:#6c7f9d; }
+.help-admin .guide-reader .text-link { background:transparent; border:0; box-shadow:none; color:#245eea; padding:6px 0; min-height:36px; margin:0; }
+.help-admin .guide-reader .text-link:hover { color:#1e4ed8; text-decoration:underline; }
+.guide-reader footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; border-top:1px solid #e5ebf5; margin-top:20px; padding-top:20px; }
+.guide-lightbox { max-width:96vw; max-height:94dvh; padding:12px; border:1px solid #dce5ee; border-radius:8px; }
+.guide-lightbox::backdrop { background:#18294275; }
+.guide-lightbox button { display:block; margin:0 0 8px auto; }
+.guide-lightbox div { max-height:80dvh; overflow:auto; }
+.guide-lightbox img { display:block; max-width:none; }
+.help-admin-step { grid-template-columns:minmax(0,1fr); }
+.guide-step-image { justify-items:start; }
+.guide-step-image>.help-admin-thumbnail { max-width:100%; max-height:none; }

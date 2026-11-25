@@ -1,0 +1,22 @@
+{
+  "src": {
+    "total": 2017,
+    "documented": 2017
+  },
+  "server": {
+    "total": 209,
+    "documented": 209
+  },
+  "scripts": {
+    "total": 225,
+    "documented": 225
+  },
+  "tests": {
+    "total": 768,
+    "documented": 768
+  },
+  "local-test": {
+    "total": 12,
+    "documented": 12
+  }
+}

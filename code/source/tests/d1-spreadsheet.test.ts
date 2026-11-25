@@ -6,10 +6,12 @@ import { exportWorksheet, importWorkbook, readWorksheet } from '../src/domain/sp
 
 const names = ['清洗输入', '统计输入', '图表输入', '考勤输入']
 const fixtures = new URL('../docs/acceptance/d0/', import.meta.url)
+/** 从固定验收样例目录读取原始文件字节。 */
 const load = (name: string) => readFileSync(new URL(name, fixtures))
+/** 计算输入摘要以检查导入导出没有改写原文件。 */
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
-void test('D0 XLS and XLSX have equal sheet names, cell values and blank positions', () => {
+void test('D0 XLS and XLSX have equal sheet names, cell values and blank positions', /* 比较旧版与新版 Excel 样例的表名、值和空白位置。 */ () => {
   const xlsName = 'jx-d0-inputs.xls'
   const xlsBytes = load(xlsName)
   const xlsx = importWorkbook(load('jx-d0-inputs.xlsx'), 'jx-d0-inputs.xlsx')
@@ -23,7 +25,7 @@ void test('D0 XLS and XLSX have equal sheet names, cell values and blank positio
   assert.equal(hash(load(xlsName)), hash(xlsBytes))
 })
 
-void test('D0 CSV preserves Chinese text, spaces and blank remarks', () => {
+void test('D0 CSV preserves Chinese text, spaces and blank remarks', /* CSV 读取保留中文、空格和空白备注。 */ () => {
   const workbook = importWorkbook(load('cleaning.csv'), 'cleaning.csv')
   const rows = readWorksheet(workbook, workbook.SheetNames[0])
   assert.equal(rows.length, 6)
@@ -32,7 +34,7 @@ void test('D0 CSV preserves Chinese text, spaces and blank remarks', () => {
   assert.ok(rows[3][2] === '' || rows[3][2] === null)
 })
 
-void test('new XLSX round-trips D0 values and does not change the input file', () => {
+void test('new XLSX round-trips D0 values and does not change the input file', /* 另存工作簿后重新读取核对数值，原文件不得变化。 */ () => {
   const name = 'jx-d0-inputs.xlsx'
   const bytes = load(name)
   const before = hash(bytes)
@@ -47,7 +49,7 @@ void test('new XLSX round-trips D0 values and does not change the input file', (
   assert.equal(hash(load(name)), before)
 })
 
-void test('empty input and renamed non-workbook files are rejected', () => {
-  assert.throws(() => importWorkbook(new Uint8Array(), 'empty.csv'), /文件为空/)
-  assert.throws(() => importWorkbook(load('cleaning.csv'), 'renamed.xls'), /有效/)
+void test('empty input and renamed non-workbook files are rejected', /* 空文件及改了扩展名的非工作簿均应拒绝。 */ () => {
+  assert.throws(/* 用空文件或扩展名与内容不符的文件测试导入拦截。 */ () => importWorkbook(new Uint8Array(), 'empty.csv'), /文件为空/)
+  assert.throws(/* 用空文件或扩展名与内容不符的文件测试导入拦截。 */ () => importWorkbook(load('cleaning.csv'), 'renamed.xls'), /有效/)
 })

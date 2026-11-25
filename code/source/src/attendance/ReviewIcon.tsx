@@ -31,6 +31,7 @@ const paths: Record<IconName, string> = {
   chevron: 'm6 9 6 6 6-6',
   info: 'M12 11v6 M12 7h.01 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
 }
+/** 按核对状态显示对应图标。 */
 export function ReviewIcon({ name }: { name: IconName }) {
   return (
     <svg
@@ -47,6 +48,7 @@ export function ReviewIcon({ name }: { name: IconName }) {
   )
 }
 
+/** 标出仍需人工核对的结果。 */
 export function PendingReviewIcon() {
   return (
     <svg className="pending-review-icon" aria-hidden="true" viewBox="0 0 14 14">

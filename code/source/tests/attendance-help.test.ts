@@ -2,11 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { helpArticles, helpChapters, searchHelp } from '../src/attendance/help-content.ts'
 import { readTourMemory, tourStorageKey } from '../src/attendance/tour-steps.ts'
-void test('help chapters, links and actionable screenshot references are complete', () => {
-  const ids = new Set(helpArticles.map(a => a.id))
+void test('help chapters, links and actionable screenshot references are complete', /* 检查帮助章节、跳转链接和操作配图的引用完整性。 */ () => {
+  const ids = new Set(helpArticles.map(/* 取出帮助文章标识以核对唯一性和交叉引用。 */ a => a.id))
   assert.equal(ids.size, helpArticles.length)
-  assert.equal(helpChapters.length, 8)
-  for (let chapter = 0; chapter < 8; chapter++) assert.ok(helpArticles.some(a => a.chapter === chapter))
+  assert.ok(helpChapters.includes('考勤场景示例'))
+  for (let chapter = 0; chapter < helpChapters.length; chapter++) assert.ok(helpArticles.some(/* 确认每个帮助章节都有关联文章。 */ a => a.chapter === chapter))
   for (const article of helpArticles) {
     assert.ok(article.steps.length >= 2)
     assert.ok(article.result)
@@ -14,13 +14,13 @@ void test('help chapters, links and actionable screenshot references are complet
     for (const step of article.steps) assert.match(step.shot, /^[a-z][a-z-]+$/)
   }
 })
-void test('help search finds scenarios across titles and steps and handles empty results', () => {
-  assert.ok(searchHelp('13:00').some(a => a.id === 'lunch'))
-  assert.ok(searchHelp('休息日 打卡').some(a => a.id === 'rest-work'))
+void test('help search finds scenarios across titles and steps and handles empty results', /* 按标题及步骤搜索帮助场景，同时验证无结果的表现。 */ () => {
+  assert.ok(searchHelp('13:00').some(/* 按指定标识查找午休或休息日相关帮助。 */ a => a.id === 'lunch'))
+  assert.ok(searchHelp('休息日 打卡').some(/* 按指定标识查找午休或休息日相关帮助。 */ a => a.id === 'rest-work'))
   assert.equal(searchHelp('不存在的功能XYZ').length, 0)
   assert.equal(searchHelp('  ').length, helpArticles.length)
 })
-void test('renaming the tour retains existing and legacy users read preferences', () => {
+void test('renaming the tour retains existing and legacy users read preferences', /* 修改指引名称后仍能读取新旧用户原有阅读记录。 */ () => {
   assert.equal(tourStorageKey, 'jx:attendance-tour:v1')
   const seen = { version: 1 as const, legacy: false, seen: ['entry' as const, 'rules' as const] }
   assert.deepEqual(readTourMemory(JSON.stringify(seen), false), seen)

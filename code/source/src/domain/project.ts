@@ -1,7 +1,7 @@
 import type { CleaningStep } from '../cleaning/types.ts'
 import type { AttendanceWorkspace } from './attendance-workbench/types.ts'
-import { importWorkbook, readWorksheet } from './spreadsheet.ts'
-import type { Cell } from './spreadsheet.ts'
+import { importWorkbook, readWorksheet, workbookDateEntries } from './spreadsheet.ts'
+import type { Cell, ExportDates } from './spreadsheet.ts'
 
 export type Tool = 'cleaning' | 'statistics' | 'chart' | 'attendance'
 export const toolNames: Record<Tool, string> = {
@@ -20,6 +20,10 @@ export type LegacyProject = {
 }
 
 export type DataVersion = {
+  sheetStartRow?:number
+  cleaningHeaderIndex?:number
+  mergeOwnerId?: string
+  dateCells?: ExportDates['cells']
   id: string
   label: string
   sheetName: string
@@ -105,13 +109,16 @@ export type Project = {
 }
 export type ProjectSnapshot = LegacyProject | Project
 
+/** 按 ID 查找项目的数据版本。 */
 export function versionById(project: Project, id: string): DataVersion {
-  const data = project.versions.find((version) => version.id === id)
+  const data = project.versions.find(/* 查找首个满足“版本的标识等于标识”的记录。 */ (version) => version.id === id)
   if (!data) throw new Error('项目引用的数据版本不存在。')
   return data
 }
 
+/** 计算最近一次版本更新信息。 */
 export function latestVersionUpdate(project: Project, input: DataVersion): DataVersion | undefined {
+  /** 追踪一个版本的上游来源。 */
   const ancestors = (data: DataVersion) => {
     const ids = [data.id]
     let current = data
@@ -124,7 +131,7 @@ export function latestVersionUpdate(project: Project, input: DataVersion): DataV
   const origin = ancestors(input).at(-1)
   return project.versions
     .slice(project.versions.indexOf(input) + 1)
-    .filter((data) => {
+    .filter(/* 从候选版本中找出与当前版本具有相应继承关系的结果。 */ (data) => {
       const lineage = ancestors(data)
       return (
         (data.kind === input.kind && lineage.at(-1) === origin) ||
@@ -134,13 +141,16 @@ export function latestVersionUpdate(project: Project, input: DataVersion): DataV
     .at(-1)
 }
 
-export function dataRows(data: DataVersion): Cell[][] {
+/** 提取参与业务处理的数据行。 */
+export function dataRows(data: Pick<DataVersion,'rows'|'footerRows'>): Cell[][] {
   return data.footerRows ? data.rows.slice(0, -data.footerRows) : data.rows
 }
 
+/** 结合表头建议列映射。 */
 export function suggestMapping(rows: Cell[][]): AttendanceMapping {
-  const header = (rows[0] ?? []).map((cell) => String(cell ?? '').trim())
-  const column = (names: string[]) => header.findIndex((name) => names.includes(name))
+  const header = (rows[0] ?? []).map(/* 规范表头文字后按常见名称推断考勤字段。 */ (cell) => String(cell ?? '').trim())
+  /** 从映射中定位指定字段。 */
+  const column = (names: string[]) => header.findIndex(/* 定位首个满足“names包含名称”的记录位置。 */ (name) => names.includes(name))
   const arrival = column(['上班时间', '上班卡', '签到时间', '上班打卡'])
   const departure = column(['下班时间', '下班卡', '签退时间', '下班打卡'])
   return {
@@ -153,6 +163,7 @@ export function suggestMapping(rows: Cell[][]): AttendanceMapping {
   }
 }
 
+/** 生成初始考勤配置。 */
 export function defaultAttendance(data: DataVersion): AttendanceState {
   return {
     inputId: data.id,
@@ -173,20 +184,30 @@ export function defaultAttendance(data: DataVersion): AttendanceState {
   }
 }
 
-export function createProject(bytes: Uint8Array, fileName: string, tool: Tool): Project {
+/** 创建项目并登记初始数据版本。 */
+export function createProject(bytes: Uint8Array, fileName: string, tool: Tool, mergeOwnerId?:string): Project {
   const sourceId = crypto.randomUUID()
-  const workbook = importWorkbook(bytes, fileName)
+  const captureDates = tool === 'cleaning' && /\.xlsx?$/i.test(fileName)
+  const workbook = importWorkbook(bytes, fileName, captureDates ? true : undefined)
   if (!workbook.SheetNames.length) throw new Error('文件中没有可用工作表。')
-  const versions: DataVersion[] = workbook.SheetNames.map((sheetName) => {
-    const rows = readWorksheet(workbook, sheetName)
+  const versions: DataVersion[] = workbook.SheetNames.map(/* 转换 SheetNames 中的每一项，从指定工作表读取单元格行列，生成随机标识。 */ (sheetName) => {
+    const rows = readWorksheet(workbook, sheetName, captureDates)
+    const dateCells: ExportDates['cells'] = []
+    if (captureDates) {
+      for (const [col, entries] of workbookDateEntries(workbook,sheetName)?.dates ?? [])
+        for (const [row, cell] of entries)
+          if (row > 1) dateCells.push([row-1,col,cell.format,cell.text])
+    }
     return {
+      ...(tool==='cleaning' && {sheetStartRow:Number(workbook.Sheets[sheetName]['!ref']?.match(/^[A-Z]+(\d+)/)?.[1]??1)}),
+      ...(mergeOwnerId && {mergeOwnerId}), ...(dateCells.length && {dateCells}),
       id: crypto.randomUUID(),
-      label: sheetName + ' · 原始数据',
+      label: mergeOwnerId ? fileName + ' · ' + sheetName : sheetName + ' · 原始数据',
       sheetName,
       kind: 'source',
       sourceId,
       rows,
-      sourceRows: rows.slice(1).map((_, index) => index + 2),
+      sourceRows: rows.slice(1).map(/* 数据源行号包含表头，因此首条数据对应电子表格第二行。 */ (_, index) => index + 2),
       date1904: !!workbook.Workbook?.WBProps?.date1904,
     }
   })
@@ -219,6 +240,7 @@ export function createProject(bytes: Uint8Array, fileName: string, tool: Tool): 
   }
 }
 
+/** 将旧项目转换为当前结构并保留数据来源。 */
 export function migrateProject(snapshot: ProjectSnapshot): Project {
   if (snapshot.version !== 1) {
     if (snapshot.version === 3 || snapshot.version === 4) return snapshot
@@ -227,20 +249,20 @@ export function migrateProject(snapshot: ProjectSnapshot): Project {
       ...snapshot,
       version: 3,
       sources: [{ id: sourceId, fileName: snapshot.fileName, bytes: snapshot.bytes }],
-      versions: snapshot.versions.map((data) =>
+      versions: snapshot.versions.map(/* 转换 各版本 中的每一项，按kind等于“来源”选择对应结果。 */ (data) =>
         data.kind === 'source' ? { ...data, sourceId } : data
       ),
     }
   }
   const project = createProject(snapshot.bytes, snapshot.fileName, 'cleaning')
-  const selected = project.versions.find((version) => version.sheetName === snapshot.sheetName)
+  const selected = project.versions.find(/* 查找首个满足“版本的工作表名称等于工作表名称”的记录。 */ (version) => version.sheetName === snapshot.sheetName)
   if (!selected) throw new Error('保存的工作表不存在。')
   let next = bindVersion(project, 'cleaning', selected.id)
   next = bindVersion(next, 'statistics', selected.id)
   next = bindVersion(next, 'chart', selected.id)
   next = bindVersion(next, 'attendance', selected.id)
   if (snapshot.cleaningSheet) {
-    const source = project.versions.find((version) => version.sheetName === snapshot.cleaningSheet)
+    const source = project.versions.find(/* 查找首个满足“版本的工作表名称等于cleaningSheet”的记录。 */ (version) => version.sheetName === snapshot.cleaningSheet)
     const column = source?.rows[0]?.indexOf('名称') ?? -1
     if (!source || column < 0) throw new Error('保存的清洗步骤与工作表不匹配。')
     const output = cleanVersion(
@@ -263,6 +285,7 @@ export function migrateProject(snapshot: ProjectSnapshot): Project {
   return { ...next, lastTool: 'cleaning' }
 }
 
+/** 将工具绑定到选定输入版本。 */
 export function bindVersion(project: Project, tool: Tool, id: string): Project {
   const data = versionById(project, id)
   const state = project.modules[tool]
@@ -288,7 +311,8 @@ export function bindVersion(project: Project, tool: Tool, id: string): Project {
       attendance: {
         ...defaultAttendance(data),
         workbench: previous.workbench
-          ? (() => {
+          ? (/* 向上追踪当前版本的根来源，按 ID 查找项目的数据版本。 */ () => {
+              /** 向上追踪当前版本的根来源。 */
               const root = (version: DataVersion): string =>
                 version.parentId ? root(versionById(project, version.parentId)) : version.id
               const sameOrigin =
@@ -331,10 +355,11 @@ export function bindVersion(project: Project, tool: Tool, id: string): Project {
 }
 
 /** Resolve a derived version back to the immutable imported file. */
+/** 定位指定版本关联的输入源。 */
 export function sourceForVersion(project: Project, id: string): ProjectSource {
   let data = versionById(project, id)
   while (data.parentId) data = versionById(project, data.parentId)
-  const source = project.sources?.find((file) => file.id === data.sourceId)
+  const source = project.sources?.find(/* 查找首个满足“文件的标识等于sourceId”的记录。 */ (file) => file.id === data.sourceId)
   if (source) return source
   if (project.version === 2)
     return { id: 'legacy', fileName: project.fileName, bytes: project.bytes }
@@ -342,6 +367,7 @@ export function sourceForVersion(project: Project, id: string): ProjectSource {
 }
 
 /** Import into one module only. Preserve all source files, history and other module states. */
+/** 将文件导入指定工具并登记新版本。 */
 export function importModuleFile(
   project: Project,
   bytes: Uint8Array,
@@ -354,6 +380,7 @@ export function importModuleFile(
 }
 
 /** Attach already parsed data; UI never reparses files in a commit callback. */
+/** 把导入结果接入已有项目。 */
 export function attachImportedProject(current: Project, imported: Project, tool: Tool): Project {
   return {
     ...current,
@@ -365,19 +392,22 @@ export function attachImportedProject(current: Project, imported: Project, tool:
 }
 
 /** Module selectors show only the currently bound file and its derived versions. */
+/** 列出当前工具可使用的版本。 */
 export function moduleVersions(project: Project, tool: Tool): DataVersion[] {
   const id = project.modules[tool].inputId
   if (!id) return []
   const source = sourceForVersion(project, id)
-  return project.versions.filter((data) => sourceForVersion(project, data.id).id === source.id)
+  return project.versions.filter(/* 保留满足“标识等于来源的标识”的记录。 */ (data) => sourceForVersion(project, data.id).id === source.id)
 }
 
+/** 列出可用于清洗的工作表版本。 */
 export function cleaningWorksheetVersions(versions: DataVersion[], sheetName: string) {
-  return versions.filter((data) =>
+  return versions.filter(/* 保留同一工作表的原始输入和清洗结果版本。 */ (data) =>
     data.sheetName === sheetName && (data.kind === 'source' || data.kind === 'cleaning')
   )
 }
 
+/** 生成新的处理结果版本。 */
 export function resultVersion(
   input: DataVersion,
   kind: DataVersion['kind'],
@@ -400,7 +430,7 @@ export function resultVersion(
       input.sheetName,
     kind,
     rows,
-    sourceRows: rows.slice(1).map(() => 0),
+    sourceRows: rows.slice(1).map(/* 没有可追溯源行的结果使用零值标记。 */ () => 0),
     date1904: input.date1904,
     ...(kind === 'statistics' || kind === 'chart' || kind === 'attendance-summary'
       ? { footerRows: 1 as const }
@@ -409,9 +439,10 @@ export function resultVersion(
   }
 }
 
+/** 提取手工修改影响的明细行。 */
 function editedDetailRows(input: DataVersion, edits: CellEdit[]): Cell[][] {
   if (!input.rows[0]?.length) throw new Error('工作表为空，请选择包含表头和数据的工作表。')
-  const rows = dataRows(input).map((row) => [...row])
+  const rows = dataRows(input).map(/* 复制输入行后再填入手工编辑，保留旧版本的原始数据。 */ (row) => [...row])
   for (const edit of edits) {
     if (
       edit.row < 1 ||
@@ -426,6 +457,7 @@ function editedDetailRows(input: DataVersion, edits: CellEdit[]): Cell[][] {
   return rows
 }
 
+/** 将手工修正保存为独立版本。 */
 export function manualCorrectionVersion(input: DataVersion, edits: CellEdit[], reason: string): DataVersion {
   if (!edits.length) throw new Error('请先修改单元格。')
   if (!reason.trim()) throw new Error('请填写人工修正说明。')
@@ -439,6 +471,7 @@ export function manualCorrectionVersion(input: DataVersion, edits: CellEdit[], r
   }
 }
 
+/** 将清洗输出保存为新的结果版本。 */
 export function cleanVersion(
   input: DataVersion,
   config: CleaningConfig,
@@ -457,8 +490,8 @@ export function cleanVersion(
   const seen = new Set<string>()
   const sourceRows: number[] = []
   const output: Cell[][] = [rows[0] ?? []]
-  rows.slice(1).forEach((row, index) => {
-    const normalized = row.map((cell, column) =>
+  rows.slice(1).forEach(/* 逐条对照清洗结果与原始行位置，记录新版本的来源。 */ (row, index) => {
+    const normalized = row.map(/* 转换 行 中的每一项，按列等于trimColumn且typeof cell等于“string”选择对应结果。 */ (cell, column) =>
       column === config.trimColumn && typeof cell === 'string' ? cell.replace(/^ +| +$/g, '') : cell
     )
     const key = JSON.stringify(normalized)

@@ -4,6 +4,7 @@ import { DataPreview } from './DataPreview'
 import type { Cell, TableFormat } from './domain/spreadsheet'
 import type { DataVersion, SummaryState } from './domain/project'
 
+/** 呈现分组和汇总字段设置并显示统计结果。 */
 export function Statistics({
   view,
   input,
@@ -29,8 +30,8 @@ export function Statistics({
   const rows = result?.rows
   const groups = rows?.slice(1, -1)
   const canChart =
-    groups && groups.length <= 20 && groups.every(([label]) => Array.from(String(label)).length <= 80)
-  const columns = (input.rows[0] ?? []).map((name, index) => (
+    groups && groups.length <= 20 && groups.every(/* 检查每项是否满足“长度不大于80”的记录。 */ ([label]) => Array.from(String(label)).length <= 80)
+  const columns = (input.rows[0] ?? []).map(/* 从当前工作表表头生成可选的分组和金额字段。 */ (name, index) => (
     <option key={index} value={index}>
       {String(name ?? '') || '无标题'}（第 {index + 1} 列）
     </option>
@@ -43,7 +44,7 @@ export function Statistics({
       <div className="configuration-row">
         <label>
           分组列
-          <select value={group} disabled={busy} onChange={(event) => onConfig({ group: event.target.value })}>
+          <select value={group} disabled={busy} onChange={/* 输入或选择改变时，通知调用方执行 onConfig。 */ (event) => onConfig({ group: event.target.value })}>
             <option value="">请选择</option>
             {columns}
           </select>
@@ -53,7 +54,7 @@ export function Statistics({
           <select
             value={amount}
             disabled={busy}
-            onChange={(event) => onConfig({ amount: event.target.value })}
+            onChange={/* 输入或选择改变时，通知调用方执行 onConfig。 */ (event) => onConfig({ amount: event.target.value })}
           >
             <option value="">请选择</option>
             {columns}
@@ -96,7 +97,7 @@ export function Statistics({
             </div>
           </div>
           <DataPreview rows={rows} />
-          <TableExport label="导出汇总为" disabled={busy} onExport={(format) => onExport(rows, format)} />
+          <TableExport label="导出汇总为" disabled={busy} onExport={/* 确认导出时，通知调用方执行 onExport。 */ (format) => onExport(rows, format)} />
         </>
       )}
       {rows &&

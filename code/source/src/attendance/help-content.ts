@@ -1,6 +1,7 @@
+import { scenarioArticles } from './scenario-content.ts'
 export type HelpStep = { title: string; text: string; shot: string }
 export type HelpArticle = { id: string; chapter: number; title: string; steps: HelpStep[]; result: string; related: string[] }
-export const helpChapters = ["导入文件", "确认规则", "看懂结果", "核对异常", "人工登记", "批量处理", "核对与导出", "保存与恢复"]
+export const helpChapters = ["导入文件", "确认规则", "看懂结果", "核对异常", "人工登记", "批量处理", "核对与导出", "保存与恢复", "考勤场景示例"]
 export const helpArticles: HelpArticle[] = [
   {
     "id": "import",
@@ -434,7 +435,7 @@ export const helpArticles: HelpArticle[] = [
     "steps": [
       {
         "title": "登记实际休息",
-        "text": "例如规则09:00—18:00、午休12:00—13:00，已确认下午休息，登记“确认休息”13:00—18:00。实际班次不同就填对应时间。",
+        "text": "例如规则09:00—18:00、午休12:00—13:00，已确认下午休息，登记“确认休息”13:00—18:00。若通知从11:00起即允许离岗，改填11:00—18:00，按本人班次填写。若仅从13:00起休息，11:00—12:00仍需核实。",
         "shot": "records-time"
       },
       {
@@ -633,7 +634,7 @@ export const helpArticles: HelpArticle[] = [
     "steps": [
       {
         "title": "核对迟到早退",
-        "text": "先检查规定时间、宽限方式与采用卡点；缺卡不同时直接认定早退。天数表看次数，工时表看时长。",
+        "text": "迟到先扣除规定到岗至实际到岗之间与已批准假期重叠的应出勤时间，再按宽限规则计算。缺卡时先核对卡点。天数表看次数，工时表看时长。",
         "shot": "rules-tolerance"
       },
       {
@@ -661,12 +662,12 @@ export const helpArticles: HelpArticle[] = [
     "steps": [
       {
         "title": "下载模板",
-        "text": "打开“批量处理”，点“导出异常与补充模板”；在实际填写表登记，不把示范行当成业务数据。",
+        "text": "打开“批量处理”，点“导出异常与补充模板”；打开后在“补充模板”填写，另两张表供核对和查看示范。",
         "shot": "bulk-toolbar"
       },
       {
         "title": "填写身份与日期",
-        "text": "逐行核对工号、姓名、日期、当天问题及原始打卡。选择实际类型，填写核实依据。",
+        "text": "先看左侧蓝色表头下的工号、姓名、日期、当天问题及原始打卡，再到右侧浅黄色区域选类型、填时间和依据。",
         "shot": "bulk-toolbar"
       },
       {
@@ -839,6 +840,8 @@ export const helpArticles: HelpArticle[] = [
       "backup",
       "import-errors"
     ]
-  }
+  },
+  ...scenarioArticles
 ]
-export function searchHelp(query: string) { const words=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean); return helpArticles.filter(a=>words.every(word=>[a.title,helpChapters[a.chapter],a.result,...a.steps.map(s=>s.title+" "+s.text)].join(" ").toLocaleLowerCase().includes(word))) }
+/** 按查询文本查找匹配的帮助问题。 */
+export function searchHelp(query: string) { const words=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean); return helpArticles.filter(/* 当前文章须匹配所有检索词，章节、结果说明、操作步骤都可检索。 */ a=>words.every(/* 检查每项是否满足“检查是否包含指定值”的记录。 */ word=>[a.title,helpChapters[a.chapter],a.result,...a.steps.map(/* 转换 steps 中的每一项，合并 s.title+" " 和 文本。 */ s=>s.title+" "+s.text)].join(" ").toLocaleLowerCase().includes(word))) }

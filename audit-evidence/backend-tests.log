@@ -1,0 +1,43 @@
+✔ CloudBase persists encrypted records across instances, handles document-not-found and index deletion (6.095958ms)
+✔ CloudBase transaction failure rolls back records and indexes; competing insert cannot overwrite (49.061597ms)
+✔ CloudBase scans beyond one provider page and propagates permission failures (40.988121ms)
+✔ CloudBase account index fence prevents snapshot write skew during uniqueness checks (41.250958ms)
+✔ constant-time comparison accepts arbitrary input without byte-length exceptions (1.288426ms)
+✔ rate limits are persisted and shared across service instances (6.969798ms)
+✔ async storage serializes transactions and rolls back failed writes (21.722171ms)
+✔ provisioning exposes only liveness, never readiness or application routes (75.298997ms)
+✔ vault authenticates records, rejects tampering, wrong keys and swapped record identities (4.570344ms)
+✔ password reset requires second factor, consumes link once, revokes sessions and persists only token digests (175.181442ms)
+✔ email change requires both mailbox links and preserves old address until complete (79.173695ms)
+✔ invitation requires recipient enrollment and cannot promote roles or reactivate owner (217.591527ms)
+✔ recovery codes cannot be reused; failed transaction does not burn a valid recovery code (149.364731ms)
+✔ missing mail configuration fails safely without modifying email or consuming proof (75.404636ms)
+✔ outbox retries failures, expires old links and removes sensitive body after acceptance (39.5182ms)
+✔ expired and superseded reset links cannot consume a recovery code (36.508621ms)
+✔ legacy database migration and encrypted backup restore preserve accounts and revoke access (234.586492ms)
+✔ simultaneous logins consume one authenticator code only once (295.829353ms)
+✔ admin denies anonymous reads, foreign origins, missing CSRF, wrong passwords and OTP (351.768106ms)
+✔ feedback persists idempotently; per-module visibility and write roles are enforced server-side (258.456576ms)
+✔ events reject file content, arbitrary error messages, bad module and nonfinite durations (0.601839ms)
+✔ stale feedback editor cannot overwrite a newer note or append a success audit (191.478258ms)
+✔ event retry and terminal conflicts do not inflate counts; paused collection preserves tools API (197.125592ms)
+✔ metrics deduplicate devices and cohort flows; cancellation is separate from successful attempts (0.374326ms)
+✔ permissions changes revoke sessions, protect owner and do not expose secrets (262.501187ms)
+✔ backup and restore retain persisted feedback; failed transaction leaves no partial audit (310.392433ms)
+✔ all-module summaries, records and privileged endpoints respect every role and empty scopes (453.960785ms)
+✔ removing module grants revokes existing sessions and cannot restore access through old cookies (207.340296ms)
+✔ same-origin preview serves built assets only and preserves API protection (60.567906ms)
+✔ CloudBase regular and transaction document reads retain revision and empty state (2.196528ms)
+✔ CloudBase missing document is an empty state, other failures cannot initialize over existing data (0.574889ms)
+✔ help upload accepts real screenshots and rejects damaged, oversized and non-PNG files (12.974498ms)
+✔ help writes require trusted administrator identity, including reads of drafts (1.883816ms)
+✔ draft isolation, revision conflict, publish and rollback preserve history (2.861613ms)
+✔ transaction failure and invalid asset leave published content unchanged (0.681439ms)
+ℹ tests 35
+ℹ suites 0
+ℹ pass 35
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2854.765339

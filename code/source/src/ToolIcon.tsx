@@ -10,6 +10,7 @@ const paths = {
   attendance: 'M5 5h14v16H5Z M8 3v4 M16 3v4 M5 10h14 M9 15l2 2 4-4',
 }
 
+/** 按工具类型选择对应图标。 */
 export function ToolIcon({ name }: { name: Tool | 'home' | 'file' | 'folder' }) {
   return (
     <svg

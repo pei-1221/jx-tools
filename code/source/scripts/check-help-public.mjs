@@ -5,7 +5,7 @@ import process from 'node:process'
 
 // Read-only cloud preview check. Never logs signed URLs, credentials or document contents.
 let phase = 'configuration'
-process.on('uncaughtException', () => {
+process.on('uncaughtException', /* 只记录失败阶段，避免异常正文泄露签名地址。 */ () => {
   // A fetch error can contain a signed URL. Report only the failing stage.
   process.stderr.write(`Public help verification failed during ${phase}; no sensitive request details recorded.\n`)
   process.exit(1)
@@ -13,12 +13,13 @@ process.on('uncaughtException', () => {
 const endpoint = new URL(process.env.JX_HELP_CHECK_URL ?? '')
 const origin = process.env.JX_HELP_CHECK_ORIGIN
 if (endpoint.protocol !== 'https:' || !origin) throw Error('Set the HTTPS preview endpoint and expected origin')
+/** 请求设置超时且拒绝自动跳转，防止静默换源。 */
 const request = (url, options = {}) => globalThis.fetch(url, { redirect: 'error', signal: globalThis.AbortSignal.timeout(15000), ...options })
 phase = 'published document read'
 const response = await request(endpoint, { headers: { Origin: origin } })
 assert.equal(response.status, 200, 'Published help must be available')
 assert.equal(response.headers.get('access-control-allow-origin'), origin)
-assert.ok(response.headers.get('cache-control')?.split(',').map(x => x.trim()).includes('no-store'))
+assert.ok(response.headers.get('cache-control')?.split(',').map(/* 解析响应头前去除条目两端空白。 */ x => x.trim()).includes('no-store'))
 const data = await response.json()
 assert.match(data.version, /^[a-f0-9-]{36}$/)
 assert.ok(data.document.categories.length > 0)
@@ -52,7 +53,7 @@ const write = await request(endpoint, { method: 'POST', headers: { 'Content-Type
 assert.equal(write.status, 405)
 const result = { checkedAt: new Date().toISOString(), version: data.version, categories: data.document.categories.length,
   documentSha256: createHash('sha256').update(JSON.stringify(data.document)).digest('hex'),
-  articles: data.document.articles.length, steps: data.document.articles.reduce((n, a) => n + a.steps.length, 0),
+  articles: data.document.articles.length, steps: data.document.articles.reduce(/* 统计公开帮助正文包含的操作步骤数。 */ (n, a) => n + a.steps.length, 0),
   readStatus: response.status, writeStatus: write.status, corsMatched: true, images: checks }
 phase = 'evidence output'
 await fs.writeFile(new URL('../../../evidence-help-admin/cloud-public-results.json', import.meta.url), JSON.stringify(result, null, 2) + '\n')

@@ -44,6 +44,7 @@ export const leaveTypes = [
 export type LeaveType = (typeof leaveTypes)[number]
 // Keep the historical value 外出 in saved projects; its public label is 因公外出.
 export const absenceTypes = [...leaveTypes, '外出', '旷工'] as const
+/** 将考勤内部状态映射为展示名称。 */
 export function attendanceLabel(value: string): string {
   return value === '外出' ? '因公外出' : value === '休息日确认' ? '确认休息' : value
 }
@@ -172,6 +173,7 @@ export type DayResult = {
   confirmedSegments: number
   pending: boolean
 }
+/** 创建与当前源表类型匹配的初始工作区。 */
 export function defaultWorkspace(blocks = true): AttendanceWorkspace {
   return {
     version: 1,

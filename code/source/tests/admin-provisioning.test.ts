@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createProvisioningServer } from '../server/provisioning.ts'
 
-void test('provisioning exposes only liveness, never readiness or application routes', async () => {
+void test('provisioning exposes only liveness, never readiness or application routes', /* 待初始化服务仅提供存活状态，业务入口保持关闭。 */ async () => {
   const server = createProvisioningServer()
   try {
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    await new Promise<void>(/* 等临时服务成功监听本机随机端口后才发送请求。 */ resolve => server.listen(0, '127.0.0.1', resolve))
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('listen failed')
     const base = `http://127.0.0.1:${address.port}`
@@ -20,6 +20,6 @@ void test('provisioning exposes only liveness, never readiness or application ro
     }
   } finally {
     server.closeAllConnections()
-    await new Promise<void>(resolve => server.close(() => resolve()))
+    await new Promise<void>(/* 等待服务关闭完成后继续清理测试资源。 */ resolve => server.close(/* 关闭回调触发后解除等待。 */ () => resolve()))
   }
 })

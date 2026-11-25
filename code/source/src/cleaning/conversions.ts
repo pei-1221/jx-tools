@@ -1,9 +1,11 @@
 import type { Cell } from '../domain/spreadsheet.ts'
 import type { CleaningStep } from './types.ts'
+import { decimalFraction, formulaNumber } from './formula-fraction.ts'
 import { timeText } from '../domain/attendance-data.ts'
 import { normalizeCleaningDate } from './date-conversion.ts'
 import { normalizePhone, normalizeCertificate, normalizeEmail } from './identity-conversion.ts'
 /** Decimal half-away-from-zero rounding; avoid binary toFixed surprises such as 1.005. */
+/** 按指定精度对十进制值取舍。 */
 function roundDecimal(value: number, digits: number): number {
   const [mantissa, exponent = '0'] = String(Math.abs(value)).toLowerCase().split('e')
   const fraction = mantissa.split('.')[1]?.length ?? 0
@@ -16,6 +18,7 @@ function roundDecimal(value: number, digits: number): number {
   if (!Number.isFinite(result)) throw new Error('舍入结果超出范围，原值保留')
   return result
 }
+/** 按单项清洗规则转换单元格，保留数值、日期和文本各自的处理约束，无法转换时报告异常。 */
 export function convertCell(cell: Cell, step: CleaningStep, date1904: boolean): Cell {
   if (
     step.operation === 'required' &&
@@ -30,7 +33,7 @@ export function convertCell(cell: Cell, step: CleaningStep, date1904: boolean): 
     case 'invisible':
       return typeof cell === 'string'
         ? Array.from(text)
-            .filter((character) => {
+            .filter(/* 按当前字符清理规则决定是否保留每个字符。 */ (character) => {
               const code = character.charCodeAt(0)
               return !(
                 (code < 32 && ![9, 10, 13].includes(code)) ||
@@ -50,13 +53,13 @@ export function convertCell(cell: Cell, step: CleaningStep, date1904: boolean): 
     case 'halfWidth':
       return typeof cell === 'string'
         ? text
-            .replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+            .replace(/[！-～]/g, /* 将全角可打印字符转换为对应的半角码位。 */ (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
             .replace(/\u3000/g, ' ')
         : cell
     case 'fullWidth':
       return typeof cell === 'string'
         ? text
-            .replace(/[!-~]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0))
+            .replace(/[!-~]/g, /* 将半角可打印字符转换为对应的全角码位。 */ (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0))
             .replace(/ /g, '\u3000')
         : cell
     case 'replace':
@@ -86,7 +89,11 @@ export function convertCell(cell: Cell, step: CleaningStep, date1904: boolean): 
         throw new Error('疑似带前导零的编码，原值保留')
       if (raw.replace(/[^0-9]/g, '').replace(/^0+/, '').length > 15)
         throw new Error('超过15位有效数字，原值保留')
-      const value = Number(raw) / (percentage ? 100 : 1)
+      if (percentage) {
+        const fraction = decimalFraction(raw)
+        return formulaNumber({ numerator: fraction.numerator, denominator: fraction.denominator * 100n })
+      }
+      const value = Number(raw)
       if (!Number.isFinite(value)) throw new Error('数值超出范围')
       return value
     }

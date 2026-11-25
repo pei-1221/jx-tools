@@ -21,8 +21,9 @@ const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
 const errors = [], positions = []
 let accept = true
-page.on('dialog', dialog => accept ? dialog.accept() : dialog.dismiss())
-page.on('pageerror', error => errors.push(error.message))
+page.on('dialog', /* 按当前场景确认或取消浏览器对话框。 */ dialog => accept ? dialog.accept() : dialog.dismiss())
+page.on('pageerror', /* 记录历史版本操作中的页面错误。 */ error => errors.push(error.message))
+/** 按完整名称定位历史版本操作按钮。 */
 const btn = name => page.getByRole('button', { name, exact: true })
 try {
   await page.goto(new URL('../../../jx-v41-offline.html', import.meta.url).href + '#/cleaning')

@@ -17,28 +17,31 @@ await mkdir(out, { recursive: true })
 await mkdir(evidence, { recursive: true })
 const browser = await chromium.launch({ headless: process.env.JX_HEADED !== '1', ...(process.env.JX_BROWSER ? { executablePath: process.env.JX_BROWSER } : {}) })
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 })
-await context.addInitScript(() => localStorage.setItem('jx:guide:v1:attendance', 'seen'))
+await context.addInitScript(/* 预置指引已读，使截图对准真实操作页面。 */ () => localStorage.setItem('jx:guide:v1:attendance', 'seen'))
 const page = await context.newPage()
-page.on('dialog', dialog => dialog.type() === 'confirm' ? dialog.accept() : dialog.dismiss())
+page.on('dialog', /* 仅接受确认型弹窗，其他弹窗在截图流程中关闭。 */ dialog => dialog.type() === 'confirm' ? dialog.accept() : dialog.dismiss())
 const captured = [], errors = []
 const checks = []
+/** 比较帮助开关前后的表单状态，检查未保存输入保留。 */
 async function helpPreservesDraft() {
-  const state = () => page.evaluate(() => ({
-    inputs: [...document.querySelectorAll('.hours-drawer input, .hours-drawer select, .hours-drawer textarea')].map(el=>[el.getAttribute('aria-label'),el.value]),
+  /** 读取抽屉和其他表单控件中待保存的内容。 */
+  const state = () => page.evaluate(/* 在浏览器上下文抓取当前表单状态。 */ () => ({
+    inputs: [...document.querySelectorAll('.hours-drawer input, .hours-drawer select, .hours-drawer textarea')].map(/* 按无障碍名称与值配对保存输入，便于前后复查。 */ el=>[el.getAttribute('aria-label'),el.value]),
     header: document.querySelector('.hours-drawer-header')?.textContent,
     day: document.querySelector('.hours-drawer .review-person')?.textContent,
     report: document.querySelector('.attendance-table-card')?.textContent,
-    filters: [...document.querySelectorAll('.review-table-toolbar input, .review-table-toolbar select')].map(el => el.value),
+    filters: [...document.querySelectorAll('.review-table-toolbar input, .review-table-toolbar select')].map(/* 提取相关表单控件的当前值。 */ el => el.value),
     activeFilter: document.querySelector('.review-filter-buttons [aria-pressed="true"]')?.textContent,
   }))
   const before=await state()
   // The existing public help event is used to test nested-modal state; no business state is injected.
-  await page.evaluate(()=>window.dispatchEvent(new Event('jx-attendance-help')))
+  await page.evaluate(/* 触发帮助入口事件，覆盖保留草稿的实际路径。 */ ()=>window.dispatchEvent(new Event('jx-attendance-help')))
   await page.getByLabel('关闭使用帮助',{exact:true}).click()
   assert.deepEqual(await state(),before)
   assert.ok(await page.locator('.hours-drawer[open]').isVisible())
   checks.push('公共帮助事件打开/叉号关闭后，员工、日期、报表、非默认搜索/部门/状态筛选与未保存登记输入保持一致')
 }
+/** 输入指定补录类型和时段以建立截图所需情景。 */
 async function rangeRecord(type, start, end, id) {
   await page.getByLabel('类型', { exact: true }).selectOption(type)
   await page.getByLabel('开始时间', { exact: true }).fill(start)
@@ -50,24 +53,25 @@ async function rangeRecord(type, start, end, id) {
   // Preview only: do not accidentally save the mutually exclusive example records.
   await page.locator('.records-panel').getByRole('button', { name: '清空', exact: true }).click()
 }
-page.on('pageerror', e => errors.push(e.message))
+page.on('pageerror', /* 记录示例截图流程中的浏览器运行异常。 */ e => errors.push(e.message))
+/** 等待真实目标控件可见，标记其位置并输出对应场景截图。 */
 async function shot(id, selector) {
   const target = page.locator(selector).filter({ visible: true }).first()
   await target.waitFor({ state: 'visible', timeout: 15000 })
-  await target.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await target.evaluate(/* 将截图目标滚动到视口中央。 */ element => element.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const rect = await target.boundingBox()
   if (!rect) throw new Error(`Missing bounds: ${id}`)
   // Annotation is an overlay; the actual application content remains untouched.
-  await page.evaluate(({rect}) => {
+  await page.evaluate(/* 在被指示的真实控件周围临时绘制截图定位框。 */ ({rect}) => {
     const box = document.createElement('div'); box.id = 'sop-capture-box'
     Object.assign(box.style, {position:'fixed',pointerEvents:'none',left:`${rect.x-4}px`,top:`${rect.y-4}px`,width:`${rect.width+8}px`,height:`${rect.height+8}px`,border:'2px solid #e34747',boxSizing:'border-box',zIndex:'2147483647'})
     const dialogs=[...document.querySelectorAll('dialog[open]')]
     ;(dialogs.at(-1) ?? document.body).append(box)
   }, { rect })
   await page.screenshot({ path: fileURLToPath(new URL(id + '.png', out)) })
-  await page.evaluate(() => document.getElementById('sop-capture-box')?.remove())
+  await page.evaluate(/* 截图后移除定位框，避免影响下一张图。 */ () => document.getElementById('sop-capture-box')?.remove())
   const bytes = await readFile(new URL(id + '.png', out))
-  const previous = captured.findIndex(item => item.id === id)
+  const previous = captured.findIndex(/* 按场景标识查找已有截图记录。 */ item => item.id === id)
   if (previous >= 0) captured.splice(previous, 1)
   captured.push({id, selector, viewport:{width:1440,height:1000}, capturedAt:new Date().toISOString(),sha256:createHash('sha256').update(bytes).digest('hex')})
 }
@@ -79,8 +83,8 @@ try {
   await shot('restore','.project-actions')
   await page.getByLabel('选择导入文件').setInputFiles({name:'虚构逐条.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(exportWorksheet([['工号','日期','打卡时间'],['001','2026-11-07','09:00']],'逐条'))})
   await shot('mapping','.attendance-stage-0 .configuration-row')
-  const dates=Array.from({length:30},(_,index)=>index+1)
-  const rows = [['工号','001','姓名','示例甲','部门','演示部门'],dates,dates.map(day=>day===1?'09:00 09:02 12:00 13:00 18:00 23:00':day===2?'09:00':day===3?'09:00 11:00':'09:00 12:00 13:00 18:00')]
+  const dates=Array.from({length:30},/* 生成从一开始的日号作为区块表列头。 */ (_,index)=>index+1)
+  const rows = [['工号','001','姓名','示例甲','部门','演示部门'],dates,dates.map(/* 为不同日期填入正常、缺卡和重复打卡样例。 */ day=>day===1?'09:00 09:02 12:00 13:00 18:00 23:00':day===2?'09:00':day===3?'09:00 11:00':'09:00 12:00 13:00 18:00')]
   await page.getByLabel('选择导入文件').setInputFiles({name:'帮助演示.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(exportWorksheet(rows,'打卡'))})
   await page.getByText('帮助演示.xlsx',{exact:true}).first().waitFor()
   await page.getByText(/员工区块月表（试岗格式）/).waitFor()
@@ -178,7 +182,7 @@ try {
   if(errors.length)throw new Error(errors.join('\n'))
 } catch(error) {
   errors.push(error.message)
-  await page.screenshot({path:fileURLToPath(new URL('capture-failure.png',evidence))}).catch(()=>{})
+  await page.screenshot({path:fileURLToPath(new URL('capture-failure.png',evidence))}).catch(/* 失败现场截图写入失败时保留最初的异常。 */ ()=>{})
   throw error
 } finally {
   await writeFile(new URL('manifest.json',out),JSON.stringify({sourceCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),browser:browser.version(),url:process.env.JX_HELP_URL,syntheticDataOnly:true,checks,captured,errors},null,2))

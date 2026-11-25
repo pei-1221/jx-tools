@@ -6,7 +6,8 @@
 !server/*.ts
 !deploy/
 !deploy/admin-cloudbase.Dockerfile
-!dist/
-!dist/index.html
-!dist/assets/
-!dist/assets/*
+!dist-admin/
+!dist-admin/index.html
+!dist-admin/SERVER-THIRD-PARTY-LICENSES.txt
+!dist-admin/assets/
+!dist-admin/assets/*

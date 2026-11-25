@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { Store } from '../server/store.ts'
 import { createApp } from '../server/app.ts'
 
-void test('same-origin preview serves built assets only and preserves API protection', async () => {
+void test('same-origin preview serves built assets only and preserves API protection', /* 同源预览只开放已构建静态文件，业务接口仍需授权。 */ async () => {
   const dir = mkdtempSync(join(tmpdir(), 'jx-static-'))
   mkdirSync(join(dir, 'assets'))
   writeFileSync(join(dir, 'index.html'), '<html>preview</html>')
@@ -16,7 +16,7 @@ void test('same-origin preview serves built assets only and preserves API protec
   const store = new Store(':memory:')
   const server = createApp(store, { origin: 'https://preview.example', secure: true, staticRoot: dir })
   try {
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    await new Promise<void>(/* 等临时服务成功监听本机随机端口后才发送请求。 */ resolve => server.listen(0, '127.0.0.1', resolve))
     const address = server.address()
     if (!address || typeof address === 'string') throw new Error('listen failed')
     const base = `http://127.0.0.1:${address.port}`
@@ -41,7 +41,7 @@ void test('same-origin preview serves built assets only and preserves API protec
     assert.equal((await fetch(base + '/api/auth/login', { method: 'POST', headers: { Origin: 'https://wrong.example', 'Content-Type': 'application/json' }, body: '{}' })).status, 403)
   } finally {
     server.closeAllConnections()
-    await new Promise<void>(resolve => server.close(() => resolve()))
+    await new Promise<void>(/* 等待服务关闭完成后继续清理测试资源。 */ resolve => server.close(/* 关闭回调触发后解除等待。 */ () => resolve()))
     store.close()
     rmSync(dir, { recursive: true, force: true })
   }

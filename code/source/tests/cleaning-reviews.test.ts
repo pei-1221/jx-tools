@@ -4,7 +4,7 @@ import type { DataVersion } from '../src/domain/project.ts'
 import { reviewKey, reviewRowIdentity } from '../src/cleaning/reviews.ts'
 import type { CleaningIssue, CleaningStep } from '../src/cleaning/types.ts'
 
-void test('review identity follows a source row through cleaning, with a safe fallback for ambiguous rows', () => {
+void test('review identity follows a source row through cleaning, with a safe fallback for ambiguous rows', /* 核对标记跟随原行经过清洗，来源歧义时采用保守处理。 */ () => {
   const source: DataVersion = {
     id: 'source', label: 'source', sheetName: 'test', kind: 'source', rows: [],
     sourceRows: [2, 4, 4, 0, 7], date1904: false,
@@ -17,7 +17,7 @@ void test('review identity follows a source row through cleaning, with a safe fa
   assert.notEqual(reviewRowIdentity(source, source)(4), reviewRowIdentity(derived, source)(3))
 })
 
-void test('review applies only to the same rule, cell and values, across regenerated check steps', () => {
+void test('review applies only to the same rule, cell and values, across regenerated check steps', /* 重新生成步骤后，复核状态只附于同规则、同单元格和相同值。 */ () => {
   const issue: CleaningIssue = {
     row: 4, inputRow: 3, column: 1, step: 2, message: '日期无效', original: '2024-13-08',
   }

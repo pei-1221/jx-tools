@@ -7,6 +7,7 @@ import type {
 } from '../domain/attendance-workbench/types'
 import { showTime } from '../domain/attendance-workbench/time'
 
+/** 显示已识别的源表结构和待确认的导入信息。 */
 export function ImportOverview({
   input,
   source,
@@ -47,12 +48,12 @@ export function ImportOverview({
           ['员工', source.employees.length + ' 人'],
           [
             '部门',
-            new Set(source.employees.map((e) => e.department).filter(Boolean))
+            new Set(source.employees.map(/* 转换 来源的员工 中的每一项，取出department。 */ (e) => e.department).filter(Boolean))
               .size + ' 个',
           ],
           ['原始打卡', source.punches.length + ' 条'],
           ['读取问题', source.issues.length + ' 项'],
-        ].map(([label, value]) => (
+        ].map(/* 按既定顺序展示本次导入的规模摘要。 */ ([label, value]) => (
           <div key={label}>
             <span>{label}</span>
             <strong>{value}</strong>
@@ -81,7 +82,7 @@ export function ImportOverview({
                 </tr>
               </thead>
               <tbody>
-                {source.issues.map((item, index) => (
+                {source.issues.map(/* 列出原始表格中的问题位置，供用户回到源表核对。 */ (item, index) => (
                   <tr key={index}>
                     <td>{item.cell}</td>
                     <td>{item.raw || '请查看原始行'}</td>
@@ -90,7 +91,7 @@ export function ImportOverview({
                       <button
                         className="review-view-link"
                         disabled={busy}
-                        onClick={() => setIssue(item)}
+                        onClick={/* 点击时，更新issue。 */ () => setIssue(item)}
                       >
                         定位原记录
                       </button>
@@ -116,7 +117,7 @@ export function ImportOverview({
           {originalRow ? (
             <DataPreview
               rows={[
-                originalRow.map((_, i) => '第' + (i + 1) + '列'),
+                originalRow.map(/* 转换 originalRow 中的每一项，合并 '第' + (i + 1) 和 “列”。 */ (_, i) => '第' + (i + 1) + '列'),
                 originalRow,
               ]}
             />
@@ -132,17 +133,17 @@ export function ImportOverview({
           <select
             aria-label="预览员工"
             value={employee}
-            onChange={(e) => setEmployee(e.target.value)}
+            onChange={/* 输入或选择改变时，更新员工。 */ (e) => setEmployee(e.target.value)}
           >
             <option value="">全部</option>
-            {source.employees.map((e) => (
+            {source.employees.map(/* 转换 来源的员工 中的每一项，生成下拉选项。 */ (e) => (
               <option value={e.id} key={e.id}>
                 {e.name}（{e.id}）
               </option>
             ))}
           </select>
         </label>
-        <button className="secondary" onClick={() => setFull(!full)}>
+        <button className="secondary" onClick={/* 点击时，更新full。 */ () => setFull(!full)}>
           {full ? '收起完整原表' : '查看完整原表'}
         </button>
       </div>
@@ -151,17 +152,17 @@ export function ImportOverview({
         rows={[
           ['工号', '姓名', '部门', '日期', '全部原始打卡（不去重）'],
           ...[...groups.values()]
-            .filter((punches) => !employee || punches[0].employee === employee)
-            .map((punches) => {
+            .filter(/* 保留满足“不满足“员工”或员工等于员工”的记录。 */ (punches) => !employee || punches[0].employee === employee)
+            .map(/* 把同组原始打卡组合成可展开核对的凭据。 */ (punches) => {
               const first = punches[0],
-                person = source.employees.find((e) => e.id === first.employee)!
+                person = source.employees.find(/* 查找首个满足“标识等于员工”的记录。 */ (e) => e.id === first.employee)!
               return [
                 person.id,
                 person.name,
                 person.department,
                 first.date,
                 punches
-                  .map((p) => showTime(p.seconds) + ' [' + p.cell + ']')
+                  .map(/* 转换 punches 中的每一项，合并 showTime(p.seconds) + ' [' + p.cell 和 “]”。 */ (p) => showTime(p.seconds) + ' [' + p.cell + ']')
                   .join('；'),
               ]
             }),

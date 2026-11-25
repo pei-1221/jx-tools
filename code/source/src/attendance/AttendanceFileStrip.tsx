@@ -1,4 +1,5 @@
 import { ReviewIcon } from './ReviewIcon'
+/** 显示当前考勤文件及对应操作。 */
 export function AttendanceFileStrip({
   fileName,
   month,

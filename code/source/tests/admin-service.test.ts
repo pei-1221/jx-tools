@@ -9,43 +9,59 @@ import { Store, newAccount, otp, usage, metrics } from '../server/store.ts'
 import { createApp } from '../server/app.ts'
 const secret = '1234567890123456789012345678901234567890'
 const origin = 'http://127.0.0.1:5173'
-void test('simultaneous logins consume one authenticator code only once', async () => {
+void test('simultaneous logins consume one authenticator code only once', /* 并发登录同时使用一个动态码时，只允许一次成功。 */ async () => {
   const f = await fixture()
   try {
     const credentials = { name: 'owner', password: 'test-only-long-password', otp: otp(secret) }
     const results = await Promise.all([f.request('auth/login', credentials), f.request('auth/login', credentials)])
-    assert.deepEqual(results.map(r => r.status).sort(), [200, 401])
+    assert.deepEqual(results.map(/* 提取并发登录状态，核对只有一次成功。 */ r => r.status).sort(), [200, 401])
     assert.equal(f.store.list('session').length, 1)
   } finally { await f.close() }
 })
+/** 构造可覆盖字段的合成统计事件，用于接口校验。 */
 function event(patch:Record<string,unknown>={}) {return {id:randomUUID(),module:'attendance',device:randomUUID(),flow:randomUUID(),operation:randomUUID(),stage:'import',outcome:'start',version:'0.41.0',source:'web',duration:5,code:'',...patch}}
-async function fixture() {
+/** 在独立存储中建立各角色账号和测试服务。 */
+async function fixture(publicOrigin?: string) {
   const store=new Store(':memory:')
   for (const [name,role,scope] of [['owner','owner',['attendance']],['operator','operator',['attendance']],['viewer','viewer',['attendance']],['isolated','operator',['cleaning']]] as const) {const a=newAccount(name,'test-only-long-password',role,[...scope],secret);store.put('account',a.id,a)}
-  const server=createApp(store,{origin,secure:false,allowLegacyAccountCreation:true}); await new Promise<void>(r=>server.listen(0,'127.0.0.1',r))
+  const server=createApp(store,{origin,publicOrigin,secure:false}); await new Promise<void>(/* 等临时服务成功监听本机随机端口后才发送请求。 */ r=>server.listen(0,'127.0.0.1',r))
   const address=server.address(); if (!address || typeof address==='string') throw new Error('listen failed')
   const base=`http://127.0.0.1:${address.port}/api/`
+  /** 使用可选会话凭据及请求头向测试服务发起请求。 */
   async function request(path:string,body?:unknown,session?:{cookie:string;csrf:string},headers:Record<string,string>={}) {
     const res=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{Origin:origin,'Content-Type':'application/json'}),...(session?{Cookie:session.cookie,'X-CSRF-Token':session.csrf}:{}),...headers},body:body===undefined?undefined:JSON.stringify(body)})
     return {status:res.status,body:await res.json() as Record<string,unknown>,cookie:res.headers.get('set-cookie')?.split(';')[0]??''}
   }
-  async function login(name:string) {const r=await request('auth/login',{name,password:'test-only-long-password',otp:otp(secret)});assert.equal(r.status,200);return {cookie:r.cookie,csrf:String(r.body.csrf)}}
-  return {store,request,login,close:async()=>{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));store.close()}}
+  /** 以指定账号完成测试登录，保留会话和防伪凭据。 */
+  async function login(name:string, code=otp(secret)) {const r=await request('auth/login',{name,password:'test-only-long-password',otp:code});assert.equal(r.status,200);return {cookie:r.cookie,csrf:String(r.body.csrf)}}
+  return {store,request,login,/* 断开现有连接，待服务器关闭再释放存储。 */ close:async()=>{server.closeAllConnections();await new Promise<void>(/* 等待服务关闭完成后继续清理测试资源。 */ r=>server.close(/* 关闭回调触发后解除等待。 */ ()=>r()));store.close()}}
 }
-void test('admin denies anonymous reads, foreign origins, missing CSRF, wrong passwords and OTP',async()=>{
+void test('admin denies anonymous reads, foreign origins, missing CSRF, wrong passwords and OTP',/* 分别检查匿名请求、跨源、缺少请求凭证以及密码和动态码错误。 */ async()=>{
  const f=await fixture();try {
   assert.equal((await f.request('admin/overview')).status,401)
   assert.equal((await f.request('auth/login',{name:'owner',password:'wrong',otp:otp(secret)})).status,401)
   assert.equal((await f.request('auth/login',{name:'owner',password:'test-only-long-password',otp:'bad'})).status,401)
-  const owner=await f.login('owner')
+  const usedCode=otp(secret)
+  const owner=await f.login('owner',usedCode)
   assert.equal((await f.request('admin/modules',{id:'attendance',enabled:false},owner,{Origin:'https://evil.example'})).status,403)
   assert.equal((await f.request('admin/modules',{id:'attendance',enabled:false},owner,{'X-CSRF-Token':'wrong'})).status,403)
-  assert.equal((await f.request('auth/login',{name:'owner',password:'test-only-long-password',otp:otp(secret)})).status,401)
+  assert.equal((await f.request('auth/login',{name:'owner',password:'test-only-long-password',otp:usedCode})).status,401)
   assert.equal((await f.request('auth/logout',{},owner)).status,200)
   assert.equal((await f.request('admin/overview',undefined,owner)).status,401)
  }finally{await f.close()}
 })
-void test('feedback persists idempotently; per-module visibility and write roles are enforced server-side',async()=>{
+void test('retired event route ignores public posts', /* 旧用户站请求返回停用结果，管理写入仍局限于后台站点。 */ async () => {
+  const headers = { Origin: 'https://public.example.test' }
+  const f = await fixture(headers.Origin)
+  try {
+    const eventResult = await f.request('public/events', event(), undefined, headers)
+    assert.equal(eventResult.status, 200)
+    assert.equal(eventResult.body.accepted, false)
+    const owner = await f.login('owner')
+    assert.equal((await f.request('admin/modules', { id: 'attendance', enabled: false }, owner, headers)).status, 403)
+  } finally { await f.close() }
+})
+void test('feedback persists idempotently; per-module visibility and write roles are enforced server-side',/* 重复提交反馈只写入一次，读取与修改分别按服务端模块权限检查。 */ async()=>{
  const f=await fixture();try {
   const row={id:randomUUID(),module:'attendance',stage:'import',version:'0.41.0',description:'导入时遇到问题',contact:''}
   assert.equal((await f.request('public/feedback',row)).status,200)
@@ -64,11 +80,11 @@ void test('feedback persists idempotently; per-module visibility and write roles
   assert.ok(f.store.list('audit').length>=4)
  }finally{await f.close()}
 })
-void test('events reject file content, arbitrary error messages, bad module and nonfinite durations',()=>{
- for (const patch of [{filename:'private.xlsx'},{rows:[['员工']]},{code:'张三导入失败'},{module:'unknown'},{duration:Infinity},{device:'employee-name'}]) assert.throws(()=>usage(event(patch)))
+void test('events reject file content, arbitrary error messages, bad module and nonfinite durations',/* 统计事件须拒绝文件内容、任意错误正文、非法模块和无穷时长。 */ ()=>{
+ for (const patch of [{filename:'private.xlsx'},{rows:[['员工']]},{code:'张三导入失败'},{module:'unknown'},{duration:Infinity},{device:'employee-name'}]) assert.throws(/* 使用当前非法字段组合验证统计事件会被拒绝。 */ ()=>usage(event(patch)))
  assert.equal(usage(event()).module,'attendance')
 })
-void test('stale feedback editor cannot overwrite a newer note or append a success audit', async () => {
+void test('stale feedback editor cannot overwrite a newer note or append a success audit', /* 旧版反馈编辑发生冲突时，保留新备注且不写成功审计。 */ async () => {
   const f = await fixture()
   try {
     const id = randomUUID()
@@ -82,56 +98,57 @@ void test('stale feedback editor cannot overwrite a newer note or append a succe
     assert.equal((await f.request('admin/feedback', { id, status: '已完成', note: '刷新后保存', expectedRevision: 1 }, session)).status, 200)
   } finally { await f.close() }
 })
-void test('event retry and terminal conflicts do not inflate counts; paused collection preserves tools API',async()=>{
+void test('retired collection ignores prior configuration and cannot be re-enabled', /* 历史开关及旧客户端均不能恢复采集，历史记录保持原样。 */ async()=>{
  const f=await fixture();try {
-  const start=event();await f.request('public/events',start);await f.request('public/events',start)
-  await f.request('public/events',{...start,id:randomUUID(),outcome:'success'})
-  await f.request('public/events',{...start,id:randomUUID(),outcome:'failure',code:'IMPORT_FAILED'})
-  assert.equal(f.store.list('event').length,2)
+  const prior=usage(event())
+  f.store.insert('event','historical',prior)
+  f.store.put('module','attendance',{enabled:true})
   const owner=await f.login('owner')
-  assert.equal((await f.request('admin/overview',undefined,owner)).body.success,1)
-  await f.request('admin/modules',{id:'attendance',enabled:false},owner)
-  assert.equal((await f.request('public/events',event())).body.accepted,false)
+  assert.equal((await f.request('public/config')).body.online,false)
+  assert.equal((await f.request('admin/modules',{id:'attendance',enabled:true},owner)).status,410)
+  for (const outcome of ['start','success','failure']) assert.equal((await f.request('public/events',event({outcome}))).body.accepted,false)
+  assert.deepEqual(f.store.list('event'),[prior])
   assert.equal((await f.request('health')).status,200)
-  assert.equal(f.store.list('event').length,2)
  }finally{await f.close()}
 })
-void test('metrics deduplicate devices and cohort flows; cancellation is separate from successful attempts',()=>{
+void test('metrics deduplicate devices and cohort flows; cancellation is separate from successful attempts',/* 按设备去重并核算分组流程，单独记录取消与成功。 */ ()=>{
  const first=usage(event()), duplicate=usage(event({device:first.device,flow:first.flow,outcome:'success'})), exported=usage(event({device:first.device,flow:first.flow,stage:'export',outcome:'success'}))
  const cancelled=usage(event({outcome:'cancel'}))
  const m=metrics([first,duplicate,exported,cancelled])
  assert.equal(m.devices,2);assert.equal(m.flowStarts,1);assert.equal(m.flowCompleted,1);assert.equal(m.exports,1);assert.equal(m.success,2);assert.equal(m.cancelled,1);assert.equal(m.failures,0)
  const noStart=metrics([exported]);assert.equal(noStart.flowCompleted,0)
 })
-void test('permissions changes revoke sessions, protect owner and do not expose secrets',async()=>{
+void test('permissions changes revoke sessions, protect owner and do not expose secrets',/* 变更权限应撤销会话，保护所有者并避免返回秘密字段。 */ async()=>{
  const f=await fixture();try {
   const owner=await f.login('owner'),viewer=await f.login('viewer')
   const accounts=await f.request('admin/accounts',undefined,owner)
   assert.ok(!JSON.stringify(accounts.body).includes('hash'));assert.ok(!JSON.stringify(accounts.body).includes(secret))
-  const user=f.store.list<{id:string;name:string}>('account').find(a=>a.name==='viewer')!
+  const user=f.store.list<{id:string;name:string}>('account').find(/* 分别按测试角色名定位权限操作的目标账号。 */ a=>a.name==='viewer')!
   assert.equal((await f.request('admin/accounts',{id:user.id,role:'viewer',modules:['attendance'],disabled:true,verify:otp(secret)},owner)).status,200)
   assert.equal((await f.request('admin/overview',undefined,viewer)).status,401)
   const created=await f.request('admin/accounts',{name:'new-viewer',password:'test-only-long-password',role:'viewer',modules:['attendance'],disabled:true,totp:secret,verify:otp(secret)},owner)
-  assert.equal(created.status,200);assert.equal(created.body.disabled,true)
+  assert.equal(created.status,400)
+  assert.equal(created.body.error,'请通过邮件邀请创建账号')
+  assert.equal(f.store.list<{name:string}>('account').some(/* 确认被拒绝的创建请求没有留下账号。 */ a=>a.name==='new-viewer'),false)
   const scoped=await f.request('admin/modules?module=attendance',undefined,owner)
   assert.equal((scoped.body as unknown as unknown[]).length,1)
-  const main=f.store.list<{id:string;name:string}>('account').find(a=>a.name==='owner')!
+  const main=f.store.list<{id:string;name:string}>('account').find(/* 分别按测试角色名定位权限操作的目标账号。 */ a=>a.name==='owner')!
   assert.equal((await f.request('admin/accounts',{id:main.id,role:'viewer',modules:[],disabled:true,verify:otp(secret)},owner)).status,400)
  }finally{await f.close()}
 })
-void test('backup and restore retain persisted feedback; failed transaction leaves no partial audit',()=>{
+void test('backup and restore retain persisted feedback; failed transaction leaves no partial audit',/* 恢复备份后可读原反馈，失败事务不应残留审计记录。 */ ()=>{
  const dir=mkdtempSync(join(tmpdir(),'jx-admin-test-'));try {
   const db=join(dir,'original.sqlite'),backup=join(dir,'backup.sqlite'),restored=join(dir,'restored.sqlite')
   const store=new Store(db);store.put('feedback','one',{description:'test'})
-  assert.throws(()=>store.transaction(()=>{store.put('feedback','bad',{});throw new Error('disk simulation')}));assert.equal(store.get('feedback','bad'),undefined)
+  assert.throws(/* 触发一次有业务写入的失败事务，检查回滚效果。 */ ()=>store.transaction(/* 写入合成反馈后模拟磁盘故障。 */ ()=>{store.put('feedback','bad',{});throw new Error('disk simulation')}));assert.equal(store.get('feedback','bad'),undefined)
   execFileSync(process.execPath,['server/backup.ts','backup',db,backup]);store.close()
   execFileSync(process.execPath,['server/backup.ts','restore',backup,restored])
   const reopened=new Store(restored);assert.deepEqual(reopened.get('feedback','one'),{description:'test'});reopened.close()
-  assert.throws(()=>execFileSync(process.execPath,['server/backup.ts','restore',backup,restored],{stdio:'pipe'}))
+  assert.throws(/* 再次向已有数据库路径恢复备份，须拒绝覆盖。 */ ()=>execFileSync(process.execPath,['server/backup.ts','restore',backup,restored],{stdio:'pipe'}))
  }finally{rmSync(dir,{recursive:true,force:true})}
 })
 
-void test('all-module summaries, records and privileged endpoints respect every role and empty scopes', async () => {
+void test('all-module summaries, records and privileged endpoints respect every role and empty scopes', /* 按角色和空授权范围复查汇总、明细及管理入口。 */ async () => {
  const f = await fixture(); try {
   const empty = newAccount('empty-viewer','test-only-long-password','viewer',[],secret)
   f.store.put('account',empty.id,empty)
@@ -147,7 +164,7 @@ void test('all-module summaries, records and privileged endpoints respect every 
    assert.equal(summary.status,200)
    assert.equal(summary.body.devices,scope.length)
    assert.equal(summary.body.failures,scope.length)
-   assert.deepEqual((summary.body.modules as {id:string}[]).map(m=>m.id),scope)
+   assert.deepEqual((summary.body.modules as {id:string}[]).map(/* 提取响应中各模块标识以对照授权范围。 */ m=>m.id),scope)
    if (name==='viewer' || name==='operator') assert.deepEqual(summary.body.versions,['1.0'])
    if (!scope.length) {assert.deepEqual(summary.body.suggestions,[]);assert.deepEqual(summary.body.versions,[])}
    for (const route of ['feedback','errors']) {
@@ -171,10 +188,10 @@ void test('all-module summaries, records and privileged endpoints respect every 
  } finally {await f.close()}
 })
 
-void test('removing module grants revokes existing sessions and cannot restore access through old cookies', async () => {
+void test('removing module grants revokes existing sessions and cannot restore access through old cookies', /* 撤销模块授权后，旧会话和旧 Cookie 均不能恢复访问。 */ async () => {
  const f=await fixture(); try {
   const owner=await f.login('owner'), operator=await f.login('operator')
-  const account=f.store.list<{id:string;name:string}>('account').find(a=>a.name==='operator')!
+  const account=f.store.list<{id:string;name:string}>('account').find(/* 按账号名定位将被撤销模块权限的运营人员。 */ a=>a.name==='operator')!
   assert.equal((await f.request('admin/accounts',{id:account.id,role:'viewer',modules:[],disabled:false,verify:otp(secret)},owner)).status,200)
   for(const route of ['overview','feedback','errors','accounts','audit','modules']) assert.equal((await f.request('admin/'+route,undefined,operator)).status,401)
   assert.equal((await f.request('admin/feedback',{id:'old-record',status:'已完成'},operator)).status,401)

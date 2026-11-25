@@ -9,6 +9,7 @@ import { validateWorkspace } from './attendance-workbench/rules.ts'
 
 export const attendancePolicy = 'attendance-v11-compact-report-notes'
 
+/** 将旧项目中的考勤策略转成当前表示。 */
 export function upgradeAttendancePolicy(project: Project): Project {
   const state = project.modules.attendance
   return state.calculated &&
@@ -18,6 +19,7 @@ export function upgradeAttendancePolicy(project: Project): Project {
     : project
 }
 
+/** 把考勤数据和设置写回项目。 */
 export function persistAttendance(
   current: Project,
   state: AttendanceState
@@ -25,7 +27,7 @@ export function persistAttendance(
   state = { ...state, calculationPolicy: attendancePolicy }
   const data = versionById(current, state.inputId)
   const result = state.workbench
-    ? (() => {
+    ? (/* 识别考勤人员、日期、打卡证据与源表位置，组合班次、打卡和补充记录计算工作台结果。 */ () => {
         const source = readAttendanceSource(
           data,
           state.config.month,
@@ -96,6 +98,7 @@ export type AttendanceSaveContext = {
 export type AttendanceSaveKind = 'records' | 'symbols'
 
 /** Produce one complete snapshot before writing: records and results never diverge. */
+/** 把更新后的考勤工作区写入当前项目，并按模块约定更新计算状态。 */
 export function updateAttendanceWorkspace(
   current: Project,
   expected: AttendanceSaveContext,

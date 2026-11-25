@@ -14,30 +14,33 @@ import { exportTables, importWorkbook, readWorksheet } from '../src/domain/sprea
 
 const month = '2026-10', date = '2026-10-28'
 const source: AttendanceSource = { layout: 'mapped', occupiedCells: 4, issues: [],
-  employees: Array.from({ length: 13 }, (_, i) => ({ id: String(i + 1).padStart(4, '0'), name: i ? '合成员工' + i : '=1+1', department: '测试' })),
-  punches: ['09:00:30', '12:00', '14:00', '18:00'].map((time, i) => ({ id: 'p' + i, employee: '0001', date, seconds: seconds(time), cell: 'A' + i, raw: time })) }
+  employees: Array.from({ length: 13 }, /* 生成带前导零工号的员工，另用公式形态姓名检查字面值导出。 */ (_, i) => ({ id: String(i + 1).padStart(4, '0'), name: i ? '合成员工' + i : '=1+1', department: '测试' })),
+  punches: ['09:00:30', '12:00', '14:00', '18:00'].map(/* 把各时刻换算为当日秒数，附上员工、日期和唯一源卡标识。 */ (time, i) => ({ id: 'p' + i, employee: '0001', date, seconds: seconds(time), cell: 'A' + i, raw: time })) }
+/** 构造带员工、日期、时段与依据的合成补录记录。 */
 const note = (patch: Partial<Supplement> = {}): Supplement => ({ id: 'n', employee: '0001', date,
   type: '休息日确认', start: '14:00', end: '18:00', reason: '合成确认', confirmSchedule: true, ...patch })
+/** 对给定考勤规则重算同一数据源及对应报表，供口径对照。 */
 const calc = (w: AttendanceWorkspace) => calculateWorkbench(source, month, w)
+/** 对给定考勤规则重算同一数据源及对应报表，供口径对照。 */
 const report = (w = defaultWorkspace()) => makeAttendanceReports(source, calc(w), month, w)
 
-void test('calendar expectation stays 22 per employee and 286 for 13, regardless of manual work/rest', () => {
+void test('calendar expectation stays 22 per employee and 286 for 13, regardless of manual work/rest', /* 手工工作或休息不得改变日历口径，每人二十二天、十三人共二百八十六天。 */ () => {
   const w = defaultWorkspace()
   w.supplements = [note(), note({ id: 'weekend', date: '2026-10-04', employee: '0002', type: '外出', start: '09:00' })]
   const days = calc(w)
   assert.equal(dayCountRows(days, w)[0], 286)
   const reports = report(w)
-  assert.ok(reports.dayRows.slice(1, -1).every((row) => row[3] === 22))
+  assert.ok(reports.dayRows.slice(1, -1).every(/* 核对每名员工的日历应出勤仍为二十二天。 */ (row) => row[3] === 22))
   assert.equal(reports.dayRows.at(-1)![3], 286)
-  const sunday = days.find((d) => d.employee === '0002' && d.date === '2026-10-04')!
+  const sunday = days.find(/* 找到参照员工在指定休息日的结果。 */ (d) => d.employee === '0002' && d.date === '2026-10-04')!
   assert.equal(countDay(sunday, w)[0], 0)
   assert.equal(countDay(sunday, w)[9], 1)
-  const adjusted = days.find((d) => d.employee === '0001' && d.date === date)!
+  const adjusted = days.find(/* 按员工和日期抽取目标行，避免把其他人的同日记录计入结果。 */ (d) => d.employee === '0001' && d.date === date)!
   assert.equal(countDay(adjusted, w)[0], 1)
   assert.equal(countDay(adjusted, w)[11], 0.5)
 })
 
-void test('specific calendar date overrides have priority and stay aligned with the rules summary', () => {
+void test('specific calendar date overrides have priority and stay aligned with the rules summary', /* 核对指定日期覆盖规则优先级，并与规则摘要比对。 */ () => {
   const w = defaultWorkspace()
   w.rules.workDates = ['2026-10-03']
   assert.equal(dayCountRows(calc(w), w)[0], 23 * 13)
@@ -49,7 +52,7 @@ void test('specific calendar date overrides have priority and stay aligned with 
   assert.equal(dayCountRows(calc(w), w)[0], dayCountRows(original, w)[0])
 })
 
-void test('changing punch mode or lunch duration does not change calendar expected days', () => {
+void test('changing punch mode or lunch duration does not change calendar expected days', /* 打卡模式和午休时长的修改均不会改变日历应出勤天数。 */ () => {
   for (const four of [false, true]) {
     const w = defaultWorkspace(four)
     w.rules.lunch = { enabled: true, start: '12:00', end: '13:00' }
@@ -59,13 +62,13 @@ void test('changing punch mode or lunch duration does not change calendar expect
   }
 })
 
-void test('four sheets have one instructions owner, complete monthly columns, detailed sections and audit history', () => {
+void test('four sheets have one instructions owner, complete monthly columns, detailed sections and audit history', /* 核对四张表的说明归属、全月日期、明细分区及审计历史。 */ () => {
   const w = defaultWorkspace()
   w.supplements = [note()]
   w.journal = [{ at: '2026-10-28T10:00:00.000Z', action: '新增', after: w.supplements[0] }]
   const reports = report(w), book = read(exportTables(reports.reportSheets), { type: 'array' })
   assert.deepEqual(book.SheetNames, ['使用说明', '考勤明细', '工时表', '天数统计'])
-  const all = Object.fromEntries(book.SheetNames.map((n) => [n, readWorksheet(book, n)]))
+  const all = Object.fromEntries(book.SheetNames.map(/* 用工作表名称映射到回读结果，便于逐表比较。 */ (n) => [n, readWorksheet(book, n)]))
   assert.match(JSON.stringify(all['使用说明']), /规则快照.*symbols|规则快照/)
   for (const name of ['考勤明细', '工时表', '天数统计']) {
     assert.equal(all[name][2][0], '工号')
@@ -79,7 +82,7 @@ void test('four sheets have one instructions owner, complete monthly columns, de
   assert.match(JSON.stringify(all['工时表']), /2026-10-28T10:00:00.000Z/)
 })
 
-void test('exported summary and day values are exact numeric copies, preserving zeros, leading-zero IDs and literal formulas', () => {
+void test('exported summary and day values are exact numeric copies, preserving zeros, leading-zero IDs and literal formulas', /* 汇总和逐日数值应精确导出，同时保留零值、前导零工号及字面公式。 */ () => {
   const reports = report(), book = read(exportTables(reports.reportSheets), { type: 'array', cellNF: true })
   const hours = book.Sheets['工时表'], days = book.Sheets['天数统计']
   assert.equal(hours.A4.v, '0001')
@@ -90,19 +93,19 @@ void test('exported summary and day values are exact numeric copies, preserving 
   assert.equal(days.D4.t, 'n')
   assert.equal(days.D4.z, '0.0')
   assert.equal(days.D17.v, 286)
-  const lateColumn = reports.hourMetrics.columns.findIndex(c => c.key === 'late')
+  const lateColumn = reports.hourMetrics.columns.findIndex(/* 找到迟到指标在异常结果中的位置。 */ c => c.key === 'late')
   assert.equal(hours[utils.encode_cell({ r: 3, c: lateColumn })].v, 0.01)
   assert.equal(hours[utils.encode_cell({ r: 3, c: lateColumn })].z, '0.00')
   const data = readWorksheet(book, '工时表')
   const expectedHours = metricMatrix(reports.hourMetrics)[1]
   assert.deepEqual(data[3].slice(0, expectedHours.length), expectedHours)
-  assert.ok(data[3].slice(expectedHours.length).every(value => value == null))
+  assert.ok(data[3].slice(expectedHours.length).every(/* 核对留空的参考或分隔行没有写入值。 */ value => value == null))
   const dayData = readWorksheet(book, '天数统计')
   assert.deepEqual(dayData[3], metricMatrix(reports.dayMetrics)[1])
   assert.equal(dayData[2][4], '说明')
 })
 
-void test('XLSX stores styles, section bands, frozen identity columns, filters and repeat print headers', () => {
+void test('XLSX stores styles, section bands, frozen identity columns, filters and repeat print headers', /* 复查工作簿样式、分区、冻结身份列、筛选和重复打印表头。 */ () => {
   const files = unzipSync(exportTables(report().reportSheets))
   const styles = strFromU8(files['xl/styles.xml'])
   assert.match(styles, /FF24456A/)
@@ -119,7 +122,7 @@ void test('XLSX stores styles, section bands, frozen identity columns, filters a
   assert.match(strFromU8(files['xl/workbook.xml']), /_xlnm.Print_Titles/)
 })
 
-void test('formatted report remains a valid local import and formatting is opt-in for other exports', () => {
+void test('formatted report remains a valid local import and formatting is opt-in for other exports', /* 格式化报表仍须可本地导入，其他导出的格式化由调用方决定。 */ () => {
   const reports = report(), bytes = exportTables(reports.reportSheets)
   const book = importWorkbook(bytes, 'synthetic.xlsx')
   assert.equal(readWorksheet(book, '天数统计')[3][3], 22)

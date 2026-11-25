@@ -1,3 +1,4 @@
+/** 规范报表文件名并按核对状态补充后缀。 */
 export function attendanceExportName(
   name: string | undefined,
   month: string,
@@ -11,7 +12,7 @@ export function attendanceExportName(
     !base ||
     base.length > 150 ||
     /[<>:"/\\|?*]/.test(base) ||
-    Array.from(base).some((c) => c.charCodeAt(0) < 32) ||
+    Array.from(base).some(/* 拒绝文件名中的控制字符，避免导出文件无法正常保存。 */ (c) => c.charCodeAt(0) < 32) ||
     /[. ]$/.test(base) ||
     /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(base)
   )

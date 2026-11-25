@@ -32,17 +32,19 @@ const context = await browser.newContext({ acceptDownloads: true, viewport: { wi
 const page = await context.newPage()
 page.setDefaultTimeout(20000)
 const errors = [], external = []
-page.on('pageerror', error => errors.push(error.message))
-context.on('request', request => { if (/^https?:/.test(request.url())) external.push(request.url()) })
+page.on('pageerror', /* 记录考勤天数页的浏览器异常。 */ error => errors.push(error.message))
+context.on('request', /* 记录浏览器发起的 HTTP 请求，检查本地流程的联网情况。 */ request => { if (/^https?:/.test(request.url())) external.push(request.url()) })
+/** 按完整可访问名称定位按钮，避免点到同名前缀。 */
 const button = name => page.getByRole('button', { name, exact: true })
-const stored = () => page.evaluate(() => new Promise((resolve, reject) => {
+/** 读取浏览器已保存项目，核对操作是否真正持久化。 */
+const stored = () => page.evaluate(/* 在页面自己的存储上下文中打开项目库。 */ () => new Promise(/* 监听数据库打开和读取结果，向验收脚本返回快照。 */ (resolve, reject) => {
   const request = indexedDB.open('jianxu-d1-project', 1)
-  request.onerror = () => reject(request.error)
-  request.onsuccess = () => {
+  request.onerror = /* 打开项目库失败时把存储错误抛回测试。 */ () => reject(request.error)
+  request.onsuccess = /* 从已打开库的项目表读取最近保存的记录。 */ () => {
     const db = request.result
     const get = db.transaction('projects').objectStore('projects').get('latest')
-    get.onerror = () => { db.close(); reject(get.error) }
-    get.onsuccess = () => { db.close(); resolve(get.result) }
+    get.onerror = /* 读取失败先关闭库连接，再报告错误。 */ () => { db.close(); reject(get.error) }
+    get.onsuccess = /* 读取成功后关闭连接，把项目快照传给调用方。 */ () => { db.close(); resolve(get.result) }
   }
 }))
 try {
@@ -63,7 +65,7 @@ try {
   assert.match(await panel.innerText(), /按填写范围确认休息/)
   assert.deepEqual((await stored()).modules.attendance.workbench.supplements, [])
   await button('确认保存并更新考勤').click()
-  await page.waitForFunction(() => document.body.innerText.includes('已保存，当前员工当日考勤及月度汇总已更新'))
+  await page.waitForFunction(/* 等待界面明确提示当天考勤和月度汇总已经保存。 */ () => document.body.innerText.includes('已保存，当前员工当日考勤及月度汇总已更新'))
   const after = await stored()
   assert.deepEqual(after.bytes, before.bytes)
   assert.equal(after.modules.attendance.workbench.supplements.length, 1)

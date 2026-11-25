@@ -14,6 +14,7 @@ import {
   removeSupplement,
 } from '../src/domain/attendance-workbench/records.ts'
 
+/** 读取员工区块样例，构建可保存和重算的考勤项目。 */
 function setup() {
   const rows = JSON.parse(
     readFileSync(
@@ -35,6 +36,7 @@ function setup() {
     calculated: true,
   })
 }
+/** 将项目版本、输入与月份打包为保存的并发校验条件。 */
 function context(project: Project) {
   return {
     projectId: project.id,
@@ -43,24 +45,25 @@ function context(project: Project) {
     month: project.modules.attendance.config.month,
   }
 }
+/** 按明细或汇总版本标识读取实际保存的行。 */
 function rows(project: Project, kind: 'detailId' | 'summaryId') {
   return versionById(project, project.modules.attendance[kind]!).rows
 }
 
-void test('saving a rest review updates only that employee/date and matching monthly summary in one snapshot', () => {
+void test('saving a rest review updates only that employee/date and matching monthly summary in one snapshot', /* 一次保存只更新目标员工当天及对应月度汇总。 */ () => {
   const old = setup(),
     state = old.modules.attendance
   const detail = rows(old, 'detailId'),
     target = detail
       .slice(1)
-      .find((row) => String(row[17]).includes('休息日有打卡'))!
+      .find(/* 根据异常说明找到需人工处理的休息日。 */ (row) => String(row[17]).includes('休息日有打卡'))!
   const employee = String(target[0]),
     date = String(target[3])
   const employees = [
     ...new Map(
       detail
         .slice(1)
-        .map((row) => [
+        .map(/* 以工号为键保存员工身份，用于逐人比对。 */ (row) => [
           String(row[0]),
           {
             id: String(row[0]),
@@ -92,7 +95,7 @@ void test('saving a rest review updates only that employee/date and matching mon
     'records'
   )
   const nextDetail = rows(next, 'detailId')
-  detail.slice(1).forEach((row, i) => {
+  detail.slice(1).forEach(/* 逐行检查目标日状态变化及无关明细的稳定性。 */ (row, i) => {
     if (String(row[0]) === employee && row[3] === date) {
       assert.equal(row[12], '待核对')
       assert.equal(nextDetail[i + 1][12], '已计算')
@@ -101,7 +104,7 @@ void test('saving a rest review updates only that employee/date and matching mon
   })
   rows(old, 'summaryId')
     .slice(1, -1)
-    .forEach((row, i) => {
+    .forEach(/* 逐人核对汇总，目标员工按实际处理变化，其他人须一致。 */ (row, i) => {
       const nextRow = rows(next, 'summaryId')[i + 1]
       if (String(row[0]) === employee) {
         assert.equal(nextRow[10], Number(row[10]) - 1)
@@ -142,7 +145,7 @@ void test('saving a rest review updates only that employee/date and matching mon
   assert.equal(afterDelete.modules.attendance.workbench!.journal.length, 3)
 })
 
-void test('symbol saving preserves calculation IDs, numbers, rules and supplements', () => {
+void test('symbol saving preserves calculation IDs, numbers, rules and supplements', /* 保存明细符号后，计算身份、数值、规则与补录均应保持。 */ () => {
   const old = setup(),
     state = old.modules.attendance
   const candidate = {
@@ -167,7 +170,7 @@ void test('symbol saving preserves calculation IDs, numbers, rules and supplemen
   assert.equal(next.modules.attendance.workbench!.symbols.正常, '出')
 })
 
-void test('stale project revision, input or month rejects before altering any result', () => {
+void test('stale project revision, input or month rejects before altering any result', /* 项目版本、输入或月份过期时，在更改结果前拒绝提交。 */ () => {
   const old = setup(),
     before = structuredClone(old),
     expected = context(old)
@@ -178,6 +181,7 @@ void test('stale project revision, input or month rejects before altering any re
     { month: '2026-11' },
   ]) {
     assert.throws(
+      /** 用过期的版本、输入或月份尝试更新，检查原项目受到保护。 */
       () =>
         updateAttendanceWorkspace(
           old,

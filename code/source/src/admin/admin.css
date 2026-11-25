@@ -61,3 +61,22 @@
   .jx-admin-cards section{padding:14px}
   .jx-admin-flow{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.jx-admin-login:has(.jx-sign-in) {
+  background: #f1f5fb;
+  min-height: 100dvh;
+  padding: 24px 0;
+}
+.jx-admin-login .jx-sign-in {
+  width: min(416px, calc(100vw - 32px));
+  padding: clamp(22px, 4vw, 32px);
+  box-shadow: 0 5px 24px #233b6309;
+}
+.jx-login-brand { display: flex; align-items: center; gap: 8px; color: #182846; font-weight: 700; font-size: 17px; }
+.jx-login-brand span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; background: #202c41; color: white; font-size: 14px; }
+.jx-sign-in h1 { color: #182846; font-size: 25px; }
+.jx-sign-in input { min-height: 42px; width: 100%; }
+.jx-sign-in button[type=submit] { min-height: 42px; }
+.jx-login-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-top: 8px; }
+.jx-sign-in .jx-login-actions button { width: auto; padding: 8px 0; margin: 0; border: 0; background: transparent; color: #305cae; font-size: 13px; }
+.jx-sign-in .jx-login-actions button:hover:not(:disabled) { background: transparent; text-decoration: underline; }

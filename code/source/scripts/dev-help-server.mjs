@@ -3,33 +3,17 @@ import http from 'node:http'
 import { Buffer } from 'node:buffer'
 import { randomUUID } from 'node:crypto'
 import process from 'node:process'
-import { HelpService } from '../src/help-admin/server/service.ts'
 import { validatePng } from '../src/help-admin/server/png.ts'
-import { helpArticles } from '../src/attendance/help-content.ts'
-import { imageIds } from '../src/help-admin/model.ts'
-let state = null, revisions = [], queue = Promise.resolve()
-const assets = new Map(), sessions = new Set()
-const store = {
-  state: async () => globalThis.structuredClone(state), revision: async id => revisions.find(r => r.id === id) ?? null,
-  revisions: async () => [...revisions].reverse(), asset: async id => assets.get(id) ?? null,
-  transaction: work => {
-    const next = queue.then(async () => {
-      let draft = globalThis.structuredClone(state); const versions = [...revisions]
-      const result = await work({ state: async () => draft, revision: async id => revisions.find(r => r.id === id) ?? null,
-        putState: async value => { draft = value }, putRevision: async value => { versions.push(value) } })
-      state = draft; revisions = versions; return result
-    })
-    queue = next.catch(() => {}); return next
-  },
-}
-const service = new HelpService(store, new Set(helpArticles.flatMap(a => a.steps.map(s => s.shot))), new Set(['test-editor']))
-function images(document) { return Object.fromEntries(imageIds(document).map(id => [id, assets.get(id)?.url])) }
-http.createServer(async (req, res) => {
+const sessions = new Set()
+import { fixtures } from './help-fixture.mjs'
+http.createServer(/* 用回环 HTTP 模拟帮助读取、编辑和发布接口。 */ async (req, res) => {
   const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': 'http://127.0.0.1:5180', 'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Cache-Control': 'no-store' }
+  /** 写入 JSON 状态及响应头后结束本地测试响应。 */
   const send = (status, value) => { res.writeHead(status, headers); res.end(JSON.stringify(value)) }
   try {
     if (req.method === 'OPTIONS') return send(204, null)
-    if (req.method === 'GET' && req.url === '/published') { const version = await service.publicVersion(); return send(version ? 200 : 404, version ? { version: version.id, document: version.document, images: images(version.document) } : null) }
+    const url = new URL(req.url, 'http://127.0.0.1:5181')
+    if (req.method === 'GET' && url.pathname === '/published') { const guide = url.searchParams.get('guide') ?? 'attendance'; if (!Object.hasOwn(fixtures,guide)) return send(404,null); const { service, images } = fixtures[guide]; const version = await service.publicVersion(); return send(version ? 200 : 404, version ? { guide, version: version.id, document: version.document, images: images(version.document) } : null) }
     if (req.method !== 'POST' || req.headers.origin !== 'http://127.0.0.1:5180') return send(403, { ok: false, error: 'Forbidden' })
     const chunks = []; let size = 0
     for await (const chunk of req) { size += chunk.length; if (size > 1_600_000) return send(413, { ok: false, error: 'Too large' }); chunks.push(chunk) }
@@ -39,11 +23,17 @@ http.createServer(async (req, res) => {
       const token = randomUUID(); sessions.add(token); return send(200, { ok: true, data: token })
     }
     const actor = { uid: sessions.has(req.headers.authorization?.replace('Bearer ', '')) ? 'test-editor' : '', anonymous: false }
+    const cleaning = String(event.action).startsWith('cleaning:')
+    const { service, images, assets, reset } = fixtures[cleaning ? 'cleaning' : 'attendance']
     await service.read(actor)
     let data
-    switch (event.action) {
-      case 'reset-fixture': state = null; revisions = []; assets.clear(); data = null; break
-      case 'read': data = { state, images: state ? images(state.draft) : {} }; break
+    switch (cleaning ? event.action.slice(9) : event.action) {
+      case 'reset-fixture': reset(); data = null; break
+      case 'read': {
+        const snapshot = await service.readerState(actor)
+        data = { ...snapshot, images: { ...(snapshot.published && images(snapshot.published)), ...(snapshot.state && images(snapshot.state.draft)) } }
+        break
+      }
       case 'save': data = await service.save(actor, event.revision, event.document); break
       case 'publish': data = await service.publish(actor, event.revision, event.note); break
       case 'rollback': data = await service.publish(actor, event.revision, event.note, event.version); break
@@ -56,4 +46,4 @@ http.createServer(async (req, res) => {
     }
     send(200, { ok: true, data })
   } catch (error) { send(400, { ok: false, error: error instanceof Error ? error.message : '失败' }) }
-}).listen(5181, '127.0.0.1', () => process.stdout.write('Synthetic help test API: http://127.0.0.1:5181 (memory only)\n'))
+}).listen(5181, '127.0.0.1', /* 开始监听后提示帮助接口仅在本机内存运行。 */ () => process.stdout.write('Synthetic help test API: http://127.0.0.1:5181 (memory only)\n'))

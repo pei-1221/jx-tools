@@ -12,14 +12,17 @@ const buffer = Buffer.from(exportWorksheet(rows, '打卡'))
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
 const page = await context.newPage()
 const errors = [], network = []
-page.on('pageerror', e => errors.push(e.message))
-page.on('request', r => { if (/^https?:/.test(r.url())) network.push(r.url()) })
+page.on('pageerror', /* 收集指引运行时的浏览器错误。 */ e => errors.push(e.message))
+page.on('request', /* 记录界面操作期间产生的 HTTP 请求。 */ r => { if (/^https?:/.test(r.url())) network.push(r.url()) })
 const tour = page.locator('.attendance-tour-card')
+/** 在指引弹层中执行跳过，以测试退出和再次访问。 */
 const skip = async () => { await tour.getByRole('button', { name: '跳过指引' }).click() }
+/** 重新触发首次使用指引，并等待它变为可见。 */
 const replay = async () => {
-  await page.evaluate(() => window.dispatchEvent(new Event('jx-attendance-tour')))
+  await page.evaluate(/* 在页面上下文发送项目约定的指引重播事件。 */ () => window.dispatchEvent(new Event('jx-attendance-tour')))
   await tour.waitFor()
 }
+/** 逐步点击指引并核对每步的位置和屏幕可见性。 */
 async function allSteps() {
   for (let n = 0; n < 15; n++) {
     const rect = await tour.boundingBox()
@@ -71,7 +74,7 @@ try {
   await page.reload()
   assert.equal(await tour.count(), 0)
   const old = await browser.newContext()
-  await old.addInitScript(() => localStorage.setItem('jx:guide:v1:attendance', 'seen'))
+  await old.addInitScript(/* 模拟旧用户已经阅读过考勤指引的本地记录。 */ () => localStorage.setItem('jx:guide:v1:attendance', 'seen'))
   const oldPage = await old.newPage()
   await oldPage.goto(url)
   await oldPage.getByRole('button', { name: '选择文件', exact: true }).waitFor()

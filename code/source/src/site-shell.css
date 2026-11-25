@@ -275,38 +275,6 @@
 .site-note a {
   margin-left: 8px;
 }
-.site-guides {
-  padding: 0;
-}
-.site-guides details {
-  padding: 14px 16px;
-}
-.site-guides details + details {
-  border-top: 1px solid #edf0f4;
-}
-.site-guides summary {
-  font-weight: 650;
-  cursor: pointer;
-}
-.site-support {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.site-support h2,
-.site-support p {
-  margin: 0;
-}
-.site-support > span {
-  flex: none;
-  border-radius: 6px;
-  padding: 5px 8px;
-  background: #f4f6f9;
-  color: #536077;
-  font-size: 12px;
-}
 .site-about {
   padding: 0;
   margin: 20px 0;
@@ -372,3 +340,61 @@
     grid-template-columns: 75px 1fr;
   }
 }
+
+/* 全站帮助与邮件反馈沿用现有导航，在大屏限制行长，在手机收起分类列。 */
+.site-page.jx-help-page { max-width: 1080px; padding-bottom: 48px; }
+.jx-help-page > h1 { padding-bottom: 20px; border-bottom: 1px solid #dce3ed; }
+.help-columns { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 32px; align-items: start; }
+.help-tools { display: grid; gap: 4px; padding-right: 18px; border-right: 1px solid #e4e9f0; }
+.help-tools button, .help-reading button.help-article-row, .mail-card button.mail-copy {
+  background: transparent; color: #283447; border: 0; box-shadow: none; font-weight: 500; text-align: left;
+}
+.help-tools button { width: 100%; padding: 12px 14px; font-size: 15px; border-radius: 7px; }
+.help-tools button[aria-current], .help-tools button:hover:not(:disabled) { background: #eef4ff; color: #244eab; }
+.help-tool-select { display: none; }
+.help-reading-head, .mail-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.help-reading-head { padding-bottom: 15px; border-bottom: 1px solid #dce3ed; }
+.help-reading-head h2 { margin: 0; font-size: 23px; color: #1e2d47; }
+.help-outline, .mail-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 7px 15px; border-radius: 7px; font-weight: 600; text-decoration: none; }
+.help-outline { color: #2853af; border: 1px solid #a1b7e0; white-space: nowrap; }
+.help-reading button.help-article-row { display: flex; width: 100%; min-height: 53px; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 8px; border-bottom: 1px solid #e5eaf1; border-radius: 0; font-size: 16px; line-height: 1.5; }
+.help-reading button.help-article-row:hover:not(:disabled), .help-outline:hover { color: #234eac; background: #f4f7fc; }
+.help-article-row span { font-size: 22px; line-height: 1; color: #667998; }
+.help-detail, .help-detail-group details { border-bottom: 1px solid #e5eaf1; }
+.help-reading summary { cursor: pointer; padding: 14px 6px; font-weight: 600; }
+.help-detail-group p { margin: 0 8px 12px; }
+.help-chapter { margin: 10px 0 18px 12px; }
+.help-chapter h3 { margin: 0; padding: 10px 8px; font-size: 15px; background: #f5f7fa; }
+.help-feedback-link { display: inline-block; margin-top: 22px; color: #2f59b0; }
+.site-page.jx-support-page { max-width: 760px; padding-bottom: 48px; }
+.jx-support-page > h1 { text-align: center; }
+.mail-card { border: 1px solid #dce3ed; border-radius: 12px; padding: 22px 26px; }
+.mail-card + .mail-card { margin-top: 18px; }
+.mail-card > h2, .mail-heading { padding-bottom: 12px; border-bottom: 1px solid #e3e8f0; }
+.mail-card h2 { margin: 0; font-size: 19px; }
+.mail-card .mail-address { margin: 16px 0; font-size: clamp(21px, 3vw, 30px); font-weight: 650; color: #182843; overflow-wrap: anywhere; user-select: all; }
+.mail-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.mail-primary { color: white; background: #365fc5; }
+.mail-primary:hover { background: #284da9; }
+.mail-card button.mail-copy { color: #315bb6; padding: 6px 8px; }
+.mail-card button.mail-copy:hover:not(:disabled) { background: #edf3ff; }
+.mail-template { white-space: pre-line; background: #f4f6fa; border-radius: 7px; padding: 14px 16px; margin: 14px 0 10px; user-select: all; }
+.mail-card .mail-note { font-size: 13px; color: #5c6779; }
+.mail-card .mail-note, .mail-status { margin: 0; }
+.mail-status:not(:empty) { margin-top: 12px; color: #284da9; }
+@media (max-width: 700px) {
+  .help-columns { display: block; }
+  .help-tools { display: none; }
+  .help-tool-select { display: block; width: 100%; margin-bottom: 18px; min-height: 44px; }
+  .jx-help-page > h1 { padding-bottom: 12px; margin-bottom: 16px; }
+  .help-reading-head h2 { font-size: 20px; }
+  .mail-card { padding: 18px 16px; }
+  .help-reading button.help-article-row { font-size: 15px; }
+}
+
+.home-filing { margin-top: 32px; padding: 18px 0; text-align: center; border-top: 1px solid #e3e8ef; }
+.home-filing a { color: #596578; font-size: 13px; }
+.case-directory { margin: 18px 0; padding: 14px 18px 6px; border: 1px solid #dce3ed; border-radius: 10px; }
+.case-directory h3 { margin: 0; font-size: 16px; color: #253956; }
+.case-directory > .help-detail { border-bottom: 0; }
+@media (max-width: 700px) { .case-directory { padding: 12px 10px 4px; } }

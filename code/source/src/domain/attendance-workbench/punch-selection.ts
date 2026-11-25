@@ -4,31 +4,32 @@ import { validateWorkspace } from './rules.ts'
 import { intersect, length } from './time.ts'
 import { shiftSegments } from './day-schedule.ts'
 
+/** 按员工、日期和节点保存人工选卡或恢复自动取卡，冲突时拒绝整次修改，成功时记录前后依据。 */
 export function changePunchSelection(
   source: AttendanceSource, month: string, w: AttendanceWorkspace,
   employee: string, date: string, node: number, punchId: string | null, reason: string
 ): AttendanceWorkspace {
   validateWorkspace(w)
   if (!reason.trim()) throw Error('请填写核实依据。')
-  if (!date.startsWith(month + '-') || !source.employees.some((e) => e.id === employee) ||
+  if (!date.startsWith(month + '-') || !source.employees.some(/* 限制操作对象为本次导入的员工，避免跨数据源选卡。 */ (e) => e.id === employee) ||
       !(w.rules.mode === 'two' ? [0, 3] : [0, 1, 2, 3]).includes(node)) throw Error('员工、日期或卡点无效。')
-  const oldDay = calculateWorkbench(source, month, w).find((d) => d.employee === employee && d.date === date)
+  const oldDay = calculateWorkbench(source, month, w).find(/* 取出修改前系统采用的卡，留作审计对照。 */ (d) => d.employee === employee && d.date === date)
   if (!oldDay) throw Error('当天记录不存在。')
   const session = w.rules.mode === 'two' ? 0 : node < 2 ? 0 : 1
   const segment = shiftSegments(w)[session]
-  if (punchId !== null && !length(oldDay.workingIntervals.map((part) => intersect(part, segment))))
+  if (punchId !== null && !length(oldDay.workingIntervals.map(/* 手选卡须落在需要出勤的班段上，防止给已确认休息的时段补记工时。 */ (part) => intersect(part, segment))))
     throw Error('该时段无需出勤，请先核对工作安排。')
-  const punch = punchId === null ? null : oldDay.punches.find((p) => p.id === punchId)
+  const punch = punchId === null ? null : oldDay.punches.find(/* 仅允许选择当天列表中已有的凭据，保留来源单元格。 */ (p) => p.id === punchId)
   if (punchId !== null && !punch) throw Error('请选择该员工当天已有的真实打卡。')
   const next: AttendanceWorkspace = {
     ...w,
     punchOverrides: [
-      ...(w.punchOverrides ?? []).filter((p) => !(p.employee === employee && p.date === date && (p.node === node || (punchId === null && p.mode !== w.rules.mode)))),
+      ...(w.punchOverrides ?? []).filter(/* 移除本次被替代的旧选择，保留无关日期和员工的人工判断。 */ (p) => !(p.employee === employee && p.date === date && (p.node === node || (punchId === null && p.mode !== w.rules.mode)))),
       ...(punch ? [{ employee, date, node, mode: w.rules.mode, punch: { ...punch }, reason: reason.trim() }] : []),
     ],
   }
-  const day = calculateWorkbench(source, month, next).find((d) => d.employee === employee && d.date === date)!
-  if (punch && day.sessions[session].issues.some((issue) => issue.includes('取卡冲突')))
+  const day = calculateWorkbench(source, month, next).find(/* 按照新选择复算，使用实际计算结果来核验卡点的相对顺序。 */ (d) => d.employee === employee && d.date === date)!
+  if (punch && day.sessions[session].issues.some(/* 只要成对卡点重复或顺序冲突，就拒绝保存当前选择。 */ (issue) => issue.includes('取卡冲突')))
     throw Error('上下班卡点顺序无效或同一卡点被重复采用，请重新选择。')
   return {
     ...next,

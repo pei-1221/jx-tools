@@ -1,8 +1,9 @@
 import { createServer } from 'node:http'
 
 /** Credential-free first deployment. No database, static files, accounts, or workers. */
+/** 建立首次部署的待初始化服务，此模式仅开放健康检查。 */
 export function createProvisioningServer() {
-  const server = createServer((req, res) => {
+  const server = createServer(/* 精确匹配健康检查，其余地址均返回服务尚未初始化。 */ (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
     res.setHeader('X-Content-Type-Options', 'nosniff')

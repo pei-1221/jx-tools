@@ -1,4 +1,5 @@
 import type { DayChange } from './save-receipt'
+/** 列出此次保存影响的日期及其核对结果。 */
 export function SaveReceipt({
   changes,
   onNext,
@@ -9,13 +10,13 @@ export function SaveReceipt({
   onEdit?: () => void
 }) {
   if (!changes.length) return null
-  const detail = changes.map((change) => (
+  const detail = changes.map(/* 逐个员工日期展示保存后发生变化的项目。 */ (change) => (
     <div key={change.employee + '|' + change.date}>
       <b>
         {change.name} · {change.date}
       </b>
       <ul>
-        {change.lines.map((line) => (
+        {change.lines.map(/* 保留该员工当天每一条结果差异，便于核对。 */ (line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
