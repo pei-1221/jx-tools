@@ -38,6 +38,10 @@ npm run account:trial
 
 在腾讯云「访问管理 → 策略 → 新建自定义策略 → 按策略语法创建」中选空白模板，建议命名为 `JXLoginPreviewSendEmail`，粘贴[策略 JSON](../docs/account/ses-preview-send-policy.json)。策略仅允许 `ses:SendEmail`。腾讯云将该接口列为操作级授权，资源取 `*`。创建后需单独关联预览账号服务使用的专用身份才会生效。现有考勤统计、指南服务和静态网站都不需要该权限。[腾讯云接口授权说明](https://cloud.tencent.com/document/product/598/70009) · [创建策略步骤](https://cloud.tencent.com/document/product/598/80789)
 
+负责人已确认完成创建专用 CAM 子用户 `jx-login-preview`。审阅页显示其访问方式为编程访问，所选策略仅有 `JXLoginPreviewSendEmail`。该身份用于投递邮件。实际 API 发信和云端账号服务仍待联调。
+
+使用[预览后端配置示例](../code/source/deploy/account-preview.env.example)核对字段。在 CloudBase 选择 `jianxu-tools`，打开「云函数 / 托管 → 云托管 → 服务管理」，确认是否已有独立的用户账号预览服务。现有管理员服务、考勤和指南云函数保持原配置。目标服务明确后，在对应的版本配置中填写变量。首次部署前核对独立的预览页面源站、数据库环境、账号集合的读写权限和定稿协议文件。预览账号库与将来的正式用户数据需要隔离。
+
 后端设置 `JX_SES_REGION=ap-hongkong`、`JX_SES_FROM=login@notify.jianxutools.cn` 和 `JX_SES_TEMPLATE_ID=237757`。现有代码从 `JX_SES_SECRET_ID`、`JX_SES_SECRET_KEY` 读取服务端发信凭据，使用临时凭据时还需配套的 `JX_SES_TOKEN`。实际凭据只在对应后端的私密配置中填写。
 
 ## 首封邮件与登录验收
