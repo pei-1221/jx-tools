@@ -3,6 +3,7 @@ import argparse
 import gzip
 import io
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -51,19 +52,39 @@ def runtime_dependencies(source, build):
     subprocess.run(["node", "--input-type=module", "-e", license_script, str(build / "package-lock.json"), str(build / "THIRD-PARTY-LICENSES.txt")], cwd=source, check=True)
 
 
-def create_archive(repository, output, legal=None):
+def create_archive(repository, output, legal=None, closed_mailbox=None, legal_version=None):
     """只归档账号运行入口、两份协议、运行依赖和构建文件。"""
     source = repository / "code/source"
     docs = legal or repository / "docs/account"
+    closed = closed_mailbox is not None or legal_version is not None
+    if closed:
+        if not legal or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}', legal_version or ''):
+            raise ValueError('封闭包需要专用协议目录与协议版本')
+        if (not closed_mailbox or len(closed_mailbox) > 254 or
+                not re.fullmatch(r'[a-z0-9][a-z0-9._+-]*@[a-z0-9-]+(?:\.[a-z0-9-]+)+', closed_mailbox)):
+            raise ValueError('封闭包需要单个已确认的小写测试邮箱')
+        for name in ('terms.md', 'privacy.md'):
+            body = (docs / name).read_text(encoding='utf-8')
+            if not body.strip() or re.search('审核稿|【待填|正式发布前填写', body):
+                raise ValueError('封闭包只接受经确认的两份测试说明')
     with tempfile.TemporaryDirectory() as tmp:
         build = Path(tmp)
         runtime_dependencies(source, build)
         files = [(source / "server" / f, "server/" + f) for f in SERVER_FILES]
+        policy = source / "server/user-account/build-policy.ts"
+        bootstrap = source / "deploy/account-cloudbase-start.mjs"
+        if closed:
+            policy = build / "build-policy.ts"
+            config = json.dumps({"mailbox": closed_mailbox, "version": legal_version}, ensure_ascii=True)
+            policy.write_text("export const closedPreview = Object.freeze(" + config + ")\n", encoding="utf-8")
+            bootstrap = build / "start.mjs"
+            bootstrap.write_text("await import('./server/user-account/start.ts')\n", encoding="utf-8")
         files += [
+            (policy, "server/user-account/build-policy.ts"),
             (source / "deploy/account-cloudbase.Dockerfile", "Dockerfile"),
-            (source / "deploy/account-cloudbase-start.mjs", "start.mjs"),
-            (docs / "user-agreement-draft.md", "legal/terms.md"),
-            (docs / "privacy-policy-draft.md", "legal/privacy.md"),
+            (bootstrap, "start.mjs"),
+            (docs / ("terms.md" if closed else "user-agreement-draft.md"), "legal/terms.md"),
+            (docs / ("privacy.md" if closed else "privacy-policy-draft.md"), "legal/privacy.md"),
         ]
         files += [(build / f, f) for f in ("package.json", "package-lock.json", "THIRD-PARTY-LICENSES.txt", "runtime-dependencies.tar.gz")]
         with zipfile.ZipFile(output, "w") as archive:
@@ -79,5 +100,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--repository", type=Path, default=Path(__file__).resolve().parents[3])
     parser.add_argument("--legal", type=Path, help="可选的私有协议目录")
+    parser.add_argument("--closed-mailbox", help="将单一测试邮箱固定在封闭包内")
+    parser.add_argument("--legal-version", help="本次封闭验收的协议版本")
     args = parser.parse_args()
-    create_archive(args.repository.resolve(), args.output.resolve(), args.legal)
+    create_archive(args.repository.resolve(), args.output.resolve(), args.legal, args.closed_mailbox, args.legal_version)

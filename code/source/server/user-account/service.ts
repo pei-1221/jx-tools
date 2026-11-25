@@ -28,10 +28,16 @@ export class EmailAccounts {
   private secret: string
   private deliver: MailDelivery
   readonly version: string
+  readonly closedMailbox?: string
   private now: () => number
-  constructor(store: RecordStore, secret: string, version: string, deliver: MailDelivery, now = Date.now) {
+  constructor(store: RecordStore, secret: string, version: string, deliver: MailDelivery, now = Date.now, closedMailbox?: string) {
     if (!/^[a-f0-9]{64}$/i.test(secret) || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(version)) throw Error('账号服务配置无效')
-    this.store = store; this.secret = secret; this.version = version; this.deliver = deliver; this.now = now
+    if (closedMailbox !== undefined) this.closedMailbox = this.email(closedMailbox)
+    // 封闭验收的账号索引、验证码与会话使用独立命名空间，避免复用其他版本的凭据。
+    this.secret = this.closedMailbox
+      ? createHmac('sha256', secret).update('closed-preview|' + version + '|' + this.closedMailbox).digest('hex')
+      : secret
+    this.store = store; this.version = version; this.deliver = deliver; this.now = now
   }
   /** 按用途隔离邮箱索引、验证码和会话摘要。 */
   private digest(purpose: string, value: string) { return createHmac('sha256', this.secret).update(purpose + '|' + value).digest('hex') }
@@ -39,6 +45,7 @@ export class EmailAccounts {
   private email(input: unknown) {
     const value = typeof input === 'string' ? input.trim().toLowerCase() : ''
     if (value.length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(value)) throw new AccountError(400, '请填写有效邮箱。')
+    if (this.closedMailbox && value !== this.closedMailbox) throw new AccountError(403, '当前预览仅面向指定测试邮箱。')
     return value
   }
   /** 只接受本次展示的协议版本。 */
@@ -69,6 +76,7 @@ export class EmailAccounts {
     if (!row || row.expires <= this.now()) return null
     const account = await this.store.get<Account>('public-user', row.ownerKey)
     if (!account?.devices.some(d => d.hash === hash && d.expires > this.now())) return null
+    if (this.closedMailbox && account.email !== this.closedMailbox) return null
     return { key: row.ownerKey, hash, account, expires: row.expires }
   }
   /** 敏感操作必须持有仍有效的登录会话。 */
@@ -93,6 +101,10 @@ export class EmailAccounts {
   async send(input: unknown, consent: unknown, peer: string, purpose: MailPurpose = 'login', token = '') {
     this.checkConsent(consent)
     if (!mailPurposes.includes(purpose)) throw new AccountError(400, '验证码用途无效。')
+    if (this.closedMailbox) {
+      if (purpose !== 'login') throw new AccountError(403, '封闭验收仅开放验证码登录与退出。')
+      this.email(input)
+    }
     const id = randomUUID(), code = String(randomInt(1_000_000)).padStart(6, '0')
     const context = await this.store.transaction(async () => {
       const data = await this.context(purpose, input, token)
