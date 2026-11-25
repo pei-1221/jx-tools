@@ -4,4 +4,4 @@
 
 腾讯云的文档型数据库说明列出的默认策略为每日凌晨备份、保留 7 天。本次核实了套餐限制和官方默认策略，实例的具体备份记录与恢复结果尚未验证。[腾讯云文档型数据库说明](https://cloud.tencent.com.cn/document/product/876/46897)
 
-尚待从当前环境的日志设置确认运行日志的保存期限。[云开发日志管理](https://docs.cloudbase.net/logger/log/log-management)
+已于 2026 年 11 月 25 日从控制台截图核实：「日志监控 → 日志管理 → 日志设置 → 设置保存时长」显示 7 天，当时选中的资源为云函数。账号后端使用云托管，其容器日志的保留期限仍需单独核实。[云开发日志管理](https://docs.cloudbase.net/logger/log/log-management)
