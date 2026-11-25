@@ -44,6 +44,22 @@ npm run account:trial
 
 后端设置 `JX_SES_REGION=ap-hongkong`、`JX_SES_FROM=login@notify.jianxutools.cn` 和 `JX_SES_TEMPLATE_ID=237757`。现有代码从 `JX_SES_SECRET_ID`、`JX_SES_SECRET_KEY` 读取服务端发信凭据，使用临时凭据时还需配套的 `JX_SES_TOKEN`。实际凭据只在对应后端的私密配置中填写。
 
+## 云托管本地代码部署
+
+负责人确认 `jianxu-tools` 的服务列表只有已暂停的 `jx-admin-preview`。账号预览使用独立服务名 `jx-account-preview`。在「新建本地代码部署」页选择压缩包。访问端口保留 80，服务端口填写 9000。压缩包根目录含 Dockerfile，目标目录留空，Dockerfile 文件选「有」，名称填 `Dockerfile`。[版本配置说明](https://cloud.tencent.com/document/product/1243/49177)
+
+代码包只包含账号 HTTP 服务、运行依赖、第三方声明及两份协议。云端仍须拉取 Node 基础镜像。前端及同源网关单独配置。镜像默认包含非敏感的 SES 地域、模板 ID 与发件地址。凭据只写到该预览服务的私有版本配置。具体变量见[配置示例](../code/source/deploy/account-preview.env.example)。
+
+当前两份协议是审核稿，原账号入口会拒绝用它们启动。两份定稿文本可以跟随更新后的代码包，也可以配合相应协议版本号，在宿主服务配置中成对提供 `JX_ACCOUNT_TERMS_GZIP_BASE64`、`JX_ACCOUNT_PRIVACY_GZIP_BASE64`。值是相应 UTF-8 正文经 gzip 后的标准 Base64。两种方式均经过原账号入口的正文检查。正式发布需要运营者审核，运行时校验仅检查明显的草稿标记。预览域名、独立测试数据库读写、实例配置与费用、同源转发以及云端收码仍待核对。
+
+维护者在已按项目锁文件完成 `npm ci` 的仓库根目录执行：
+
+```sh
+python3 code/source/scripts/package-account-cloudbase.py jx-account-preview.zip
+```
+
+2026-11-25 生成的 ZIP 大小为 8,974,639 字节，SHA-256 为 `940047fb5628777e7dd4de56c66d1da14f44ddf18157d5c4ac3e53793657965e`。在独立目录解压后，用 Node 24 核对了运行依赖、审核稿和缺少一份文本时的启动拦截。在仅供进程测试的配置下，端口 9000 的访客会话及两份协议响应符合预期。腾讯云镜像构建和外部网络联调仍待实测。
+
 ## 首封邮件与登录验收
 
 1. 负责人可先在腾讯云 SES 选择「中国香港 → 邮件发送 → 普通发送」，选发件地址 `login@notify.jianxutools.cn` 和模板 `237757`。收件人填写自己控制的测试邮箱。主题填「JX TOOLS 登录验证码（投递测试）」，在「变量设置」粘贴完整 JSON `{"message":"这是一封 JX TOOLS 投递测试邮件。"}`。只发一封，在收件箱或垃圾邮件中检查发件地址和完整正文。
