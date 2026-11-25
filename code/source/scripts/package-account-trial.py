@@ -34,7 +34,9 @@ with ZipFile(args.output, "w", compression=ZIP_DEFLATED, compresslevel=6) as out
             out.write(file, file.relative_to(root))
     for name in ["user-agreement-draft.md", "privacy-policy-draft.md"]:
         out.write(args.legal / name, "docs/account/" + name)
-    out.write(root / "local-test/account/Start-Windows.cmd", "开始验收.cmd")
+    # 打包机的 Git 换行设置可能不同，交给 Windows 命令行的脚本统一使用 CRLF。
+    launcher = (root / "local-test/account/Start-Windows.cmd").read_text(encoding="utf-8")
+    out.writestr("开始验收.cmd", launcher.replace("\n", "\r\n").encode("utf-8"))
     out.write(root / "local-test/account/README.txt", "验收说明.txt")
     for name in ["node.exe", "LICENSE"]:
         out.writestr("runtime/" + name, runtime.read(match.group(1) + "/" + name))

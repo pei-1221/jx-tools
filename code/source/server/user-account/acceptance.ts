@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readFileSync, writeFileSync, mkdirSync, existsSync, createReadStream, statSync } from 'node:fs'
 import { resolve, join, extname, sep } from 'node:path'
@@ -32,4 +33,16 @@ createServer((req,res) => {
   if (req.method !== 'GET' || !file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404).end(); return }
   res.writeHead(200,{'Content-Type':mime[extname(file)] ?? 'application/octet-stream','Cache-Control':'no-store'})
   createReadStream(file).pipe(res)
-}).listen(port,'127.0.0.1', () => console.log('本机验收：',origin + '/#/cleaning','  使用 a@example.test 或 b@example.test。验证码显示在此窗口。'))
+}).on('error', (error: NodeJS.ErrnoException) => {
+  console.error(error.code === 'EADDRINUSE' ? '端口 ' + port + ' 已被占用。请先关闭已打开的验收窗口，再重新启动。' : '本机服务启动失败：' + error.message)
+  process.exitCode = 1
+}).listen(port,'127.0.0.1', () => {
+  const url = origin + '/#/cleaning'
+  console.log('本机验收：',url,'  使用 a@example.test 或 b@example.test。验证码显示在此窗口。')
+  // 核实服务已监听后再打开浏览器；终端保留地址，方便手动打开。
+  if (process.platform === 'win32' && process.argv[5] === '--open-browser' && process.env.SystemRoot) {
+    const browser = spawn(join(process.env.SystemRoot,'explorer.exe'), [url], { stdio:'ignore', detached:true })
+    browser.on('error', () => console.error('请复制上方本机地址，在浏览器中打开。'))
+    browser.unref()
+  }
+})
