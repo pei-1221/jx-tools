@@ -56,11 +56,21 @@ export function currentSpace() {
 }
 
 /** 切换身份和废止旧页面写入资格在同一事务内完成。 */
-export function switchSpace(expected: ProjectSpace, owner: string | null) {
+export function switchSpace(expected: ProjectSpace, owner: string | null, clearPrevious = false) {
   const next: ProjectSpace = { owner, generation: crypto.randomUUID() }
   return inStore<ProjectSpace>('readwrite', expected, (store, _current, done) => {
+    if (clearPrevious && expected.owner !== null && owner === null) store.delete(projectKey(expected))
     store.put(next, identityKey)
     done(next)
+  })
+}
+
+/** 服务端确认注销后重试指定旧账号的清理。游客键和其他账号不会被访问。 */
+export function clearClosedProject(owner: string) {
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(owner)) throw Error('本机清理标识无效。')
+  return inStore<void>('readwrite',null,(store,_current,done)=>{
+    store.delete(projectKey({owner,generation:''}))
+    done()
   })
 }
 

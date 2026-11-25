@@ -12,7 +12,7 @@ import zipfile
 
 SERVER_FILES = (
     "ses.ts", "vault.ts", "cloudbase-store.ts", "user-account/http.ts",
-    "user-account/legal-page.ts", "user-account/service.ts", "user-account/start.ts",
+    "user-account/password.ts", "user-account/legal-page.ts", "user-account/service.ts", "user-account/start.ts",
 )
 
 
@@ -51,10 +51,10 @@ def runtime_dependencies(source, build):
     subprocess.run(["node", "--input-type=module", "-e", license_script, str(build / "package-lock.json"), str(build / "THIRD-PARTY-LICENSES.txt")], cwd=source, check=True)
 
 
-def create_archive(repository, output):
+def create_archive(repository, output, legal=None):
     """只归档账号运行入口、两份协议、运行依赖和构建文件。"""
     source = repository / "code/source"
-    docs = repository / "docs/account"
+    docs = legal or repository / "docs/account"
     with tempfile.TemporaryDirectory() as tmp:
         build = Path(tmp)
         runtime_dependencies(source, build)
@@ -78,5 +78,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--repository", type=Path, default=Path(__file__).resolve().parents[3])
+    parser.add_argument("--legal", type=Path, help="可选的私有协议目录")
     args = parser.parse_args()
-    create_archive(args.repository.resolve(), args.output.resolve())
+    create_archive(args.repository.resolve(), args.output.resolve(), args.legal)

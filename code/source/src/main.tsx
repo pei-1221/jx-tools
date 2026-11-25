@@ -1,3 +1,4 @@
+import { AccountSettings } from './account/AccountSettings'
 import { AccountBoundary } from './account/AccountBoundary'
 import { AttendanceHelp } from './attendance/AttendanceHelp'
 import { HelpAdmin } from './help-admin/HelpAdmin'
@@ -29,7 +30,8 @@ function App() {
       <PublicOperations />
       <TopNavigation key={pathname} currentTool={tool?.path} />
       <main className={'workspace' + (tool ? '' : ' site-workspace')}>
-        {!mode && <InformationPage path={pathname} />}
+        {pathname === '/account' && <AccountSettings />}
+        {!mode && pathname !== '/account' && <InformationPage path={pathname} />}
         <ImportCheck mode={mode} onContinue={/* 用户确认输入后按工具标识进入对应模块。 */ (tool) => navigate('/' + tool)} />
       </main>
     </div></AccountBoundary>

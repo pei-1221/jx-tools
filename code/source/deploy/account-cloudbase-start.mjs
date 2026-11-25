@@ -1,3 +1,5 @@
+import process from 'node:process'
+import { Buffer } from 'node:buffer'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

@@ -16,3 +16,27 @@
 .jx-account-locked { min-height:75vh; display:grid; place-content:center; justify-items:center; gap:15px }
 .top-panel button.jx-account-item { display:block; width:100%; text-align:left; padding:8px 9px; color:#334765; background:white; border:0; font:inherit }
 .top-panel button.jx-account-item:hover { background:#f0f3f8 }
+
+.jx-login-tabs { display:flex; gap:24px; border-bottom:1px solid #dce3ec; margin-bottom:18px }
+.jx-login-tabs button,.jx-account-dialog .jx-recover { background:transparent; color:#526782; border:0; border-radius:0; box-shadow:none; font-size:14px }
+.jx-login-tabs button { padding:8px 1px 12px }
+.jx-login-tabs button[aria-pressed=true] { color:#2c5dc7; border-bottom:2px solid #3567d6 }
+.jx-account-dialog .jx-recover { display:block; margin:4px 0 4px auto; color:#285ac4; padding:3px 0 }
+.jx-account-dialog .jx-account-close { border:0; font-size:20px; padding:0 6px }
+.jx-account-dialog .jx-dialog-foot { margin:18px 0 0; border-top:1px solid #e2e8f0; padding-top:12px }
+.jx-settings { width:min(900px,100%); margin:30px auto; color:#24354d }
+.jx-settings h1 { font-size:28px; margin:0 0 20px }
+.jx-settings section { background:#fff; border:1px solid #d9e2ee; border-radius:10px; padding:0 22px; margin:0 0 16px }
+.jx-settings h2 { font-size:16px; margin:0; padding:14px 0 12px; border-bottom:1px solid #e6ebf1 }
+.jx-settings-row { display:flex; align-items:center; justify-content:space-between; gap:15px; padding:14px 0; min-height:69px }
+.jx-settings-row+.jx-settings-row { border-top:1px solid #e9edf3 }
+.jx-settings-row h3 { font-size:14px; margin:0 }
+.jx-settings-row p { margin:3px 0 0; font-size:13px; color:#627389; overflow-wrap:anywhere }
+.jx-settings-row button { flex:none }
+.jx-settings .jx-danger-link { color:#a53937; border-color:#debfbe }
+.jx-account-dialog .jx-erase-button:not(:disabled) { background:#a93b38; color:white }
+.jx-account-dialog .jx-local-choice { padding:12px; background:#f6f8fb; border:1px solid #e0e6ed; border-radius:6px; margin:14px 0 }
+.jx-account-dialog .jx-local-choice p { margin:6px 0 0 24px; font-size:12px }
+.jx-account-dialog .jx-option { display:flex; align-items:center; gap:8px; font-size:13px }
+.jx-option input { width:16px; height:16px; flex:none }
+@media(max-width:540px){.jx-settings section{padding:0 14px}.jx-account-dialog{padding:18px}.jx-settings{margin:18px auto}}

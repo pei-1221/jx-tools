@@ -138,6 +138,7 @@ export function TopNavigation({ currentTool }: { currentTool?: Tool }) {
           }
           id="top-guest"
         >
+          {accountsEnabled && account.user && <Link to="/account">账号设置</Link>}
           {accountsEnabled && <button className="jx-account-item" onClick={account.login}>{account.user ? '切换账号' : '登录'}</button>}
           {account.user && <button className="jx-account-item" onClick={account.logout}>退出账号</button>}
           <Link to="/help" onClick={/* 考勤页就地打开帮助窗口，其余页面沿链接进入帮助中心。 */ event => {

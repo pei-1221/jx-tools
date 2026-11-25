@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { currentSpace, initialGuest, sameSpace, switchSpace, type ProjectSpace } from '../domain/local-project'
+import { clearClosedProject, currentSpace, initialGuest, sameSpace, switchSpace, type ProjectSpace } from '../domain/local-project'
 import { accountApi, accountsEnabled, AccountRequestError, type AccountUser } from './client'
 import { AccountContext } from './context'
 import { AccountDialog } from './AccountDialog'
 import './account.css'
 
+const cleanupKey = 'jx-confirmed-closed-project'
 const channelKey = 'jx-workspace-change'
 type Active = { space: ProjectSpace; user: AccountUser | null }
 /** 接到切换通知立即卸载旧项目；新窗口必须核验服务端会话才可读取账号空间。 */
@@ -12,7 +13,7 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
   const [active,setActive] = useState<Active | null>(null)
   const [message,setMessage] = useState(''), [modal,setModal] = useState<'login' | 'logout' | null>(null)
   const latest = useRef<Active | null>(null), channel = useRef<BroadcastChannel | null>(null)
-  const sequence = useRef(0)
+  const sequence = useRef(0), pendingCleanup = useRef<string | null>(null)
   const changing = useRef(false)
   const lock = useCallback((reason: string) => {
     sequence.current++; latest.current = null; setActive(null); setModal(null); setMessage(reason)
@@ -26,6 +27,15 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
   const enter = useCallback(async (reconcile = false) => {
     const turn = ++sequence.current
     try {
+      // 仅对已收到服务端注销成功且用户勾选清理的项目执行恢复。
+      let closed=pendingCleanup.current
+      try { closed ??= sessionStorage.getItem(cleanupKey) } catch { /* 仍可重试当前页面的清理。 */ }
+      if (closed) {
+        try { await clearClosedProject(closed) }
+        catch { lock('账号已注销，本机项目清理尚未完成。请重新打开工作台重试。'); return }
+        pendingCleanup.current=null
+        try { sessionStorage.removeItem(cleanupKey) } catch { /* 重复删除同一旧账号键是安全的。 */ }
+      }
       let space: ProjectSpace
       try { space = await currentSpace() }
       catch {
@@ -64,15 +74,23 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
         if (!sameSpace(space,before.space)) return changed()
         if (before.user) {
           const state = await accountApi.session()
-          if (latest.current === before && !changing.current && state.user?.id !== before.user.id) lock('登录已失效，请重新打开工作台。')
+          if (latest.current !== before || changing.current) return
+          if (state.user?.id !== before.user.id) lock('登录已失效，请重新打开工作台。')
+          else if (state.user.devices!==before.user.devices || state.user.hasPassword!==before.user.hasPassword || state.user.label!==before.user.label) {
+            latest.current={...before,user:state.user}; setActive(latest.current)
+          }
         }
       } catch { if (before.user && latest.current === before && !changing.current) lock('暂时无法验证账号，请重新打开工作台。') }
     }
     const hide = (e: PageTransitionEvent) => { if (e.persisted) lock('请重新打开工作台以确认当前身份。') }
     bc?.addEventListener('message',changed)
     window.addEventListener('storage',storage); window.addEventListener('focus',check); window.addEventListener('pageshow',check); window.addEventListener('pagehide',hide)
+    const refresh = () => { if (document.visibilityState==='visible') void check() }
+    const interval = window.setInterval(refresh,60_000)
+    document.addEventListener('visibilitychange',refresh)
     const invalidate = () => { sequence.current++ }
     return () => {
+      window.clearInterval(interval); document.removeEventListener('visibilitychange',refresh)
       invalidate(); channel.current = null; bc?.close()
       window.removeEventListener('storage',storage); window.removeEventListener('focus',check); window.removeEventListener('pageshow',check); window.removeEventListener('pagehide',hide)
     }
@@ -83,7 +101,7 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer)
   }, [active,lock])
   /** 串行切换服务器会话和本机身份，并广播失效信号。 */
-  async function change(operation: () => Promise<AccountUser | null>) {
+  async function change(operation: () => Promise<AccountUser | null>, clearLocal = false) {
     const before = latest.current
     if (!before || !navigator.locks) throw Error('请使用支持安全切换的浏览器。')
     await navigator.locks.request(channelKey, async () => {
@@ -100,15 +118,23 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
           return
         }
         try {
-          const space = await switchSpace(before.space,user?.id ?? null)
+          if (clearLocal && before.space.owner && !user) {
+            pendingCleanup.current=before.space.owner
+            try { sessionStorage.setItem(cleanupKey,before.space.owner) } catch { /* 保留内存中的恢复标记。 */ }
+          }
+          const space = await switchSpace(before.space,user?.id ?? null,clearLocal)
+          if (clearLocal) {
+            pendingCleanup.current=null
+            try { sessionStorage.removeItem(cleanupKey) } catch { /* 已完成的清理允许再次执行。 */ }
+          }
           notify(space.generation)
           latest.current = { space: { ...space, validUntil: user?.expires },user }; setModal(null); setActive(latest.current)
-        } catch { notify(crypto.randomUUID()); lock('身份已变更，请重新打开工作台。') }
+        } catch { notify(crypto.randomUUID()); lock(clearLocal ? '账号已注销，本机清理待重试。请重新打开工作台。' : '身份已变更，请重新打开工作台。') }
       } finally { changing.current = false }
     })
   }
   if (!active) return <main className="jx-account-locked" role="status">{message || '正在打开工作台…'}{message && <button onClick={() => void enter(true)}>重新打开工作台</button>}</main>
-  return <AccountContext.Provider key={active.space.generation} value={{ ...active,login:() => setModal('login'),logout:() => setModal('logout') }}>
+  return <AccountContext.Provider key={active.space.generation} value={{ ...active,change,login:() => setModal('login'),logout:() => setModal('logout') }}>
     {children}
     {modal && <AccountDialog mode={modal} user={active.user} change={change} close={() => setModal(null)} />}
   </AccountContext.Provider>

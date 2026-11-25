@@ -1,61 +1,52 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { accountApi, type AccountUser } from './client'
+import type { ChangeAccount } from './context'
+import { AccountModal, CodeField, emptyProof, readyPassword, readyProof, useSubmit, validEmail } from './AccountFields'
 
-type Props = {
-  mode: 'login' | 'logout'; user: AccountUser | null; close: () => void
-  change: (operation: () => Promise<AccountUser | null>) => Promise<void>
-}
-/** 原生弹窗限定键盘焦点，并在关闭时把焦点还给导航入口。 */
+type Props = { mode: 'login' | 'logout'; user: AccountUser | null; close: () => void; change: ChangeAccount }
+type Mode = 'code' | 'password' | 'reset'
+
+/** 注册沿用首次邮箱验证；重置密码后须重新登录。 */
 export function AccountDialog({ mode, user, close, change }: Props) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const [email,setEmail] = useState(''), [code,setCode] = useState(''), [agreed,setAgreed] = useState(false)
-  const [challenge,setChallenge] = useState(''), [version,setVersion] = useState(''), [error,setError] = useState('')
-  const [busy,setBusy] = useState(false), [wait,setWait] = useState(0)
-  const inFlight = useRef(false)
+  const [tab, setTab] = useState<Mode>('code'), [email, setEmail] = useState(''), [password, setPassword] = useState('')
+  const [proof, setProof] = useState(emptyProof), [agreed, setAgreed] = useState(false), [version, setVersion] = useState('')
+  const [recover, setRecover] = useState(false), [notice, setNotice] = useState('')
+  const { busy, error, setError, run } = useSubmit()
   useEffect(() => {
-    const el = ref.current
-    el?.showModal()
     let active = true
-    if (mode === 'login') accountApi.session().then(data => { if (active) setVersion(data.version) }).catch(() => {
-      if (active) setError('账号服务暂时无法连接，请关闭后重试。')
-    })
-    return () => { active = false; el?.close() }
-  }, [mode])
-  useEffect(() => {
-    if (!wait) return
-    const timer = setTimeout(() => setWait(wait - 1),1000)
-    return () => clearTimeout(timer)
-  }, [wait])
-  /** 同一表单仅执行一个请求，错误时保留用户输入。 */
-  async function run(action: () => Promise<void>) {
-    if (inFlight.current) return
-    inFlight.current = true; setBusy(true); setError('')
-    try { await action() }
-    catch (e) { setError(e instanceof Error ? e.message : '操作失败，请重试。') }
-    finally { inFlight.current = false; setBusy(false) }
+    if (mode === 'login') accountApi.session().then(v => { if (active) setVersion(v.version) }).catch(() => { if (active) setError('账号服务暂时无法连接，请关闭后重试。') })
+    return () => { active = false }
+  }, [mode, setError])
+  function choose(next: Mode) { setTab(next); setPassword(''); setProof(emptyProof); setError(''); setNotice(''); setRecover(false) }
+  const ready = validEmail(email) && agreed && !!version && !busy
+  const valid = ready && (tab === 'password' ? !!password : readyProof(proof) && (tab !== 'reset' || readyPassword(password)))
+  async function submit() {
+    if (!valid) return
+    if (tab === 'reset') {
+      await accountApi.reset(email, password, version, proof)
+      if (user) await change(async () => (await accountApi.session()).user)
+      else { choose('password'); setNotice('密码已重置，请使用新密码登录。') }
+    } else if (tab === 'password') await change(async () => (await accountApi.passwordLogin(email, password, version)).user)
+    else await change(async () => (await accountApi.verify(email, proof.code, proof.challenge, version, recover)).user)
   }
-  const ready = agreed && !!version && /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email.trim()) && !busy
-  return <dialog ref={ref} className="jx-account-dialog" aria-labelledby="jx-account-title" onCancel={e => { e.preventDefault(); if (!busy) close() }}>
-    <div className="jx-account-heading"><h2 id="jx-account-title">{mode === 'logout' ? '退出当前账号' : user ? '切换账号' : '登录 JX TOOLS'}</h2>
-      <button type="button" className="secondary" aria-label="关闭" disabled={busy} onClick={close}>×</button></div>
-    {mode === 'logout' ? <>
-      <p>退出后将回到游客工作区。此账号已保存的项目可在下次登录时继续。</p>
-      <div className="jx-account-actions"><button className="secondary" disabled={busy} onClick={close}>取消</button>
-        <button disabled={busy} onClick={() => void run(() => change(async () => { await accountApi.logout(); return null }))}>退出账号</button></div>
-    </> : <form onSubmit={e => { e.preventDefault(); if (ready && challenge && /^\d{6}$/.test(code)) void run(() => change(async () => (await accountApi.verify(email,code,challenge,version)).user)) }}>
-      <label>邮箱<input type="email" autoComplete="email" required maxLength={254} disabled={busy} value={email} onChange={e => { setEmail(e.target.value); setChallenge(''); setCode(''); setError('') }} /></label>
-      <label htmlFor="jx-otp">验证码</label><div className="jx-code-row">
-        <input id="jx-otp" autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} disabled={busy} onChange={e => setCode(e.target.value)} />
-        <button type="button" className="secondary" disabled={!ready || wait > 0} onClick={() => void run(async () => {
-          const result = await accountApi.send(email,version); setChallenge(result.challenge); setCode(''); setWait(60)
-        })}>{wait ? wait + ' 秒后重发' : '获取验证码'}</button></div>
-      {challenge && <p role="status">验证码已发送至 {email.trim()}，10 分钟内有效。</p>}
-      <p>{user ? '切换后可在原账号继续已保存的项目。' : '游客项目保留在此浏览器。'}</p>
-      <div className="jx-account-consent"><input type="checkbox" id="jx-consent" checked={agreed} disabled={busy} onChange={e => setAgreed(e.target.checked)} />
-        <span><label htmlFor="jx-consent">我同意</label><a href="/api/account/terms" target="_blank" rel="noopener">《用户服务协议》</a>，并已阅读<a href="/api/account/privacy" target="_blank" rel="noopener">《隐私政策》</a></span></div>
-      <div className="jx-account-actions"><button type="button" className="secondary" disabled={busy} onClick={close}>{user ? '取消' : '继续以游客使用'}</button>
-        <button disabled={!ready || !challenge || !/^\d{6}$/.test(code)}>{user ? '保存并切换' : '登录'}</button></div>
-    </form>}
-    {error && <p className="jx-account-error" role="alert">{error}</p>}
-  </dialog>
+  const title = mode === 'logout' ? '退出当前账号' : tab === 'reset' ? '找回密码' : user ? '切换账号' : '登录 JX TOOLS'
+  return <AccountModal title={title} close={close} busy={busy}>
+    {mode === 'logout' ? <><p>退出后将回到游客工作区。此账号已保存的项目可在下次登录时继续。</p>
+      <div className="jx-account-actions"><button className="secondary" onClick={close} disabled={busy}>取消</button>
+        <button disabled={busy} onClick={() => void run(() => change(async () => { await accountApi.logout(); return null }))}>退出账号</button></div></> :
+      <form onSubmit={e => { e.preventDefault(); void run(submit) }}>
+        {tab !== 'reset' && <div className="jx-login-tabs">{(['code', 'password'] as const).map(t => <button key={t} type="button" aria-pressed={t === tab} disabled={busy} onClick={() => { if (t !== tab) choose(t) }}>{t === 'code' ? '验证码登录' : '密码登录'}</button>)}</div>}
+        <label>邮箱<input type="email" autoComplete="username" maxLength={254} required value={email} disabled={busy} onChange={e => { setEmail(e.target.value); setProof(emptyProof); setRecover(false); setError('') }} /></label>
+        {tab !== 'password' && <CodeField key={tab + email} purpose={tab === 'reset' ? 'reset' : 'login'} email={email} version={version} enabled={ready} busy={busy} label={tab === 'reset' ? '重置密码专用验证码' : '验证码'} proof={proof} onChange={setProof} />}
+        {tab !== 'code' && <label>{tab === 'reset' ? '新密码' : '密码'}<input type="password" autoComplete={tab === 'reset' ? 'new-password' : 'current-password'} value={password} disabled={busy} placeholder={tab === 'reset' ? '15 至 128 个字符' : '输入密码'} onChange={e => setPassword(e.target.value)} /></label>}
+        {tab === 'password' && <button className="jx-recover" type="button" disabled={busy} onClick={() => choose('reset')}>忘记密码？</button>}
+        <div className="jx-account-consent"><input id="jx-consent" type="checkbox" checked={agreed} disabled={busy} onChange={e => setAgreed(e.target.checked)} /><span><label htmlFor="jx-consent">我同意</label><a href="/api/account/terms" target="_blank" rel="noopener">《用户服务协议》</a>，并已阅读<a href="/api/account/privacy" target="_blank" rel="noopener">《隐私政策》</a></span></div>
+        {tab === 'code' && (recover || error.includes('三台')) && <label className="jx-option"><input type="checkbox" checked={recover} onChange={e => setRecover(e.target.checked)} />退出其他设备后登录</label>}
+        {notice && <p role="status">{notice}</p>}
+        <div className="jx-account-actions"><button type="button" className="secondary" disabled={busy} onClick={() => tab === 'reset' ? choose('password') : close()}>{tab === 'reset' ? '返回登录' : user ? '取消' : '继续以游客使用'}</button>
+          <button disabled={!valid}>{tab === 'reset' ? '重置密码' : user ? '保存并切换' : '登录'}</button></div>
+        {tab === 'code' && <p className="jx-dialog-foot">首次验证邮箱后自动创建账号。</p>}
+      </form>}
+    {error && <p role="alert" className="jx-account-error">{error}</p>}
+  </AccountModal>
 }

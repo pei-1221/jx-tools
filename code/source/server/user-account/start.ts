@@ -18,9 +18,29 @@ const privacy = await readFile(env.JX_ACCOUNT_PRIVACY_FILE ?? '', 'utf8')
 if ([terms,privacy].some(text => !text.trim() || /审核稿|【待填|正式发布前填写/.test(text))) throw Error('请先配置已定稿的协议正文。')
 const db = cloudbase.init({ env:env.JX_ACCOUNT_CLOUD_ENV }).database() as CloudDatabase
 const store = new CloudBaseStore(db,dataKey,'jx_public_accounts','user')
-const accounts = new EmailAccounts(store,secret,version,async (email,code) => {
+const accounts = new EmailAccounts(store,secret,version,async (email,code,purpose) => {
+  if (purpose !== 'login') {
+    const templateId = Number(env.JX_SES_ACCOUNT_SECURITY_TEMPLATE_ID)
+    if (!Number.isSafeInteger(templateId) || templateId < 1) throw Error('请配置已审核的通用账号安全验证码模板。')
+    const label = { reset:'重置密码', 'set-password':'设置密码', 'email-old':'确认更换原邮箱', 'email-new':'绑定新邮箱', delete:'注销账号' }[purpose]
+    return void await sendMail({...mail,templateId},{to:email,subject:'JX TOOLS '+label+'验证码',message:'你正在进行'+label+'操作。专用验证码为 '+code+'，10 分钟内有效。请勿向他人提供。'})
+  }
   await sendMail(mail,{ to:email,subject:'JX TOOLS 登录验证码',message:'你的登录验证码为 ' + code + '，10 分钟内有效。' })
 })
+// 云托管实例运行时分批巡检，缩容停机期间由下次启动接续。
+const cleanupKinds = ['public-otp','public-rate','public-session'] as const
+const offsets = { 'public-otp':0, 'public-rate':0, 'public-session':0 }
+let cleaning = false
+async function cleanExpired() {
+  if (cleaning) return
+  cleaning = true
+  try {
+    for (const kind of cleanupKinds) offsets[kind] = await store.cleanAccountPage(kind,offsets[kind],Date.now())
+  } catch { console.error('账号临时记录清理未完成，将在下次巡检重试。') }
+  finally { cleaning = false }
+}
+setInterval(() => { void cleanExpired() }, 60_000).unref()
+void cleanExpired()
 const handler = accountHttp(accounts, origin, { terms, privacy })
 const port = Number(env.PORT ?? 9000)
 createServer((req,res) => { void handler(req,res) }).listen(port,'0.0.0.0')
