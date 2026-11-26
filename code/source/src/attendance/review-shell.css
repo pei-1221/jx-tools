@@ -1,6 +1,6 @@
 .app-frame:has(.attendance-review-surface) {
-  --review-blue: #245de5;
-  --review-border: #dce4f1;
+  --review-blue: var(--jx-primary);
+  --review-border: var(--jx-border);
   --review-ink: #1d2a41;
   color: var(--review-ink);
 }
@@ -95,12 +95,12 @@
   font-size: 15px;
   font-weight: 500;
   background: #fff;
-  border-color: #9daec9;
+  border-color: var(--jx-border);
 }
 .attendance-review-surface .attendance-steps .selected b {
   background: #2c64ef;
   color: #fff;
-  border-color: #2c64ef;
+  border-color: var(--jx-border);
 }
 .review-file-strip {
   height: 51px;
@@ -135,7 +135,7 @@
   height: 20px;
 }
 .review-file-meta {
-  border-left: 1px solid #c8d1e0;
+  border-left: 1px solid var(--jx-border);
   padding-left: 14px;
   white-space: nowrap;
 }
@@ -202,7 +202,7 @@
   right: 0;
   top: 8px;
   bottom: 6px;
-  border-right: 1px solid #c9d4e7;
+  border-right: 1px solid var(--jx-border);
 }
 .review-metrics svg {
   margin-top: 4px;
