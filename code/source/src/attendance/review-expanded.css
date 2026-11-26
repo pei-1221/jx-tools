@@ -46,7 +46,7 @@
 .attendance-review-surface .attendance-tabs .review-details-toggle {
   margin-left: auto;
   padding: 7px 10px;
-  border: 1px solid #cbd8ef;
+  border: 1px solid var(--jx-border);
   border-radius: 6px;
   font-size: 12px;
   color: #245de5;
@@ -132,7 +132,7 @@
   max-height: 100dvh;
   max-width: 100vw;
   border: 0;
-  border-left: 1px solid #d4deed;
+  border-left: 1px solid var(--jx-border);
   color: #1d2a41;
   background: #f5f8fd;
   box-shadow: -12px 0 60px #1e315133;
@@ -153,7 +153,7 @@
   gap: 16px;
   padding: 15px 18px;
   background: white;
-  border-bottom: 1px solid #dce4f1;
+  border-bottom: 1px solid var(--jx-border);
 }
 .hours-drawer-header h2 {
   margin: 0 0 6px;
@@ -182,7 +182,7 @@
   min-width: 0;
   padding: 14px;
   background: white;
-  border: 1px solid #dce4f1;
+  border: 1px solid var(--jx-border);
   border-radius: 8px;
 }
 .hours-daily-table .table-scroll {
@@ -247,7 +247,7 @@
 .hours-source-details {
   margin-top: 12px;
   background: white;
-  border: 1px solid #d5e0ef;
+  border: 1px solid var(--jx-border);
   border-radius: 8px;
   padding: 12px;
 }
@@ -259,7 +259,7 @@
   margin-bottom: 0;
 }
 .hours-source-details dl > div {
-  border-top: 1px solid #edf1f6;
+  border-top: 1px solid var(--jx-border);
   padding: 8px 0;
 }
 .hours-source-details dt {
@@ -531,7 +531,7 @@
   .monthly-scroll.monthly-sessions
   .session-first-row
   td {
-  border-top: 1px solid #ccd8ee;
+  border-top: 1px solid var(--jx-border);
 }
 .session-cell {
   padding: 0 !important;
@@ -578,14 +578,14 @@
   background: #fff0ed;
 }
 .session-card {
-  border: 1px solid #d5e1f2;
+  border: 1px solid var(--jx-border);
   border-radius: 6px;
   padding: 11px;
   margin-top: 10px;
   background: #fbfcff;
 }
 .session-card.selected-session {
-  border-color: #91aff5;
+  border-color: var(--jx-border);
   box-shadow: 0 0 0 1px #d9e5ff;
 }
 .session-card-heading {
@@ -603,7 +603,7 @@
 }
 .session-node-pair > div {
   background: white;
-  border: 1px solid #e0e8f3;
+  border: 1px solid var(--jx-border);
   border-radius: 4px;
   padding: 8px;
 }
@@ -664,7 +664,7 @@
   align-items: center;
   gap: 8px 14px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #e7edf5;
+  border-bottom: 1px solid var(--jx-border);
 }
 .attendance-report-actions .review-export-notice {
   padding: 4px 7px;
@@ -690,8 +690,8 @@
   padding: 5px 9px;
 }
 .hours-view-options button[aria-pressed='true'] {
-  color: #2359c4;
-  background: #edf3ff;
+  color: var(--jx-light-text);
+  background: var(--jx-light);
 }
 .attendance-table-card > .hours-explanation {
   margin: 0;

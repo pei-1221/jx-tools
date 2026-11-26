@@ -2,7 +2,7 @@
 .records-panel .record-type-label-row label { margin: 0; }
 .records-panel button.record-type-help-trigger { display: inline-flex; align-items: center; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: #285fee; font-size: 12px; line-height: 20px; font-weight: 400; }
 .record-type-help-trigger:hover { text-decoration: underline; }
-.record-type-help-dialog { position: fixed; inset: 0; margin: auto; width: min(1000px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 48px); padding: 0; border: 1px solid #d8e2f0; border-radius: 12px; background: #fff; color: #243b53; box-shadow: 0 16px 48px #172b4d33; }
+.record-type-help-dialog { position: fixed; inset: 0; margin: auto; width: min(1000px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--jx-border); border-radius: 12px; background: #fff; color: #243b53; box-shadow: 0 16px 48px #172b4d33; }
 .record-type-help-dialog::backdrop { background: #243b5366; }
 .record-type-help-frame { display: flex; flex-direction: column; max-height: calc(100dvh - 50px); }
 .record-type-help-dialog header, .record-type-help-dialog footer { display: flex; align-items: center; flex-shrink: 0; padding: 18px 28px; }
@@ -15,7 +15,7 @@
 .record-type-help-dialog table { width: 100%; min-width: 0; table-layout: fixed; border-collapse: collapse; }
 .record-type-help-name { width: 17%; }
 .record-type-help-example { width: 36%; }
-.record-type-help-dialog th, .record-type-help-dialog td { position: static; padding: 7px 12px; border: 1px solid #dce5f2; white-space: normal; overflow-wrap: anywhere; text-align: left; font-size: 14px; line-height: 20px; color: #243b53; background: #fff; }
+.record-type-help-dialog th, .record-type-help-dialog td { position: static; padding: 7px 12px; border: 1px solid var(--jx-border); white-space: normal; overflow-wrap: anywhere; text-align: left; font-size: 14px; line-height: 20px; color: #243b53; background: #fff; }
 .record-type-help-dialog thead th { background: #edf2fa; font-weight: 600; }
 .record-type-help-dialog tbody th { font-weight: 600; }
 .record-type-help-dialog .record-type-help-group th { padding: 5px 12px; background: #dceaff; font-size: 13px; }

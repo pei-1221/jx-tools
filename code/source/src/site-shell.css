@@ -12,7 +12,7 @@
   height: var(--top-header-height);
   padding: 0 24px;
   background: #fff;
-  border-bottom: 1px solid #e6e9ee;
+  border-bottom: 1px solid var(--jx-border);
   color: #27303e;
 }
 
@@ -80,20 +80,20 @@
 }
 
 .top-header :is(a, button):focus-visible {
-  outline: 2px solid #3867d6;
+  outline: 2px solid var(--jx-focus);
   outline-offset: 2px;
 }
 
 .top-header :is(.top-nav > a, .top-account > a, button.top-control):hover,
 .top-header :is(a[aria-current='page'], button[aria-expanded='true'], button[data-active]) {
-  background: #edf0f5;
-  color: #252e3d;
+  background: var(--jx-light);
+  color: var(--jx-light-text);
 }
 
 .top-context {
   gap: 6px;
   padding-left: 12px;
-  border-left: 1px solid #e4e8ef;
+  border-left: 1px solid var(--jx-border);
   color: #596679;
   font-size: 13px;
   white-space: nowrap;
@@ -115,7 +115,7 @@
   left: 0;
   min-width: 178px;
   padding: 5px;
-  border: 1px solid #dfe4ec;
+  border: 1px solid var(--jx-border);
   border-radius: 9px;
   background: #fff;
   box-shadow: 0 7px 24px #1c294616;
@@ -150,7 +150,8 @@
 }
 
 .top-panel a:hover {
-  background: #f0f3f8;
+  background: var(--jx-light);
+  color: var(--jx-light-text);
 }
 
 .app-frame > .workspace {
@@ -206,7 +207,7 @@
 .home-project-row,
 .site-card {
   padding: 16px 18px;
-  border: 1px solid #e1e6ee;
+  border: 1px solid var(--jx-border);
   border-radius: 11px;
 }
 
@@ -230,7 +231,8 @@
   min-height: 132px;
 }
 .home-tool:hover {
-  background: #f8f9fc;
+  background: var(--jx-light);
+  color: var(--jx-light-text);
 }
 .home-tool h3 {
   display: flex;
@@ -286,7 +288,7 @@
   padding: 14px 16px;
 }
 .site-about > div + div {
-  border-top: 1px solid #edf0f4;
+  border-top: 1px solid var(--jx-border);
 }
 .site-about dt {
   font-weight: 650;
@@ -343,24 +345,24 @@
 
 /* 全站帮助与邮件反馈沿用现有导航，在大屏限制行长，在手机收起分类列。 */
 .site-page.jx-help-page { max-width: 1080px; padding-bottom: 48px; }
-.jx-help-page > h1 { padding-bottom: 20px; border-bottom: 1px solid #dce3ed; }
+.jx-help-page > h1 { padding-bottom: 20px; border-bottom: 1px solid var(--jx-border); }
 .help-columns { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 32px; align-items: start; }
-.help-tools { display: grid; gap: 4px; padding-right: 18px; border-right: 1px solid #e4e9f0; }
+.help-tools { display: grid; gap: 4px; padding-right: 18px; border-right: 1px solid var(--jx-border); }
 .help-tools button, .help-reading button.help-article-row, .mail-card button.mail-copy {
   background: transparent; color: #283447; border: 0; box-shadow: none; font-weight: 500; text-align: left;
 }
 .help-tools button { width: 100%; padding: 12px 14px; font-size: 15px; border-radius: 7px; }
-.help-tools button[aria-current], .help-tools button:hover:not(:disabled) { background: #eef4ff; color: #244eab; }
+.help-tools button[aria-current], .help-tools button:hover:not(:disabled) { background: var(--jx-light); color: var(--jx-light-text); }
 .help-tool-select { display: none; }
 .help-reading-head, .mail-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.help-reading-head { padding-bottom: 15px; border-bottom: 1px solid #dce3ed; }
+.help-reading-head { padding-bottom: 15px; border-bottom: 1px solid var(--jx-border); }
 .help-reading-head h2 { margin: 0; font-size: 23px; color: #1e2d47; }
 .help-outline, .mail-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 7px 15px; border-radius: 7px; font-weight: 600; text-decoration: none; }
-.help-outline { color: #2853af; border: 1px solid #a1b7e0; white-space: nowrap; }
-.help-reading button.help-article-row { display: flex; width: 100%; min-height: 53px; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 8px; border-bottom: 1px solid #e5eaf1; border-radius: 0; font-size: 16px; line-height: 1.5; }
-.help-reading button.help-article-row:hover:not(:disabled), .help-outline:hover { color: #234eac; background: #f4f7fc; }
+.help-outline { color: #2853af; border: 1px solid var(--jx-border); white-space: nowrap; }
+.help-reading button.help-article-row { display: flex; width: 100%; min-height: 53px; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 8px; border-bottom: 1px solid var(--jx-border); border-radius: 0; font-size: 16px; line-height: 1.5; }
+.help-reading button.help-article-row:hover:not(:disabled), .help-outline:hover { color: var(--jx-light-text); background: var(--jx-light); }
 .help-article-row span { font-size: 22px; line-height: 1; color: #667998; }
-.help-detail, .help-detail-group details { border-bottom: 1px solid #e5eaf1; }
+.help-detail, .help-detail-group details { border-bottom: 1px solid var(--jx-border); }
 .help-reading summary { cursor: pointer; padding: 14px 6px; font-weight: 600; }
 .help-detail-group p { margin: 0 8px 12px; }
 .help-chapter { margin: 10px 0 18px 12px; }
@@ -368,16 +370,16 @@
 .help-feedback-link { display: inline-block; margin-top: 22px; color: #2f59b0; }
 .site-page.jx-support-page { max-width: 760px; padding-bottom: 48px; }
 .jx-support-page > h1 { text-align: center; }
-.mail-card { border: 1px solid #dce3ed; border-radius: 12px; padding: 22px 26px; }
+.mail-card { border: 1px solid var(--jx-border); border-radius: 12px; padding: 22px 26px; }
 .mail-card + .mail-card { margin-top: 18px; }
-.mail-card > h2, .mail-heading { padding-bottom: 12px; border-bottom: 1px solid #e3e8f0; }
+.mail-card > h2, .mail-heading { padding-bottom: 12px; border-bottom: 1px solid var(--jx-border); }
 .mail-card h2 { margin: 0; font-size: 19px; }
 .mail-card .mail-address { margin: 16px 0; font-size: clamp(21px, 3vw, 30px); font-weight: 650; color: #182843; overflow-wrap: anywhere; user-select: all; }
 .mail-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.mail-primary { color: white; background: #365fc5; }
-.mail-primary:hover { background: #284da9; }
+.mail-primary { color: #fff; background: var(--jx-primary); }
+.mail-primary:hover { background: var(--jx-primary-hover); }
 .mail-card button.mail-copy { color: #315bb6; padding: 6px 8px; }
-.mail-card button.mail-copy:hover:not(:disabled) { background: #edf3ff; }
+.mail-card button.mail-copy:hover:not(:disabled) { background: var(--jx-light); color: var(--jx-light-text); }
 .mail-template { white-space: pre-line; background: #f4f6fa; border-radius: 7px; padding: 14px 16px; margin: 14px 0 10px; user-select: all; }
 .mail-card .mail-note { font-size: 13px; color: #5c6779; }
 .mail-card .mail-note, .mail-status { margin: 0; }
@@ -392,9 +394,9 @@
   .help-reading button.help-article-row { font-size: 15px; }
 }
 
-.home-filing { margin-top: 32px; padding: 18px 0; text-align: center; border-top: 1px solid #e3e8ef; }
+.home-filing { margin-top: 32px; padding: 18px 0; text-align: center; border-top: 1px solid var(--jx-border); }
 .home-filing a { color: #596578; font-size: 13px; }
-.case-directory { margin: 18px 0; padding: 14px 18px 6px; border: 1px solid #dce3ed; border-radius: 10px; }
+.case-directory { margin: 18px 0; padding: 14px 18px 6px; border: 1px solid var(--jx-border); border-radius: 10px; }
 .case-directory h3 { margin: 0; font-size: 16px; color: #253956; }
 .case-directory > .help-detail { border-bottom: 0; }
 @media (max-width: 700px) { .case-directory { padding: 12px 10px 4px; } }

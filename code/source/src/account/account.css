@@ -1,10 +1,10 @@
-.jx-account-dialog { box-sizing:border-box; width:min(440px,calc(100vw - 32px)); margin:auto; max-height:calc(100dvh - 36px); overflow:auto; padding:24px; color:#203149; background:white; border:1px solid #d7e1ed; border-radius:12px; box-shadow:0 16px 64px #1426412b }
+.jx-account-dialog { box-sizing:border-box; width:min(440px,calc(100vw - 32px)); margin:auto; max-height:calc(100dvh - 36px); overflow:auto; padding:24px; color:#203149; background:white; border:1px solid var(--jx-border); border-radius:12px; box-shadow:0 16px 64px #1426412b }
 .jx-account-dialog::backdrop { background:#24364e59 }
 .jx-account-heading,.jx-account-actions,.jx-code-row,.jx-account-consent { display:flex; align-items:center; gap:10px }
 .jx-account-heading { justify-content:space-between; margin-bottom:18px }
 .jx-account-heading h2 { font-size:21px; margin:0 }
 .jx-account-dialog form > label { display:block; margin:12px 0 5px; font-size:14px }
-.jx-account-dialog input:not([type=checkbox]) { display:block; box-sizing:border-box; width:100%; min-width:0; height:38px; margin-top:4px; padding:0 10px; border:1px solid #cdd8e7; border-radius:5px }
+.jx-account-dialog input:not([type=checkbox]) { display:block; box-sizing:border-box; width:100%; min-width:0; height:38px; margin-top:4px; padding:0 10px; border:1px solid var(--jx-border); border-radius:5px }
 .jx-code-row button { flex:none; white-space:nowrap }
 .jx-account-dialog .jx-code-row input { margin:0 }
 .jx-account-dialog p { font-size:13px; margin:12px 0; color:#53637a }
@@ -15,27 +15,27 @@
 .jx-account-dialog p.jx-account-error { color:#ab3026 }
 .jx-account-locked { min-height:75vh; display:grid; place-content:center; justify-items:center; gap:15px }
 .top-panel button.jx-account-item { display:block; width:100%; text-align:left; padding:8px 9px; color:#334765; background:white; border:0; font:inherit }
-.top-panel button.jx-account-item:hover { background:#f0f3f8 }
+.top-panel button.jx-account-item:hover { background:var(--jx-light); color:var(--jx-light-text) }
 
-.jx-login-tabs { display:flex; gap:24px; border-bottom:1px solid #dce3ec; margin-bottom:18px }
+.jx-login-tabs { display:flex; gap:24px; border-bottom:1px solid var(--jx-border); margin-bottom:18px }
 .jx-login-tabs button,.jx-account-dialog .jx-recover { background:transparent; color:#526782; border:0; border-radius:0; box-shadow:none; font-size:14px }
 .jx-login-tabs button { padding:8px 1px 12px }
-.jx-login-tabs button[aria-pressed=true] { color:#2c5dc7; border-bottom:2px solid #3567d6 }
+.jx-login-tabs button[aria-pressed=true] { color:#2c5dc7; border-bottom:2px solid var(--jx-border) }
 .jx-account-dialog .jx-recover { display:block; margin:4px 0 4px auto; color:#285ac4; padding:3px 0 }
 .jx-account-dialog .jx-account-close { border:0; font-size:20px; padding:0 6px }
-.jx-account-dialog .jx-dialog-foot { margin:18px 0 0; border-top:1px solid #e2e8f0; padding-top:12px }
+.jx-account-dialog .jx-dialog-foot { margin:18px 0 0; border-top:1px solid var(--jx-border); padding-top:12px }
 .jx-settings { width:min(900px,100%); margin:30px auto; color:#24354d }
 .jx-settings h1 { font-size:28px; margin:0 0 20px }
-.jx-settings section { background:#fff; border:1px solid #d9e2ee; border-radius:10px; padding:0 22px; margin:0 0 16px }
-.jx-settings h2 { font-size:16px; margin:0; padding:14px 0 12px; border-bottom:1px solid #e6ebf1 }
+.jx-settings section { background:#fff; border:1px solid var(--jx-border); border-radius:10px; padding:0 22px; margin:0 0 16px }
+.jx-settings h2 { font-size:16px; margin:0; padding:14px 0 12px; border-bottom:1px solid var(--jx-border) }
 .jx-settings-row { display:flex; align-items:center; justify-content:space-between; gap:15px; padding:14px 0; min-height:69px }
-.jx-settings-row+.jx-settings-row { border-top:1px solid #e9edf3 }
+.jx-settings-row+.jx-settings-row { border-top:1px solid var(--jx-border) }
 .jx-settings-row h3 { font-size:14px; margin:0 }
 .jx-settings-row p { margin:3px 0 0; font-size:13px; color:#627389; overflow-wrap:anywhere }
 .jx-settings-row button { flex:none }
 .jx-settings .jx-danger-link { color:#a53937; border-color:#debfbe }
 .jx-account-dialog .jx-erase-button:not(:disabled) { background:#a93b38; color:white }
-.jx-account-dialog .jx-local-choice { padding:12px; background:#f6f8fb; border:1px solid #e0e6ed; border-radius:6px; margin:14px 0 }
+.jx-account-dialog .jx-local-choice { padding:12px; background:#f6f8fb; border:1px solid var(--jx-border); border-radius:6px; margin:14px 0 }
 .jx-account-dialog .jx-local-choice p { margin:6px 0 0 24px; font-size:12px }
 .jx-account-dialog .jx-option { display:flex; align-items:center; gap:8px; font-size:13px }
 .jx-option input { width:16px; height:16px; flex:none }
