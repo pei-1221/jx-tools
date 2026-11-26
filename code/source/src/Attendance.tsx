@@ -1,3 +1,5 @@
+import { AttendanceReuse } from './membership/AttendanceReuse'
+import { accountsEnabled } from './account/client'
 import './attendance/overview.css'
 import { useMemo, useRef, useState } from 'react'
 import { ImportOverview } from './attendance/ImportOverview'
@@ -38,6 +40,7 @@ import { monthDates } from './domain/attendance-workbench/time'
 export function Attendance({
   input,
   projectId,
+  reuseBatch, sourceBytes,
   fileName,
   saving,
   onReplace,
@@ -52,6 +55,7 @@ export function Attendance({
   onClean,
 }: {
   input: DataVersion
+  reuseBatch:string; sourceBytes?: Uint8Array
   projectId: string
   fileName: string
   saving: boolean
@@ -355,6 +359,9 @@ export function Attendance({
           onRules={/* 响应 onRules，更新步骤为1。 */ () => setStep(1)}
         />
       )}
+      {import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && source && step >= 1 &&
+        <AttendanceReuse key={state.config.month} source={source} input={input} employeeColumn={state.config.mapping.employee} sourceBytes={sourceBytes} workspace={workspace} month={state.config.month}
+          batch={JSON.stringify([reuseBatch,state.config.month])} disabled={busy || saving || !importReady} />}
       {step === 1 && (
         <RuleEditor
           workspace={workspace}

@@ -1,3 +1,4 @@
+import { memberAction } from './membership.ts'
 import { legalPage } from './legal-page.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { AccountError, EmailAccounts, sessionLifetime, mailPurposes, type MailPurpose } from './service.ts'
@@ -9,10 +10,11 @@ const fields: Record<string, readonly string[]> = {
   reset: ['email', 'password', 'code', 'challenge', 'version'], 'change-password': ['current', 'password'],
   'change-email': ['email', 'oldChallenge', 'oldCode', 'challenge', 'code'], delete: ['challenge', 'code'],
   'revoke-others': [], logout: [],
+  'member-start': ['module', 'task', 'owner'], 'member-renew': ['module', 'task', 'owner'], 'member-claim': ['module', 'task', 'owner'], 'member-cancel': ['module', 'task', 'owner'],
 }
 
 /** 独立的同源账号接口。正式服务使用安全 Cookie，浏览器端取不到会话令牌。 */
-export function accountHttp(service: EmailAccounts, origin: string, legal: LegalTexts) {
+export function accountHttp(service: EmailAccounts, origin: string, legal: LegalTexts, memberEnabled = false) {
   const secure = origin.startsWith('https://')
   if (new URL(origin).origin !== origin || (!secure && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))) throw Error('账号服务需要 HTTPS 或本机回环地址')
   const cookieName = secure ? '__Host-jx-user' : 'jx-user-local'
@@ -26,6 +28,8 @@ export function accountHttp(service: EmailAccounts, origin: string, legal: Legal
       const path = (req.url ?? '').split('?')[0]
       const token = (req.headers.cookie ?? '').split(/;\s*/).find(item => item.startsWith(cookieName + '='))?.slice(cookieName.length + 1) ?? ''
       if (req.method === 'GET') {
+        if (path === '/api/account/membership' && memberEnabled && !service.closedMailbox)
+          return send(await service.withMember(token, (store, owner, now) => memberAction(store, owner, now, 'membership')))
         if (path === '/api/account/session') return send({ user: await service.session(token), version: service.version })
         if (path === '/api/account/terms' || path === '/api/account/privacy') {
           res.setHeader('Content-Type', 'text/html; charset=utf-8')
@@ -35,6 +39,7 @@ export function accountHttp(service: EmailAccounts, origin: string, legal: Legal
       }
       const action = path.replace(/^\/api\/account\//, '')
       if (path !== '/api/account/' + action || !Object.hasOwn(fields, action) || req.method !== 'POST') throw new AccountError(404, '未找到此接口。')
+      if (action.startsWith('member-') && !memberEnabled) throw new AccountError(404, '未找到此接口。')
       if (req.headers.origin !== origin || req.headers['content-type']?.split(';')[0] !== 'application/json') throw new AccountError(403, '请从本站发起账号操作。')
       const chunks: Buffer[] = []
       let size = 0
@@ -57,6 +62,14 @@ export function accountHttp(service: EmailAccounts, origin: string, legal: Legal
         return send({ user: result.user })
       }
       switch (action) {
+        case 'member-start':
+        case 'member-renew':
+        case 'member-claim':
+        case 'member-cancel':
+          return send(await service.withMember(token, (store, owner, now) => {
+            if (body.owner !== owner) throw new AccountError(409, '账号已切换，请重新打开任务。')
+            return memberAction(store, owner, now, action, body.module, body.task)
+          }))
         case 'send': {
           const purpose = (body.purpose ?? 'login') as MailPurpose
           if (!mailPurposes.includes(purpose)) throw new AccountError(400, '验证码用途无效。')

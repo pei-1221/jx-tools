@@ -627,6 +627,7 @@ export function ImportCheck({
       {project && input && tool && (
         <div className="tool-content">
           {tool==='cleaning' && workInput && <QueryWorkbench key={[project.id,input.id,workInput.id,selectedResult?.id,replayTarget?.id,cleaningSession].join(':')}
+            reuseBatch={JSON.stringify([project.id,inputSource?.id,input.sheetName])}
             sourceSheetId={headerIndex(workInput)!==undefined?originalSheet?.id:undefined} onEditing={setEditingCleaning} input={workInput} result={editableResult} restored={restored}
             fileName={inputFileName} sourceBytes={inputSource?.bytes} mergeOwnerId={inputSource?.id} sheets={[...originalSheets,...project.versions.filter(/* 仅显示属于当前主表的外部数据源。 */ v=>v.kind==='source' && v.mergeOwnerId && v.mergeOwnerId===inputSource?.id)]} busy={busy || saving}
             recovery={fromAttendance && <button className="secondary" disabled={busy || saving}
@@ -665,6 +666,8 @@ export function ImportCheck({
           )}
           {tool === 'attendance' && (
             <Attendance
+              reuseBatch={JSON.stringify([project.id,inputSource?.id,input.sheetName])}
+              sourceBytes={inputSource?.bytes ?? project.bytes}
               projectId={project.id}
               key={input.id}
               input={input}

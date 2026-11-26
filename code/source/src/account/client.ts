@@ -7,7 +7,7 @@ export class AccountRequestError extends Error {
   constructor(status: number, message: string) { super(message); this.status = status }
 }
 /** 登录仅向同源账号接口发送必要字段；业务项目从不作为参数传入。 */
-async function request<T>(action: string, body?: Record<string, string | boolean>): Promise<T> {
+export async function request<T>(action: string, body?: Record<string, string | boolean>): Promise<T> {
   const response = await fetch('/api/account/' + action, {
     method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', redirect: 'error',
     headers: body ? { 'Content-Type': 'application/json' } : undefined,

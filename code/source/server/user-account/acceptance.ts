@@ -23,7 +23,7 @@ const accounts = new EmailAccounts(recordStore(db),secret,'trial-20261125', asyn
 })
 const api = accountHttp(accounts,origin,{
   terms:readFileSync(join(docs,'user-agreement-draft.md'),'utf8'), privacy:readFileSync(join(docs,'privacy-policy-draft.md'),'utf8')
-})
+},true)
 const mime: Record<string,string> = { '.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.txt':'text/plain' }
 createServer((req,res) => {
   if (req.headers.host !== '127.0.0.1:' + port) { res.writeHead(403).end(); return }

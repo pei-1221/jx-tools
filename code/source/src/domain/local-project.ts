@@ -59,7 +59,7 @@ export function currentSpace() {
 export function switchSpace(expected: ProjectSpace, owner: string | null, clearPrevious = false) {
   const next: ProjectSpace = { owner, generation: crypto.randomUUID() }
   return inStore<ProjectSpace>('readwrite', expected, (store, _current, done) => {
-    if (clearPrevious && expected.owner !== null && owner === null) store.delete(projectKey(expected))
+    if (clearPrevious && expected.owner !== null && owner === null) { store.delete(projectKey(expected)); store.delete(['reuse',expected.owner]) }
     store.put(next, identityKey)
     done(next)
   })
@@ -70,6 +70,7 @@ export function clearClosedProject(owner: string) {
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(owner)) throw Error('本机清理标识无效。')
   return inStore<void>('readwrite',null,(store,_current,done)=>{
     store.delete(projectKey({owner,generation:''}))
+    store.delete(['reuse',owner])
     done()
   })
 }
@@ -114,4 +115,23 @@ export async function loadProject(validate: (value: ProjectSnapshot) => void | P
   if (snapshot) await validate(snapshot)
   checkExpiry(space)
   return snapshot
+}
+
+/** 在已验证的账号空间读写本机复用配置，读取和合并写入使用同一 IndexedDB 事务。 */
+export function reuseTemplates<T>(space: ProjectSpace, module: 'attendance'|'cleaning', edit?: {name: string; value?: T}) {
+  return inStore<Record<string,T>>(edit ? 'readwrite' : 'readonly', space, (store, _current, done, fail) => {
+    checkExpiry(space)
+    if (!space.owner) throw Error('请先登录。')
+    const key = ['reuse',space.owner], read = store.get(key)
+    read.onsuccess = () => {
+      const saved = read.result ?? {}, values: Record<string,T> = Object.assign(Object.create(null), saved[module])
+      if (edit) {
+        if (edit.value === undefined) delete values[edit.name]
+        else if (Object.hasOwn(values,edit.name)) return fail(new Error('模板名称已存在，请使用其他名称。'))
+        else values[edit.name] = edit.value
+        store.put({...saved,[module]:values},key)
+      }
+      done(values)
+    }
+  })
 }

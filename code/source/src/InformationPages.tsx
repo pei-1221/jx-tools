@@ -1,3 +1,4 @@
+import { MembershipPage } from './membership/MembershipPage'
 import { HelpCenter, SupportPage } from './HelpPages'
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -104,6 +105,7 @@ export function InformationPage({ path }: { path: string }) {
     case '/help':
       return <HelpCenter />
     case '/services':
+      if (import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1') return <MembershipPage />
       return (
         <section className="site-page" aria-labelledby="services-title">
           <h1 id="services-title">增值服务</h1>

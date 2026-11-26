@@ -46,6 +46,6 @@ async function cleanExpired() {
 }
 setInterval(() => { void cleanExpired() }, 60_000).unref()
 void cleanExpired()
-const handler = accountHttp(accounts, origin, { terms, privacy })
+const handler = accountHttp(accounts, origin, { terms, privacy }, env.JX_MEMBERSHIP_PREVIEW === '1')
 const port = Number(env.PORT ?? 9000)
 createServer((req,res) => { void handler(req,res) }).listen(port,'0.0.0.0')

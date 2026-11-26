@@ -22,7 +22,7 @@ if [digest, args.runtime.name] not in [row.split() for row in args.checksums.rea
 source_files = [
     "server/store.ts", "server/record-store.ts", "server/usage-event.ts", "server/vault.ts",
     "server/user-account/acceptance.ts", "server/user-account/service.ts",
-    "server/user-account/http.ts", "server/user-account/legal-page.ts", "server/user-account/password.ts",
+    "server/user-account/http.ts", "server/user-account/membership.ts", "server/user-account/member-catalog.ts", "server/user-account/legal-page.ts", "server/user-account/password.ts",
 ]
 args.output.parent.mkdir(exist_ok=True, parents=True)
 with ZipFile(args.output, "w", compression=ZIP_DEFLATED, compresslevel=6) as out, ZipFile(args.runtime) as runtime:

@@ -12,7 +12,7 @@ import tempfile
 import zipfile
 
 SERVER_FILES = (
-    "ses.ts", "vault.ts", "cloudbase-store.ts", "user-account/http.ts",
+    "ses.ts", "vault.ts", "cloudbase-store.ts", "user-account/http.ts", "user-account/membership.ts", "user-account/member-catalog.ts",
     "user-account/password.ts", "user-account/legal-page.ts", "user-account/service.ts", "user-account/start.ts",
 )
 

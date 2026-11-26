@@ -185,6 +185,13 @@ export class EmailAccounts {
     return result
   }
   /** 取得已验证会话以及当前的账号设置状态。 */
+  /** 核验会话和读写权益共享同一事务，切换账号后不能沿用旧授权。 */
+  withMember<T>(token: string, action: (store: RecordStore, owner: string, now: number) => Promise<T>) {
+    return this.store.transaction(async () => {
+      const actor = await this.requireActor(token)
+      return action(this.store, actor.account.id, this.now())
+    })
+  }
   async session(token: string) {
     return this.store.transaction(async () => { const a = await this.actor(token); return a ? this.info(a.account, a.expires) : null })
   }
