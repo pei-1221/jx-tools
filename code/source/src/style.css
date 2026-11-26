@@ -124,7 +124,8 @@ button {
   line-height: 1.5;
 }
 button:hover:not(:disabled) {
-  background: #2c55b5;
+  background: #edf3ff;
+  color: #1e4ed8;
 }
 button:disabled {
   color: #9ba8bc;
