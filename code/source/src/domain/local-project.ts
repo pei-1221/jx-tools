@@ -118,7 +118,7 @@ export async function loadProject(validate: (value: ProjectSnapshot) => void | P
 }
 
 /** 在已验证的账号空间读写本机复用配置，读取和合并写入使用同一 IndexedDB 事务。 */
-export function reuseTemplates<T>(space: ProjectSpace, module: 'attendance'|'cleaning', edit?: {name: string; value?: T}) {
+export function reuseTemplates<T>(space: ProjectSpace, module: 'attendance'|'cleaning', edit?: {name: string; value?: T; expected?: T}) {
   return inStore<Record<string,T>>(edit ? 'readwrite' : 'readonly', space, (store, _current, done, fail) => {
     checkExpiry(space)
     if (!space.owner) throw Error('请先登录。')
@@ -126,8 +126,9 @@ export function reuseTemplates<T>(space: ProjectSpace, module: 'attendance'|'cle
     read.onsuccess = () => {
       const saved = read.result ?? {}, values: Record<string,T> = Object.assign(Object.create(null), saved[module])
       if (edit) {
+        if(edit.expected!==undefined && JSON.stringify(values[edit.name])!==JSON.stringify(edit.expected))return fail(new Error('规则已在其他页面修改，请重新打开后核对。'))
         if (edit.value === undefined) delete values[edit.name]
-        else if (Object.hasOwn(values,edit.name)) return fail(new Error('模板名称已存在，请使用其他名称。'))
+        else if (edit.expected===undefined && Object.hasOwn(values,edit.name)) return fail(new Error('模板名称已存在，请使用其他名称。'))
         else values[edit.name] = edit.value
         store.put({...saved,[module]:values},key)
       }

@@ -1,0 +1,25 @@
+.roster {min-width:0;margin-bottom:1rem}
+.roster fieldset,.roster-dialog form{border:0;padding:0;min-width:0;display:grid;gap:1rem}
+.roster h2,.roster h3,.roster p,.roster-dialog h2{margin:0}
+.roster h2{margin-bottom:.8rem}
+.roster label,.roster-dialog label{display:grid;gap:.3rem;justify-self:start;font-size:.9rem}
+.roster-tools,.roster-warn,.roster-dialog header,.roster-rules li{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.roster-tools{align-items:end}.roster-tools strong{align-self:center}
+.roster-grid{display:grid;grid-template-columns:minmax(11rem,1fr) minmax(0,3fr);gap:1rem}
+.roster-grid aside button{display:block;width:100%;text-align:left;margin-top:.35rem}
+.roster button[aria-pressed=true]{background:var(--jx-light);box-shadow:inset 3px 0 #535353}
+.roster-scroll{overflow:auto;max-height:58vh}.roster-scroll table{width:100%;border-collapse:collapse;white-space:nowrap}
+.roster-scroll td,.roster-scroll th{padding:.45rem .65rem;border-bottom:1px solid var(--jx-border);text-align:left}
+.roster-warn,.roster-located{background:#fff7e8;color:#714c19}.roster-warn{padding:.7rem;border-left:3px solid #ae813b;justify-content:space-between}
+.roster-dialog{width:min(42rem,94vw);max-height:84vh;padding:1rem;border:1px solid var(--jx-border);border-radius:10px;color:inherit}
+.roster-dialog::backdrop{background:#26314266}.roster-dialog header{justify-content:space-between;margin-bottom:1rem}
+.roster-rules{margin:0 0 1rem;padding:0;list-style:none}.roster-rules li{padding:.6rem 0;border-bottom:1px solid var(--jx-border)}.roster-rules li span{flex:1}
+.roster [role=alert],.roster-dialog [role=alert]{color:#78490d}
+@media(max-width:680px){.roster-grid{grid-template-columns:minmax(0,1fr)}.roster-grid aside button{width:auto;display:inline-block;margin-right:.25rem}.roster-warn{align-items:start}.roster-dialog input,.roster-dialog select{max-width:100%}}
+.roster-dialog[open]{position:fixed;inset:0;margin:auto}
+.roster-dialog form{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.roster-dialog form>label{justify-self:stretch}
+.roster-dialog form>label select,.roster-dialog form>label input{width:100%}
+.roster-dialog form>.roster-tools,.roster-dialog form>.roster-warn,.roster-dialog form>small,.roster-dialog form>[role=alert]{grid-column:1/-1}
+.roster-dialog form>.roster-tools:last-of-type{justify-content:flex-end}
+@media(max-width:430px){.roster-dialog form{gap:.65rem}}

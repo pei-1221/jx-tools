@@ -10,8 +10,8 @@ export function RestDayPunchDialog({ source, workspace, day, month, busy, onChan
   const [confirmed, setConfirmed] = useState(false), [choices, setChoices] = useState<Record<number, string>>({})
   const [reason, setReason] = useState(''), [error, setError] = useState(''), [pending, setPending] = useState(false)
   const changed = initial.current !== workspace
-  const nodes = workspace.rules.mode === 'two' ? [0, 3] : [0, 1, 2, 3]
-  const labels = workspace.rules.mode === 'two' ? ['上班卡', '下班卡'] : ['上午上班', '上午下班', '下午上班', '下午下班']
+  const nodes = (day.dayRules??workspace.rules).mode === 'two' ? [0, 3] : [0, 1, 2, 3]
+  const labels = (day.dayRules??workspace.rules).mode === 'two' ? ['上班卡', '下班卡'] : ['上午上班', '上午下班', '下午上班', '下午下班']
   const employee = source.employees.find(/* 按当天结果中的工号关联员工档案。 */ e => e.id === day.employee)
   const preview = useMemo(/* 用当前所选卡点试算休息日出勤，并取出该员工当天的预览结果。 */ () => {
     if (!confirmed) return {}

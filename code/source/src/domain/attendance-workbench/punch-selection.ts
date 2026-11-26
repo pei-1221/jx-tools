@@ -1,3 +1,4 @@
+import { employeeWorkspace } from './roster.ts'
 import type { AttendanceSource, AttendanceWorkspace } from './types.ts'
 import { calculateWorkbench } from './calculate.ts'
 import { validateWorkspace } from './rules.ts'
@@ -10,13 +11,14 @@ export function changePunchSelection(
   employee: string, date: string, node: number, punchId: string | null, reason: string
 ): AttendanceWorkspace {
   validateWorkspace(w)
+  const effective=employeeWorkspace(w,source.employees,employee,date)
   if (!reason.trim()) throw Error('请填写核实依据。')
   if (!date.startsWith(month + '-') || !source.employees.some(/* 限制操作对象为本次导入的员工，避免跨数据源选卡。 */ (e) => e.id === employee) ||
-      !(w.rules.mode === 'two' ? [0, 3] : [0, 1, 2, 3]).includes(node)) throw Error('员工、日期或卡点无效。')
+      !(effective.rules.mode === 'two' ? [0, 3] : [0, 1, 2, 3]).includes(node)) throw Error('员工、日期或卡点无效。')
   const oldDay = calculateWorkbench(source, month, w).find(/* 取出修改前系统采用的卡，留作审计对照。 */ (d) => d.employee === employee && d.date === date)
   if (!oldDay) throw Error('当天记录不存在。')
-  const session = w.rules.mode === 'two' ? 0 : node < 2 ? 0 : 1
-  const segment = shiftSegments(w)[session]
+  const session = effective.rules.mode === 'two' ? 0 : node < 2 ? 0 : 1
+  const segment = shiftSegments(effective)[session]
   if (punchId !== null && !length(oldDay.workingIntervals.map(/* 手选卡须落在需要出勤的班段上，防止给已确认休息的时段补记工时。 */ (part) => intersect(part, segment))))
     throw Error('该时段无需出勤，请先核对工作安排。')
   const punch = punchId === null ? null : oldDay.punches.find(/* 仅允许选择当天列表中已有的凭据，保留来源单元格。 */ (p) => p.id === punchId)
@@ -24,8 +26,8 @@ export function changePunchSelection(
   const next: AttendanceWorkspace = {
     ...w,
     punchOverrides: [
-      ...(w.punchOverrides ?? []).filter(/* 移除本次被替代的旧选择，保留无关日期和员工的人工判断。 */ (p) => !(p.employee === employee && p.date === date && (p.node === node || (punchId === null && p.mode !== w.rules.mode)))),
-      ...(punch ? [{ employee, date, node, mode: w.rules.mode, punch: { ...punch }, reason: reason.trim() }] : []),
+      ...(w.punchOverrides ?? []).filter(/* 移除本次被替代的旧选择，保留无关日期和员工的人工判断。 */ (p) => !(p.employee === employee && p.date === date && (p.node === node || (punchId === null && p.mode !== effective.rules.mode)))),
+      ...(punch ? [{ employee, date, node, mode: effective.rules.mode, punch: { ...punch }, reason: reason.trim() }] : []),
     ],
   }
   const day = calculateWorkbench(source, month, next).find(/* 按照新选择复算，使用实际计算结果来核验卡点的相对顺序。 */ (d) => d.employee === employee && d.date === date)!
@@ -34,7 +36,7 @@ export function changePunchSelection(
   return {
     ...next,
     punchAudit: [...(w.punchAudit ?? []), {
-      at: new Date().toISOString(), employee, date, node, mode: w.rules.mode,
+      at: new Date().toISOString(), employee, date, node, mode: effective.rules.mode,
       reason: reason.trim(), before: oldDay.selected[node] ? { ...oldDay.selected[node]! } : null,
       after: day.selected[node] ? { ...day.selected[node]! } : null,
       action: punchId === null ? '恢复自动' : '选卡',

@@ -26,7 +26,7 @@ export function makeAttendanceReports(
   w: AttendanceWorkspace
 ) {
   const dates = monthDates(month)
-  const sessionLabels = w.rules.mode === 'four' ? ['上午', '下午'] : ['全天']
+  const sessionLabels = results.some(d=>d.sessions.length===2) ? (results.some(d=>d.sessions.length===1)?['上午 / 全天','下午']:['上午','下午']) : ['全天']
   const detailRows: Cell[][] = [
     [
       '工号',
@@ -212,7 +212,7 @@ export function makeAttendanceReports(
   const monthlyRows: Cell[][] = [
     ['工号', '姓名', '部门', '时段', ...dates],
     ...source.employees.flatMap(/* 展开 来源的员工 中的每一项，转换各项数据。 */ (e) =>
-      sessionLabels.map(/* 按班段展开员工行，再按日期填入相应出勤符号。 */ (label, index) => [
+      (byDay.get(e.id+'|'+dates[0])?.sessions.map(s=>s.label)??[]).map(/* 按班段展开员工行，再按日期填入相应出勤符号。 */ (label, index) => [
         e.id,
         e.name,
         e.department,
@@ -255,6 +255,7 @@ export function makeAttendanceReports(
     ],
     ['中午最小间隔分钟', w.rules.gapMinutes, '宽限分钟', w.rules.graceMinutes],
     ['规则快照', JSON.stringify(w.rules)],
+    ...(w.roster ? [['复用规则',w.roster.name],...w.roster.plan.groups.map(g=>['常规班次',g.by,g.value,JSON.stringify(g.rules)]),...w.roster.plan.adjustments.map(a=>['排班调整',a.by,a.value,a.period,a.when,a.rest?'休息':a.start??'',a.end??''])] : []),
     [
       '符号图例',
       ...statusLabels.map(/* 转换 statusLabels 中的每一项，合并 w.symbols[s] + ' = ' 和 attendanceLabel(s)。 */ (s) => w.symbols[s] + ' = ' + attendanceLabel(s)),

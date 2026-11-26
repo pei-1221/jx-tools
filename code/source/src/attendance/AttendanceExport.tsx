@@ -72,7 +72,7 @@ export function AttendanceExport({
         reports.draft,
         attendanceExportName(name, month, reports.draft)
       )
-      setMessage('已发起文件下载，请在浏览器下载列表查看。')
+      setMessage(workspace.roster?'请确认领取本批考勤报表。':'已发起文件下载，请在浏览器下载列表查看。')
     } catch (c) {
       setFailure(c instanceof Error ? c.message : '导出失败，请重试。')
     } finally {
@@ -232,7 +232,7 @@ export function AttendanceExport({
               <div>
                 考勤明细
                 <small>
-                  {workspace.rules.mode === 'four' ? '上下午状态' : '全天状态'}
+                  {workspace.roster?'按员工班次展示':workspace.rules.mode === 'four' ? '上下午状态' : '全天状态'}
                   、休假与异常符号
                 </small>
               </div>

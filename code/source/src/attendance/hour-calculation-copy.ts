@@ -1,6 +1,6 @@
 /** Dialog-only wording; export descriptions and calculation rules remain unchanged. */
 export const hourCalculationCopy: Record<string, { text: string; example?: string }> = {
-  expected: { text: '规则工作日天数×每天工作时长，按规则扣除午休，具体日期设置优先。个人休假、确认休息及休息日出勤均不改变本项。', example: '22个工作日，每天8小时，应出勤176小时。' },
+  expected: { text: '逐日累加每位员工生效班次的计划工时，按规则扣除午休，具体日期设置优先。个人休假、确认休息及休息日出勤均不改变本项。', example: '22个工作日，每天8小时，应出勤176小时。' },
   explanation: { text: '显示工时差额及原因，如休息日出勤、迟到、早退或未确认。' },
   recognized: { text: '打卡记录工时＋因公外出工时，重叠时间不重复计算。', example: '打卡认可3小时，下午因公外出5小时，合计8小时。' },
   worked: { text: '按采用的上下班卡计算，只计有效工作时段。' },

@@ -41,11 +41,11 @@ export function attendanceExportTables(args: {
   monthlyRows: Cell[][]; summaryRows: Cell[][]; detailRows: Cell[][]; dayRows: Cell[][]
   metrics?: { hourMetrics: MetricReport; dayMetrics: MetricReport }
 }): ExportTable[] {
-  const { metadata, month, source, w, monthlyRows, summaryRows, detailRows, dayRows } = args
+  const { metadata, month, w, monthlyRows, summaryRows, detailRows, dayRows } = args
   const explainedDays = args.metrics ? metricMatrix(args.metrics.dayMetrics) : dayRows.map(/* 在已有的天数统计行中插入可追溯的计算说明。 */ (row, i) => [...row.slice(0, 4), i ? dayExplanation(row, dayRows[0]) : '说明', ...row.slice(4)])
   /** 生成工作表的标题。 */
   const title = (name: string) => [[month + ' ' + name], []] as Cell[][]
-  const dayPolicy = '每半天0.5天；混合半天保留小时，天数待确认；因公外出计入出勤，年假等计入休假合计。' +
+  const dayPolicy = w.roster?'按每位员工当天实际生效的班次划分半天。':'每半天0.5天；混合半天保留小时，天数待确认；因公外出计入出勤，年假等计入休假合计。' +
     (w.rules.mode === 'two' && w.rules.lunch?.enabled ? '两卡班次按午休前后划分半天。' : '两卡班次按起止中点划分半天。')
   const instructions: Cell[][] = [
     ['JX 考勤报表 · ' + month], [], ['项目', '内容'],
@@ -63,8 +63,7 @@ export function attendanceExportTables(args: {
   const calendar: ExportTable = {
     name: '考勤明细', rows: [...title('考勤明细'), ...calendarRows],
     columnWidths: [12, 14, 16, 10, ...monthlyRows[0].slice(4).map(/* 为每天的考勤符号预留统一的窄列宽。 */ () => 6)],
-    merges: w.rules.mode === 'four' ? source.employees.flatMap(/* 展开 来源的员工 中的每一项，转换各项数据。 */ (_, i) => [0, 1, 2].map(/* 转换 [0, 1, 2] 中的每一项，组装包含s、e的记录。 */ (c) =>
-      ({ s: { r: 3 + i * 2, c }, e: { r: 4 + i * 2, c } }))) : [],
+    merges: monthlyRows.flatMap((row,i)=>i>0 && i+1<monthlyRows.length && row[0]===monthlyRows[i+1][0] ? [0,1,2].map(c=>({s:{r:i+2,c},e:{r:i+3,c}})) : []),
     report: { kind: 'calendar', columns: monthlyRows[0].length, freezeColumns: 4,
       sections: [{ headerRow: 3, endRow: 2 + monthlyRows.length, kinds: kinds(monthlyRows[0]) }],
       symbols: w.symbols },

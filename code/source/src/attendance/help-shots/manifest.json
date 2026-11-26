@@ -477,6 +477,26 @@
       },
       "capturedAt": "2026-11-17T09:05:29.383Z",
       "sha256": "f935e248cdbf25923a6b7ff6fae5ada65b8652c841dd966a464b3292129047d5"
+    },
+    {
+      "id": "roster-preview",
+      "selector": ".roster-warn button",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "正式会员验收构建，合成打卡表；scripts/browser-membership.mjs",
+      "sha256": "5b326b017f61d042f5361ce5d5d6ebe275a2989d33027ce26267207c4440f791"
+    },
+    {
+      "id": "roster-resolve",
+      "selector": "[aria-label=\"采用的安排\"]",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "source": "正式会员验收构建，合成打卡表；scripts/browser-membership.mjs",
+      "sha256": "72bd208467c2c2f14858bd49f44672b20bc00bc5eb487a138daf17982b7cecfa"
     }
   ],
   "errors": []

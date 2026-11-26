@@ -31,7 +31,6 @@ export function MonthlySessions({
   const byDay = new Map(
     results.map(/* 按员工和日期索引日结果，避免在月表每个格子重复全面查找。 */ (day) => [day.employee + '|' + day.date, day])
   )
-  const count = workspace.rules.mode === 'four' ? 2 : 1
   return (
     <ReportScroll className="monthly-scroll monthly-sessions">
       <table>
@@ -56,8 +55,9 @@ export function MonthlySessions({
           </tr>
         </thead>
         <tbody>
-          {employees.map(/* 转换 员工 中的每一项，生成一组页面元素。 */ (employee) => (
-            <Fragment key={employee.id}>
+          {employees.map(/* 转换 员工 中的每一项，生成一组页面元素。 */ (employee) => {
+            const count=byDay.get(employee.id+'|'+dates[0])?.sessions.length??1
+            return <Fragment key={employee.id}>
               {Array.from({ length: count }, /* 为当前月份的每一天生成对应列。 */ (_, index) => (
                 <tr
                   key={index}
@@ -125,7 +125,7 @@ export function MonthlySessions({
                 </tr>
               ))}
             </Fragment>
-          ))}
+          })}
         </tbody>
       </table>
     </ReportScroll>

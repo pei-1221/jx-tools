@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { PaidModule, Source } from '../../server/user-account/member-catalog'
 import { useAccount } from '../account/context'
-import { request } from '../account/client'
-import { currentSpace, reuseTemplates, sameSpace } from '../domain/local-project'
+import { claimReuse } from './claim-reuse'
+import { reuseTemplates } from '../domain/local-project'
 import { saveDownload } from '../project-ui/file-downloads'
 
 type FileResult = { bytes: Uint8Array; name: string }
@@ -29,32 +29,12 @@ export function ReusePanel<T>({module, batch, relatedBatch, sourceBytes, disable
     try { await operation() } catch (error) { if (active.current) setMessage(error instanceof Error ? error.message : '操作失败，请重试。') }
     finally { lock.current = false; if (active.current) setBusy(false) }
   }
-  /** 键由不可变来源、模块和当前批次组成，不含文件名、表头或业务行。 */
-  async function context() {
-    if (!user || !active.current || !sameSpace(space,await currentSpace())) throw Error('请在当前账号中重新打开任务。')
-    if (!sourceBytes?.byteLength) throw Error('未找到原始文件，请重新导入后领取。')
-    const fingerprint = await crypto.subtle.digest('SHA-256',Uint8Array.from(sourceBytes))
-    const hash = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([user.id,module,batch,relatedBatch?.(templates[selected]) ?? '',...new Uint8Array(fingerprint)])))
-    return { module, owner:user.id, task:Array.from(new Uint8Array(hash),value=>value.toString(16).padStart(2,'0')).join('') }
-  }
-  /** 开始时预占，文件生成后才取得回执；服务端重复收到领取也只结算一次。 */
+  /** 用项目与原始数据标识领取文件，服务端只结算首笔成功领取。 */
   async function download() {
-    const task = await context()
-    const start = await request<Receipt>('member-start',task)
-    const pulse = window.setInterval(()=>{ void request('member-renew',task).catch(()=>undefined) },30_000)
-    try {
-      const file = await prepare(templates[selected])
-      const blob = new Blob([Uint8Array.from(file.bytes)], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
-      if (!active.current || !sameSpace(space,await currentSpace())) throw Error('账号或当前工作表已切换。')
-      const result = await request<Receipt>('member-claim',task)
-      if (!active.current || !sameSpace(space,await currentSpace())) throw Error('账号或当前工作表已切换。')
-      saveDownload(blob,file.name)
-      setReceipt(result); setConfirm(false)
-      setMessage(start.settled ? '已重新导出，未重复扣次。' : result.source === 'member' ? '已领取，使用会员权益。' : '已领取，使用 1 次'+(result.source === 'trial'?'免费试用。':'次包。'))
-    } catch(error) {
-      await request('member-cancel',task).catch(() => undefined)
-      throw error
-    } finally { window.clearInterval(pulse) }
+    const {value:file,result,alreadySettled}=await claimReuse(module,batch,relatedBatch?.(templates[selected])??'',sourceBytes,space,()=>active.current,()=>prepare(templates[selected]))
+    saveDownload(new Blob([Uint8Array.from(file.bytes)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),file.name)
+    setReceipt(result);setConfirm(false)
+    setMessage(alreadySettled?'已重新导出，未重复扣次。':result.source==='member'?'已领取，使用会员权益。':'已领取，使用 1 次'+(result.source==='trial'?'免费试用。':'次包。'))
   }
   return <details className="member-reuse" open={location.search === '?reuse=1' || undefined}>
     <summary>{module === 'attendance' ? '跨月复用考勤规则' : '一键复用清洗步骤'}</summary>

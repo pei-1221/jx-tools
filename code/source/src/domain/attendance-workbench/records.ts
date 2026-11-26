@@ -1,3 +1,4 @@
+import { employeeWorkspace } from './roster.ts'
 import type { AttendanceWorkspace, Employee, Supplement } from './types.ts'
 import { validateScheduleRecord } from './day-schedule.ts'
 import { validateSupplements } from './rules.ts'
@@ -8,7 +9,7 @@ export function saveSupplement(
   employees: Employee[],
   month: string
 ): AttendanceWorkspace {
-  validateScheduleRecord(w, note)
+  validateScheduleRecord(employeeWorkspace(w,employees,note.employee,note.date), note)
   const before = w.supplements.find(/* 按记录编号定位修改前内容，供修改日志保留原值。 */ (n) => n.id === note.id)
   const supplements = before
     ? w.supplements.map(/* 编辑时替换同一编号的记录，保留其他员工的登记。 */ (n) => (n.id === note.id ? note : n))

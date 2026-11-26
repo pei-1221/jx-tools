@@ -81,7 +81,7 @@ export function SessionCards({
                 <span>{label}</span>
                 {onEditPunch && <button type="button" className="punch-edit-button" disabled={busy}
                   aria-label={`${session.label}${i === 0 ? '上班卡' : '下班卡'}修改`}
-                  onClick={/* 点击时，通知调用方执行 onEditPunch。 */ () => onEditPunch(workspace.rules.mode === 'two' ? (i === 0 ? 0 : 3) : index * 2 + i)}>修改</button>}
+                  onClick={/* 点击时，通知调用方执行 onEditPunch。 */ () => onEditPunch((day.dayRules??workspace.rules).mode === 'two' ? (i === 0 ? 0 : 3) : index * 2 + i)}>修改</button>}
                 <b>
                   {session.selected[i]
                     ? showTime(session.selected[i]!.seconds).replace(/:00$/, '')

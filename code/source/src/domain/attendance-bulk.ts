@@ -1,3 +1,4 @@
+import { employeeWorkspace } from './attendance-workbench/roster.ts'
 import type { AttendanceSaveContext } from './attendance-project.ts'
 import { attendanceConfirmation } from './attendance-workbench/attendance-confirmation.ts'
 import { dateText, timeText } from './attendance-data.ts'
@@ -312,9 +313,10 @@ export async function inspectBulk(
         ...(!legacy ? { confirmSchedule: true as const } : {}),
       }
       validateSupplements([note], source.employees, binding.month)
-      validateScheduleRecord(w, note)
+      const effective=employeeWorkspace(w,source.employees,note.employee,note.date)
+      validateScheduleRecord(effective, note)
       item.note = note
-      item.effect = scheduleChangeText(w, isRestDate(note.date, w.rules), note)
+      item.effect = scheduleChangeText(effective, isRestDate(note.date, effective.rules), note)
     } catch (c) {
       item.status = '错误'
       item.errors.push(c instanceof Error ? c.message : '无法读取该行。')

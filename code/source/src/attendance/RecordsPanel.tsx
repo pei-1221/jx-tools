@@ -1,3 +1,4 @@
+import { employeeWorkspace } from '../domain/attendance-workbench/roster'
 import { RecordTypeHelp } from './RecordTypeHelp'
 import { attendanceConfirmation } from '../domain/attendance-workbench/attendance-confirmation'
 import { SaveReceipt } from './SaveReceipt'
@@ -41,6 +42,7 @@ export function RecordsPanel({
   onNext?: () => void
   onChange: (w: AttendanceWorkspace) => Promise<void>
 }) {
+  const effective=employeeWorkspace(workspace,source.employees,employee,date)
   const typeId = useId()
   /** 为当前日期创建一份空白记录草稿。 */
   const blank = (): Supplement => ({
@@ -48,8 +50,8 @@ export function RecordsPanel({
     employee,
     date,
     type: '补卡',
-    start: workspace.rules.points[0].scheduled,
-    end: workspace.rules.points[0].scheduled,
+    start: effective.rules.points[0].scheduled,
+    end: effective.rules.points[0].scheduled,
     reason: '',
   })
   const [draft, setDraft] = useState<Supplement>(blank),
@@ -137,14 +139,14 @@ export function RecordsPanel({
                 const type = e.target.value as SupplementType
                 set({
                   type,
-                  start: type === '休息日确认' ? workspace.rules.points[0].scheduled : draft.start,
+                  start: type === '休息日确认' ? effective.rules.points[0].scheduled : draft.start,
                   end:
                     type === '补卡'
                       ? draft.start
                       : type === '休息日确认'
-                        ? workspace.rules.points[3].scheduled
+                        ? effective.rules.points[3].scheduled
                         : draft.end === draft.start
-                          ? workspace.rules.points[3].scheduled
+                          ? effective.rules.points[3].scheduled
                           : draft.end,
                 })
               }}
@@ -203,7 +205,7 @@ export function RecordsPanel({
           </label>
           {preview && <div className="record-adjustment-preview">
             <strong>{attendanceLabel(draft.type)}{` · ${draft.start}—${draft.end}`}</strong>
-            <p>{scheduleChangeText(workspace, isRestDate(date, workspace.rules), { ...draft, confirmSchedule: true })}</p>
+            <p>{scheduleChangeText(effective, isRestDate(date, effective.rules), { ...draft, confirmSchedule: true })}</p>
           </div>}
           <div className="button-row">
             <button type="submit">

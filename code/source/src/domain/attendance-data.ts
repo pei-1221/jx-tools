@@ -80,7 +80,7 @@ export function normalizeAttendance(data: DataVersion, mapping: AttendanceMappin
     throw new Error('请完整映射不同的员工、日期与时间列。')
   const rows: Cell[][] = [['员工号', '打卡时间']]
   const sourceRows: number[] = []
-  const members: { employee: string; date: string }[] = []
+  const members: { employee: string; date: string; row: number }[] = []
   const issues: DataIssue[] = []
   const seen = new Set<string>()
   const warnings: DataIssue[] = []
@@ -93,7 +93,7 @@ export function normalizeAttendance(data: DataVersion, mapping: AttendanceMappin
       if (!employee) throw new Error('员工标识为空')
       if (mapping.shape === 'daily') {
         const date = dateText(row[mapping.date], data.date1904)
-        members.push({ employee, date })
+        members.push({ employee, date, row:index })
         for (const column of [mapping.arrival, mapping.departure]) {
           const cell = row[column]
           if (cell === null || cell === '' || cell === undefined) continue
@@ -105,7 +105,7 @@ export function normalizeAttendance(data: DataVersion, mapping: AttendanceMappin
           mapping.date >= 0
             ? dateText(row[mapping.date], data.date1904) + ' ' + timeText(row[mapping.stamp])
             : stampText(row[mapping.stamp], data.date1904)
-        members.push({ employee, date: stamp.slice(0, 10) })
+        members.push({ employee, date: stamp.slice(0, 10), row:index })
         rows.push([employee, stamp])
         sourceRows.push(sourceRow)
       }

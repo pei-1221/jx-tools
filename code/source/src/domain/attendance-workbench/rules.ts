@@ -1,3 +1,4 @@
+import { validateRoster } from './roster.ts'
 import { validatePunchOverrides } from './punch-validation.ts'
 import { absenceTypes, statusLabels } from './types.ts'
 import type { AttendanceWorkspace, Rules, Supplement, Employee } from './types.ts'
@@ -131,6 +132,10 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
     !w.symbols
   )
     throw Error('考勤工作区结构无效。')
+  if (w.roster!==undefined) {
+    if(!w.roster || typeof w.roster.name!=='string')throw Error('考勤复用规则名称无效。')
+    validateRoster(w.roster.plan)
+  }
   // Draft times can be temporarily blank while typing; calculation validates semantics.
   if (
     (w.rules.lunch !== undefined && (!w.rules.lunch ||

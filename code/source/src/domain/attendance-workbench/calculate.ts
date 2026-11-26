@@ -1,3 +1,4 @@
+import { resolveSchedule } from './roster.ts'
 import { unusedPunchReason } from './unused-reason.ts'
 import { samePunch, validatePunchOverrides } from './punch-validation.ts'
 import type {
@@ -20,20 +21,19 @@ import type { Interval } from './time.ts'
 export function calculateWorkbench(
   source: AttendanceSource,
   month: string,
-  workspace: AttendanceWorkspace
+  projectWorkspace: AttendanceWorkspace
 ): DayResult[] {
   if (source.issues.length)
     throw Error('导入存在未解决问题，请先修正或确认年月后重新读取。')
   if (!source.employees.length) throw Error('未识别到本月员工，请检查数据源。')
+  const workspace=projectWorkspace
   validateRules(workspace.rules)
   validatePunchOverrides(workspace)
   const activeNotes = workspace.supplements.filter(/* 本次核算仅应用选定年月的补充登记。 */ (note) =>
     note.date.startsWith(month + '-')
   )
   validateSupplements(activeNotes, source.employees, month)
-  activeNotes.forEach(/* 计算前拒绝与班次冲突的确认安排。 */ (note) => validateScheduleRecord(workspace, note))
-  const r = workspace.rules, dates = monthDates(month)
-  const baseSegments = shiftSegments(workspace)
+  const dates = monthDates(month)
   const punches = [
     ...source.punches,
     ...activeNotes
@@ -64,6 +64,11 @@ export function calculateWorkbench(
         /* 其他员工或其他日期的登记不得参与当日计算。 */
         (n) => n.employee === employee.id && n.date === date
       )
+      const schedule = resolveSchedule(projectWorkspace,employee,date)
+      if(schedule.issue)throw Error(employee.name+' '+date+' · '+schedule.issue)
+      const r=schedule.rules, workspace=projectWorkspace.roster ? {...projectWorkspace,rules:r} : projectWorkspace
+      const baseSegments=shiftSegments(workspace)
+      notes.forEach(note=>validateScheduleRecord(workspace,note))
       const calendarRest = isRestDate(date, r)
       const active = workingIntervals(workspace, calendarRest, notes)
       const rest = !length(active)
@@ -321,6 +326,7 @@ export function calculateWorkbench(
         selected.filter(/* 剔除未匹配到卡点的排班节点。 */ (p): p is SourcePunch => !!p).map(/* 以原始证据编号判断哪些打卡已经采用。 */ (p) => p.id)
       )
       const result: DayResult = {
+        ...(workspace.roster ? {dayRules:r} : {}),
         employee: employee.id,
         date,
         rest,

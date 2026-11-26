@@ -1,5 +1,6 @@
 import type { AttendanceSource, AttendanceWorkspace, DayResult } from './types.ts'
 import { absenceTypes, leaveTypes } from './types.ts'
+import { resolveSchedule } from './roster.ts'
 import { isRestDate } from './calendar.ts'
 import { dayCountRows } from './day-counts.ts'
 import { shiftSegments, workSegments } from './day-schedule.ts'
@@ -13,7 +14,7 @@ const col = (key: string, label: string, help: string, extra: Partial<MetricColu
 const identity = [col('id', '工号', '源表员工工号。'), col('name', '姓名', '源表员工姓名。'), col('department', '部门', '源表员工部门。')]
 export const hourMetricColumns: MetricColumn[] = [
   ...identity,
-  col('expected', '应出勤(h)', '规则工作日天数×每天工作时长；具体日期设置优先，按规则排除午休，不受个人休假、休息或休息日出勤改变。'),
+  col('expected', '应出勤(h)', '逐日累加生效班次的计划工时；具体日期设置优先，按规则排除午休，不受个人休假、休息或休息日出勤改变。'),
   col('explanation', '说明', '列出一级分类合计与应出勤的差额及具体来源；相抵的增加与减少仍分别列出。不以差额倒推或补足真实工时。'),
   col('recognized', '认可工时(h)', '打卡记录工时＋因公外出，不含重复时段及另列的有据加班。', { tier: 1 }),
   col('worked', '打卡记录工时(h)', '工作日打卡认可＋休息日打卡认可；按已采用卡点覆盖的有效工作时段计算，保留真实时长。', { tier: 2, parent: 'recognized' }),
@@ -57,6 +58,7 @@ export type MetricReport = { columns: MetricColumn[]; rows: MetricValues[]; tota
 const span = (d: DayResult, types: readonly string[]): Interval[] => d.notes.filter(/* 保留满足“types包含类型”的记录。 */ n => types.includes(n.type)).map(/* 把符合指定类型的补充登记换算为可求交集的时间区间。 */ n => [seconds(n.start), seconds(n.end)])
 /** 把单日时段结果归入小时指标。 */
 export function dayHourMetrics(d: DayResult, w: AttendanceWorkspace) {
+  if(d.dayRules)w={...w,rules:d.dayRules}
   const calendarRest = isRestDate(d.date, w.rules)
   const duty = workSegments(w.rules)
   const expected = calendarRest ? 0 : length(duty)
@@ -88,12 +90,19 @@ export function dayHourMetrics(d: DayResult, w: AttendanceWorkspace) {
 }
 /** 按员工及日期汇总工时与天数指标。 */
 export function makeMetricReports(source: AttendanceSource, results: DayResult[], month: string, w: AttendanceWorkspace): { hourMetrics: MetricReport; dayMetrics: MetricReport } {
-  const expectedDays = monthDates(month).filter(/* 保留满足“不满足“isRestDate(d, w.rules)””的记录。 */ d => !isRestDate(d, w.rules)).length
-  const expectedHours = expectedDays * length(workSegments(w.rules))
   const hourRaw: MetricValues[] = []
   const dayRows: MetricValues[] = []
   for (const employee of source.employees) {
     const days = results.filter(/* 保留满足“员工等于员工的标识”的记录。 */ d => d.employee === employee.id)
+    const byDate = new Map(days.map(day => [day.date, day]))
+    let expectedHours = 0, expectedDays = 0
+    for (const date of monthDates(month)) {
+      const rules = byDate.get(date)?.dayRules ?? (w.roster ? resolveSchedule(w, employee, date).rules : w.rules)
+      if (!isRestDate(date, rules)) {
+        expectedDays++
+        expectedHours += length(workSegments(rules))
+      }
+    }
     const raw: MetricValues = { id: employee.id, name: employee.name, department: employee.department, expected: expectedHours }
     hourMetricColumns.filter(/* 保留满足“不满足“检查是否包含指定值””的记录。 */ c => !['id', 'name', 'department', 'expected', 'explanation'].includes(c.key)).forEach(/* 按指标定义初始化数值列，身份和说明列另行处理。 */ c => { raw[c.key] = 0 })
     const reasons: string[] = []

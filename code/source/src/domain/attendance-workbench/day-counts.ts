@@ -13,6 +13,7 @@ export const dayCountHeaders = [
 /** Each half-day gets at most one category; mixed time remains unallocated. */
 /** 逐半天归类出勤、休假、外出、旷工与休息；同一半天出现混合安排或证据不足时单列待确认。 */
 export function dayCountResult(day: DayResult, w: AttendanceWorkspace) {
+  if(day.dayRules)w={...w,rules:day.dayRules}
   const pending: number[] = []
   const counts = Array<number>(dayCountHeaders.length).fill(0)
   counts[0] = isRestDate(day.date, w.rules) ? 0 : 1

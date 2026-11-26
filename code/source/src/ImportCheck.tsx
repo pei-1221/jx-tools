@@ -14,6 +14,7 @@ import {
   restoreCleaningResult,
 } from './cleaning/project-actions'
 import { DataPreview } from './DataPreview'
+import { claimReuse } from './membership/claim-reuse'
 import { useAccount } from './account/context'
 import { useLocalProject } from './useLocalProject'
 import { attendanceExportName } from './domain/attendance-export'
@@ -91,6 +92,9 @@ export function ImportCheck({
       ? versionById(project, project.modules[tool].inputId)
       : undefined
   const inputSource = project && input ? sourceForVersion(project, input.id) : undefined
+  const activeAttendance=useRef<string | null>(null)
+  const claimIdentity=JSON.stringify([space.owner,tool,project?.id,project?.revision,input?.id])
+  useEffect(()=>{activeAttendance.current=claimIdentity;return ()=>{activeAttendance.current=null}},[claimIdentity])
   const inputFileName = inputSource?.fileName ?? ''
   const cleaningResult = project?.modules.cleaning.resultId
     ? versionById(project, project.modules.cleaning.resultId)
@@ -666,10 +670,8 @@ export function ImportCheck({
           )}
           {tool === 'attendance' && (
             <Attendance
-              reuseBatch={JSON.stringify([project.id,inputSource?.id,input.sheetName])}
-              sourceBytes={inputSource?.bytes ?? project.bytes}
               projectId={project.id}
-              key={input.id}
+              key={JSON.stringify([input.id,project.modules.attendance.config.month])}
               input={input}
               fileName={inputFileName}
               saving={saving}
@@ -713,20 +715,20 @@ export function ImportCheck({
                   )
                 )
               }
-              onCalculate={/* 响应 onCalculate，将相关变更放到同一笔项目更新中。 */ () =>
-                store.transact(/* 一并提交项目变更，把考勤数据和设置写回项目。 */ (current) =>
-                  persistAttendance(current, {
-                    ...current.modules.attendance,
-                    workbench:
-                      current.modules.attendance.workbench ??
-                      defaultWorkspace(isBlockSheet(input.rows)),
-                    calculated: true,
-                    choices: {},
-                  })
-                )
-              }
+              onCalculate={updated=>store.transact(current=>{
+                const attendance=current.modules.attendance
+                if(current.id!==project.id||current.revision!==project.revision||attendance.inputId!==input.id||attendance.config.month!==project.modules.attendance.config.month)
+                  throw Error('项目或考勤设置已变更，请重新预览后再核对。')
+                return persistAttendance(current,{...attendance,workbench:updated??attendance.workbench??defaultWorkspace(isBlockSheet(input.rows)),calculated:true,choices:{}})
+              })}
               onExport={/* 汇集用户勾选的报表，并按确认的名称导出。 */ async (sheets, draft, name) => {
-                await downloads.tables(sheets, attendanceExportName(name, project.modules.attendance.config.month, draft))
+                const month=project.modules.attendance.config.month
+                const filename=attendanceExportName(name,month,draft)
+                if(project.modules.attendance.workbench?.roster){
+                  const batch=JSON.stringify([JSON.stringify([project.id,inputSource?.id,input.sheetName]),month])
+                  const {value}=await claimReuse('attendance',batch,'',inputSource?.bytes??project.bytes,space,()=>activeAttendance.current===claimIdentity,()=>dataTask('exportTables',{tables:sheets}))
+                  saveDownload(new Blob([Uint8Array.from(value)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename)
+                }else await downloads.tables(sheets,filename)
                 window.dispatchEvent(new Event('jx-exported'))
               }}
               onClean={/* 响应 onClean，将目标工具绑定到指定数据版本后切换页面。 */ () => move('cleaning', input.id)}

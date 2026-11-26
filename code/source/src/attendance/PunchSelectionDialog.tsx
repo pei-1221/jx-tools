@@ -19,7 +19,7 @@ export type PunchSelectionProps = {
 }
 /** 打开打卡节点修改界面并检查是否有可用选择。 */
 export function PunchSelectionDialog(props: PunchSelectionProps) {
-  return props.day.rest && isRestDate(props.day.date, props.workspace.rules)
+  return props.day.rest && isRestDate(props.day.date, props.day.dayRules??props.workspace.rules)
     ? <RestDayPunchDialog {...props} /> : <ExistingPunchSelectionDialog {...props} />
 }
 /** 列出该节点可采用的原始卡点并处理选择。 */
@@ -38,7 +38,7 @@ function ExistingPunchSelectionDialog({ source, workspace, day, month, node, bus
   const stamp = (value: number) => showTime(value).replace(/:00$/, '')
   const label = node === 0 || node === 2 ? '上班卡' : '下班卡'
   const hasOverride = (workspace.punchOverrides ?? []).some(/* 匹配同一员工、日期下当前节点或旧模式遗留的人工选择。 */ (p) =>
-    p.employee === day.employee && p.date === day.date && (p.node === node || p.mode !== workspace.rules.mode))
+    p.employee === day.employee && p.date === day.date && (p.node === node || p.mode !== (day.dayRules??workspace.rules).mode))
   const preview = useMemo(/* 在临时工作区试算人工选卡，供保存前核对当天结果。 */ () => {
     if (!automatic && !selected) return { error: '请选择当天采用的卡点。' }
     try {

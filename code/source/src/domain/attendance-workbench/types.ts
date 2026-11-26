@@ -124,6 +124,7 @@ export type PunchAudit = {
   action: '选卡' | '恢复自动'
 }
 export type AttendanceWorkspace = {
+  roster?: { name: string; plan: import('./roster.ts').Roster }
   version: 1
   rules: Rules
   supplements: Supplement[]
@@ -149,6 +150,7 @@ export type SessionResult = {
   earlySeconds: number
 }
 export type DayResult = {
+  dayRules?: Rules
   sessions: SessionResult[]
   workingIntervals: [number, number][]
   employee: string
