@@ -1,49 +1,134 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
 import { Store } from '../server/store.ts'
 import { recordStore } from '../server/record-store.ts'
+import type { Balance, PaidModule } from '../server/user-account/member-catalog.ts'
 import { memberAction, grantPaidOrder } from '../server/user-account/membership.ts'
 import { defaultWorkspace } from '../src/domain/attendance-workbench/types.ts'
 import { groupedReports, cleaningTemplate, applyCleaningTemplate } from '../src/membership/reuse-data.ts'
 import type { DataVersion } from '../src/domain/project.ts'
 import type { Query } from '../src/cleaning/table-query.ts'
 
-void test('每模块试用、连续买次包、重复领取、失败释放和账号隔离',async()=>{
-  const db=new Store(':memory:'), store=recordStore(db), now=Date.UTC(2026,10,26)
-  const act=(action:string, module:string, key:string, owner='a')=>store.transaction(()=>memberAction(store,owner,now,action,module,key.repeat(64)))
-  try {
-    await act('member-start','cleaning','1')
-    await assert.rejects(act('member-start','attendance','2'),/当前付费任务/)
-    await act('member-cancel','cleaning','1')
-    await act('member-start','attendance','2')
-    const replies=await Promise.all([act('member-claim','attendance','2'),act('member-claim','attendance','2')])
-    assert.ok(replies.every(r=>'source' in r && r.source==='trial'))
-    await assert.rejects(act('member-start','attendance','3'),/试用已用完/)
-    const order={owner:'a',product:'attendance-pack',cents:1990} as const
-    await Promise.all([grantPaidOrder(store,'o1',order,now),grantPaidOrder(store,'o1',order,now)])
-    await grantPaidOrder(store,'o2',order,now)
-    await assert.rejects(grantPaidOrder(store,'o1',{...order,owner:'b'},now),/冲突/)
-    await act('member-start','attendance','3')
-    await act('member-claim','attendance','3')
-    assert.deepEqual(await act('membership','',''),{memberUntil:0,trial:{attendance:0,cleaning:1},packs:{attendance:5,cleaning:0}})
-    assert.deepEqual(await act('membership','','','b'),{memberUntil:0,trial:{attendance:1,cleaning:1},packs:{attendance:0,cleaning:0}})
-  } finally {db.close()}
+const day = 86_400_000
+const start = Date.parse('2027-01-31T18:00:00+08:00')
+
+/** 每个用例使用独立账号库，所有任务通过与账号服务相同的事务入口执行。 */
+function setupMembership(t: TestContext) {
+  const db = new Store(':memory:')
+  t.after(() => db.close())
+  const store = recordStore(db)
+  const balance = async (owner = 'a') => await memberAction(store, owner, start, 'membership') as Balance
+  const act = (action: string, module: PaidModule, key: string, time = start, owner = 'a') =>
+    store.transaction(() => memberAction(store, owner, time, action, module, key.repeat(64)))
+  return { store, balance, act }
+}
+
+void test('新账号每模块独立试用一次；取消释放，同笔并发领取只扣一次', async t => {
+  const { act, balance } = setupMembership(t)
+  await act('member-start', 'cleaning', '1')
+  await assert.rejects(act('member-start', 'attendance', '2'))
+  await act('member-cancel', 'cleaning', '1')
+  await act('member-start', 'attendance', '2')
+  const claims = await Promise.all([act('member-claim', 'attendance', '2'), act('member-claim', 'attendance', '2')])
+  assert.deepEqual(claims, [{ settled: true, source: 'trial' }, { settled: true, source: 'trial' }])
+  await assert.rejects(act('member-start', 'attendance', '3'))
+  assert.deepEqual((await balance()).trial, { attendance: 0, cleaning: 1 })
+  assert.deepEqual((await balance('b')).trial, { attendance: 1, cleaning: 1 })
 })
-void test('按北京时间月末或季末续费，领取优先用会员，到期后原次包可用',async()=>{
-  const db=new Store(':memory:'),store=recordStore(db),t=Date.parse('2027-01-31T18:00:00+08:00')
-  const id='a'.repeat(64), later=Date.parse('2027-05-28T18:00:00+08:00')
-  const act=(action:string,time=t,key=id)=>store.transaction(()=>memberAction(store,'a',time,action,'cleaning',key))
-  try {
-    await grantPaidOrder(store,'p',{owner:'a',product:'cleaning-pack',cents:1990},t)
-    await act('member-start'); await grantPaidOrder(store,'m',{owner:'a',product:'month',cents:4900},t)
-    assert.equal((await act('membership') as {memberUntil:number}).memberUntil,Date.parse('2027-02-28T18:00:00+08:00'))
-    assert.deepEqual(await act('member-claim'),{settled:true,source:'member'})
-    await grantPaidOrder(store,'q',{owner:'a',product:'quarter',cents:9900},t)
-    assert.deepEqual(await act('membership'),{memberUntil:later,trial:{attendance:1,cleaning:1},packs:{attendance:0,cleaning:3}})
-    await act('member-start',later,'b'.repeat(64));await act('member-claim',later,'b'.repeat(64))
-    assert.deepEqual(await act('member-start',later,'c'.repeat(64)),{settled:false,source:'pack'})
-  }finally{db.close()}
+
+void test('两种单模块月卡各自开通30天；多任务不扣试用或旧次包', async t => {
+  const { store, balance, act } = setupMembership(t)
+  await store.put('member-wallet', 'a', { memberUntil: 0, trial: { attendance: 1, cleaning: 0 }, packs: { attendance: 2, cleaning: 0 } })
+  const attendance = { owner: 'a', product: 'attendance-month', cents: 1990 } as const
+  await Promise.all([grantPaidOrder(store, 'same', attendance, start), grantPaidOrder(store, 'same', attendance, start)])
+  const wallet = await balance()
+  assert.equal(wallet.memberUntil, 0)
+  assert.deepEqual(wallet.moduleUntil, { attendance: start + 30 * day, cleaning: 0 })
+  assert.equal(new Date(wallet.moduleUntil.attendance).toISOString(), '2027-03-02T10:00:00.000Z')
+  for (const task of ['1', '2', '3', '4']) {
+    assert.deepEqual(await act('member-start', 'attendance', task), { settled: false, source: 'member' })
+    assert.deepEqual(await act('member-claim', 'attendance', task), { settled: true, source: 'member' })
+  }
+  await assert.rejects(act('member-start', 'cleaning', '5'))
+  assert.deepEqual((await balance()).trial, { attendance: 1, cleaning: 0 })
+  assert.deepEqual((await balance()).packs, { attendance: 2, cleaning: 0 })
+  await grantPaidOrder(store, 'clean', { ...attendance, product: 'cleaning-month' }, start + day)
+  assert.deepEqual((await balance()).moduleUntil, { attendance: start + 30 * day, cleaning: start + 31 * day })
+  assert.deepEqual(await act('member-start', 'cleaning', '5', start + day), { settled: false, source: 'member' })
+  await assert.rejects(grantPaidOrder(store, 'same', { ...attendance, owner: 'b' }, start))
+  await assert.rejects(grantPaidOrder(store, 'same', { ...attendance, product: 'cleaning-month' }, start))
+  await assert.rejects(grantPaidOrder(store, 'wrong-price', { ...attendance, cents: 1989 }, start))
+  assert.deepEqual((await balance('b')).moduleUntil, { attendance: 0, cleaning: 0 })
 })
+
+void test('同范围提前续卡顺延、过期后新购从实付时间起算；全站与单模块期限独立', async t => {
+  const { store, balance, act } = setupMembership(t)
+  const single = { owner: 'a', product: 'attendance-month', cents: 1990 } as const
+  await grantPaidOrder(store, 'a1', single, start)
+  await grantPaidOrder(store, 'a2', single, start + 3 * day)
+  assert.equal((await balance()).moduleUntil.attendance, start + 60 * day)
+  await grantPaidOrder(store, 'all1', { owner: 'a', product: 'month', cents: 4900 }, start + day)
+  assert.equal((await balance()).memberUntil, start + 31 * day)
+  for (const module of ['cleaning', 'attendance'] as const) {
+    await act('member-start', module, 'a', start + 2 * day)
+    assert.deepEqual(await act('member-claim', module, 'a', start + 2 * day), { settled: true, source: 'member' })
+  }
+  await grantPaidOrder(store, 'all2', { owner: 'a', product: 'quarter', cents: 9900 }, start + 2 * day)
+  assert.equal((await balance()).memberUntil, start + 121 * day)
+  assert.deepEqual((await balance()).moduleUntil, { attendance: start + 60 * day, cleaning: 0 })
+  await grantPaidOrder(store, 'a3', single, start + 70 * day)
+  assert.equal((await balance()).moduleUntil.attendance, start + 100 * day)
+  assert.equal((await balance()).memberUntil, start + 121 * day)
+  const end = start + 121 * day
+  await act('member-start', 'attendance', 'b', end - 1)
+  assert.deepEqual(await act('member-claim', 'attendance', 'b', end - 1), { settled: true, source: 'member' })
+  assert.deepEqual(await act('member-start', 'attendance', 'c', end), { settled: false, source: 'trial' })
+})
+
+void test('跨版本保留已有到期时间、试用和次包；历史订单重放不补发，新购次包拒绝', async t => {
+  const { store, balance, act } = setupMembership(t)
+  const end = start + 7 * day
+  const before = { memberUntil: end, trial: { attendance: 0, cleaning: 1 }, packs: { attendance: 2, cleaning: 3 } }
+  await store.put('member-wallet', 'a', before)
+  const historical = { owner: 'a', product: 'attendance-pack', cents: 1990 } as const
+  await store.put('member-grant', 'legacy', historical)
+  await grantPaidOrder(store, 'legacy', historical, start)
+  await assert.rejects(grantPaidOrder(store, 'legacy', { ...historical, owner: 'b' }, start))
+  await assert.rejects(grantPaidOrder(store, 'new-pack', historical, start))
+  const wallet = await balance()
+  assert.equal(wallet.memberUntil, end)
+  assert.deepEqual(wallet.moduleUntil, { attendance: 0, cleaning: 0 })
+  assert.deepEqual(wallet.trial, before.trial)
+  assert.deepEqual(wallet.packs, before.packs)
+  await act('member-start', 'attendance', '7', end - 1)
+  assert.deepEqual(await act('member-claim', 'attendance', '7', end - 1), { settled: true, source: 'member' })
+  await act('member-start', 'attendance', '8', end)
+  assert.deepEqual(await act('member-claim', 'attendance', '8', end), { settled: true, source: 'pack' })
+  assert.deepEqual((await balance()).packs, { attendance: 1, cleaning: 3 })
+  await act('member-start', 'cleaning', '9', end)
+  assert.deepEqual(await act('member-claim', 'cleaning', '9', end), { settled: true, source: 'trial' })
+})
+
+void test('预占后到期的会员任务领取失败，不隐式扣除试用，重试按可用权益领取', async t => {
+  const { store, act, balance } = setupMembership(t)
+  await grantPaidOrder(store, 'm', { owner: 'a', product: 'attendance-month', cents: 1990 }, start)
+  const end = start + 30 * day
+  assert.deepEqual(await act('member-start', 'attendance', 'b', end - 1), { settled: false, source: 'member' })
+  await assert.rejects(act('member-claim', 'attendance', 'b', end))
+  assert.equal((await balance()).trial.attendance, 1)
+  assert.deepEqual(await act('member-start', 'attendance', 'b', end), { settled: false, source: 'trial' })
+  assert.deepEqual(await act('member-claim', 'attendance', 'b', end), { settled: true, source: 'trial' })
+  assert.equal((await balance()).trial.attendance, 0)
+})
+
+void test('试用任务预占后开通会员，领取按当时的模块权益结算', async t => {
+  const { store, act, balance } = setupMembership(t)
+  assert.deepEqual(await act('member-start', 'attendance', 'a'), { settled: false, source: 'trial' })
+  await grantPaidOrder(store, 'm', { owner: 'a', product: 'attendance-month', cents: 1990 }, start + 1000)
+  assert.deepEqual(await act('member-claim', 'attendance', 'a', start + 2000), { settled: true, source: 'member' })
+  assert.equal((await balance()).trial.attendance, 1)
+})
+
 void test('考勤一批匹配多套规则，未匹配员工明确报错',()=>{
   const w=defaultWorkspace(false)
   const source={employees:[{id:'1',name:'甲',department:'仓库'},{id:'2',name:'乙',department:'办公室'}],punches:[],issues:[],layout:'mapped' as const,occupiedCells:0}
