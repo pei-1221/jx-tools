@@ -4,15 +4,17 @@ import { products, type Balance, type PaidModule, type ProductId, type Source } 
 
 type Hold = { module: PaidModule; task: string; source: Source; until: number; lease: number }
 type Wallet = Balance & { hold?: Hold }
-type StoredWallet = Omit<Wallet, 'moduleUntil'> & { moduleUntil?: Partial<Balance['moduleUntil']> }
-type Paid = { owner: string; product: ProductId | `${PaidModule}-pack`; cents: number }
+type StoredWallet = Omit<Wallet, 'moduleUntil'|'trial'|'packs'> & { moduleUntil?: Partial<Balance['moduleUntil']>; trial: Partial<Balance['trial']>; packs: Partial<Balance['packs']> }
+type Paid = { owner: string; product: ProductId | 'attendance-pack' | 'cleaning-pack'; cents: number }
 const day = 86_400_000
 
 /** 旧钱包沿用原到期时刻、试用和次包余额，未开通过的单模块期限为零。 */
 async function wallet(store: RecordStore, owner: string): Promise<Wallet> {
   const account = await store.get<StoredWallet>('member-wallet', owner) ??
     { memberUntil: 0, trial: { attendance: 1, cleaning: 1 }, packs: { attendance: 0, cleaning: 0 } }
-  return { ...account, moduleUntil: { attendance: 0, cleaning: 0, ...account.moduleUntil } }
+  return { ...account, moduleUntil: { attendance: 0, cleaning: 0, statistics: 0, ...account.moduleUntil },
+    trial: { attendance: 1, cleaning: 1, statistics: 1, ...account.trial },
+    packs: { attendance: 0, cleaning: 0, statistics: 0, ...account.packs } }
 }
 /** 仅供后续已验签、已核单的服务端支付适配器调用。订单与发放在同一事务提交。 */
 export function grantPaidOrder(store: RecordStore, order: string, paid: Paid, now: number) {
@@ -41,7 +43,7 @@ export async function memberAction(store: RecordStore, owner: string, now: numbe
   if (action === 'membership') return {
     memberUntil: account.memberUntil, moduleUntil: account.moduleUntil, trial: account.trial, packs: account.packs,
   }
-  if ((module !== 'attendance' && module !== 'cleaning') || typeof task !== 'string' || !/^[a-f0-9]{64}$/.test(task))
+  if ((module !== 'attendance' && module !== 'cleaning' && module !== 'statistics') || typeof task !== 'string' || !/^[a-f0-9]{64}$/.test(task))
     throw new AccountError(400, '任务或模块无效。')
   const receiptKey = [owner, module, task].join('.')
   const settled = await store.get<{source: Source}>('member-receipt', receiptKey)

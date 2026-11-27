@@ -10,6 +10,7 @@ import './membership.css'
 const features: Record<PaidModule, string> = {
   attendance: '保存并复用排班规则',
   cleaning: '保存并复用清洗步骤',
+  statistics: '复用报表模板及批量生成报表',
 }
 const modules = Object.keys(moduleNames) as PaidModule[]
 const scope = modules.map(key => moduleNames[key]).join('、')
@@ -55,7 +56,7 @@ export function MembershipPage() {
   ].filter(plan => plan.until > Date.now()) : []
   return <section className="site-page jx-membership" aria-labelledby="membership-title">
     <h1 id="membership-title">会员套餐</h1>
-    <div className="member-trial"><div><strong>新账号免费试用</strong><span>考勤、数据清洗各 1 次</span></div>
+    <div className="member-trial"><div><strong>新账号免费试用</strong><span>{scope}各 1 次</span></div>
       <button type="button" className="member-link" onClick={() => setDialog('trial')}>去试用 →</button></div>
     {balance && <p className="member-balance">
       我的权益 {active.length ? active.map(plan => plan.name + '有效至 ' + expiryTime.format(plan.until)).join(' · ') + '（北京时间）' : '当前无有效会员'}

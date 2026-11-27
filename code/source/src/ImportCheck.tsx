@@ -1,3 +1,4 @@
+import {StatisticsWorkbench} from './statistics/Workbench'
 import { confirmAttendanceAction } from './attendance/attendanceWindows'
 import { formulaPolicy, sumPolicy } from './cleaning/restore-sums'
 import { useEffect, useRef, useState } from 'react'
@@ -649,7 +650,14 @@ export function ImportCheck({
               }}
             })}
             onExport={/* 按当前工作表及日期格式导出清洗结果。 */ (rows,format,dates) => downloadRows(rows,input.sheetName,'jx-cleaning.xlsx',format,dates)} />}
-          {(tool === 'statistics' || tool === 'chart') && (
+          {tool==='statistics' && <StatisticsWorkbench key={JSON.stringify([project.id,input.id,space.owner])} input={input} fileName={inputFileName} state={project.modules.statistics} busy={busy || !!saving}
+            save={(report,grid)=>store.edit(current=>{
+              const config={group:String(report.rows[0]),amount:report.amount<0?'':String(report.amount),report}
+              const result=grid.length?resultVersion(input,'statistics',grid,'statistics',config,'报表汇总'):undefined
+              return {...current,lastTool:'statistics',versions:result?[...current.versions,result]:current.versions,
+                modules:{...current.modules,statistics:{inputId:input.id,config,resultId:result?.id}}}
+            })} onExport={(rows,format,formats)=>downloadRows(rows,'统计结果','数据统计.xlsx',format,formats)} />}
+          {tool === 'chart' && (
             <Statistics
               view={tool}
               input={input}

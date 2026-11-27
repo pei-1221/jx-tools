@@ -1,10 +1,10 @@
 import type { Cell } from './spreadsheet'
 
-type Decimal = { units: bigint; places: number }
+export type Decimal = { units: bigint; places: number }
 type Group = { amount: Decimal; count: number }
 
 /** 将金额文本拆成大整数与小数位数，供精确求和，同时拒绝非数值及超界指数。 */
-function decimal(value: Cell | undefined): Decimal | undefined {
+export function decimal(value: Cell | undefined): Decimal | undefined {
   const text = typeof value === 'number' || typeof value === 'string' ? String(value).trim() : ''
   const match = /^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:e([+-]?\d+))?$/i.exec(text)
   if (!match || !Number.isFinite(Number(text))) return
@@ -15,7 +15,7 @@ function decimal(value: Cell | undefined): Decimal | undefined {
 }
 
 /** 先对齐小数位再做整数加法，避免金额分组内出现浮点累计误差。 */
-function add(left: Decimal, right: Decimal): Decimal {
+export function add(left: Decimal, right: Decimal): Decimal {
   const places = Math.max(left.places, right.places)
   return {
     units: left.units * 10n ** BigInt(places - left.places) + right.units * 10n ** BigInt(places - right.places),
@@ -24,7 +24,7 @@ function add(left: Decimal, right: Decimal): Decimal {
 }
 
 /** 按 Excel 的十五位有效数字试算往返，精度会变化的金额拒绝导出。 */
-function exportableAmount({ units, places }: Decimal): number {
+export function exportableAmount({ units, places }: Decimal): number {
   const value = Number(`${units}e${-places}`)
   const roundTrip = decimal(value.toPrecision(15))
   if (!roundTrip || add({ units: -units, places }, roundTrip).units !== 0n) {

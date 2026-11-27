@@ -37,7 +37,7 @@ createServer((req,res) => {
   console.error(error.code === 'EADDRINUSE' ? '端口 ' + port + ' 已被占用。请先关闭已打开的验收窗口，再重新启动。' : '本机服务启动失败：' + error.message)
   process.exitCode = 1
 }).listen(port,'127.0.0.1', () => {
-  const url = origin + '/#/cleaning'
+  const url = origin + (process.argv.includes('--statistics') ? '/#/statistics' : '/#/cleaning')
   console.log('本机验收：',url,'  使用 a@example.test 或 b@example.test。验证码显示在此窗口。')
   // 核实服务已监听后再打开浏览器；终端保留地址，方便手动打开。
   if (process.platform === 'win32' && process.argv[5] === '--open-browser' && process.env.SystemRoot) {

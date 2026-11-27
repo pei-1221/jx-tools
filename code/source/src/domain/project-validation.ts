@@ -1,3 +1,4 @@
+import {validateConfig} from '../statistics/config.ts'
 import { validateQueryPlan } from '../cleaning/table-query.ts'
 import { validateCleaningSteps } from '../cleaning/validation.ts'
 import { validateWorkspace } from './attendance-workbench/rules.ts'
@@ -266,10 +267,12 @@ export function validateProject(value: unknown): asserts value is ProjectSnapsho
       /** 检查列索引是否落在可用范围。 */
       const validColumn = (value: unknown) =>
         value === '' || (typeof value === 'string' && /^\d+$/.test(value) && Number(value) < width)
+      const advanced=tool==='statistics' && config.report!==undefined
+      if(advanced)validateConfig(config.report,width)
       if (
         !validColumn(config.group) ||
         !validColumn(config.amount) ||
-        (state.resultId !== undefined &&
+        (state.resultId !== undefined && !advanced &&
           (config.group === '' || config.amount === '' || config.group === config.amount))
       ) {
         throw new Error('统计字段配置无效。')
