@@ -1,5 +1,9 @@
 # Work / Codex 代码交接
 
+## 考勤排班设置 · 2026-11-27
+
+PR #22 已交付 Windows 验收包，11 月 28 日从 Windows 启动、分段排休报表及跨月方案验收继续。[考勤排班设置交接](records/ATTENDANCE-ROSTER-HANDOFF-2026-11-27.md)
+
 ## Windows 第 24 版整包验收 · 2026-11-27
 
 负责人已确认第 24 版 Windows 整包验收通过，对应代码已合入 `main`。全项目 361 项测试通过，考勤导出已用 Excel 文件复核。整包范围、人工核算示例、重建命令和校验值见[第 24 版项目交接](records/PROJECT-HANDOFF-2026-11-27.md)。
