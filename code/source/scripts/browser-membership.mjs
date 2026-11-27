@@ -26,18 +26,38 @@ try {
   const button=(name,root=page)=>root.getByRole('button',{name,exact:true})
   const trial=page.getByRole('dialog')
   await page.goto(origin+'/#/services')
-  await page.getByRole('heading',{name:'会员与次包'}).waitFor()
-  for(const width of [1440,390]){
-    await page.setViewportSize({width,height:900})
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth))
-    await button('数据清洗').click()
-    await button('购买数据清洗次包').click()
-    await trial.getByText('数据清洗专用 · 3 次 · 长期有效').waitFor()
-    await trial.getByText('收款暂未开放。').waitFor()
-    await button('返回',trial).click()
-    for(const [name,price] of [['购买月卡','¥49'],['购买季卡','¥99']]){
-      await button(name).click();await trial.getByText(price,{exact:true}).waitFor();await button('返回',trial).click()
+  await page.getByRole('heading',{name:'会员套餐'}).waitFor()
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({width, height:900})
+    for (const [name, price, days, module] of [
+      ['考勤月卡', '¥19.90', 30, '考勤'], ['数据清洗月卡', '¥19.90', 30, '数据清洗'],
+      ['全模块月卡', '¥49.00', 30], ['全模块季卡', '¥99.00', 90],
+    ]) {
+      if (module) await button(module).click()
+      await button('购买'+name).click()
+      const order = page.getByRole('dialog', {name:'确认订单'})
+      const consent = order.getByRole('checkbox'), confirm = button('确认购买',order)
+      await order.getByRole('heading',{name,exact:true}).waitFor()
+      assert.equal(await order.locator('.order-price').textContent(), price)
+      await order.getByText('自开通起 '+days+' 天 · 手动续费').waitFor()
+      assert.equal(await consent.isChecked(),false)
+      assert.ok(await confirm.isDisabled())
+      for (const notice of ['会员服务协议','退款须知']) {
+        await button('《'+notice+'》',order).click()
+        await button('返回购买',page.getByRole('dialog',{name:notice})).click()
+        assert.equal(await consent.isChecked(),false)
+      }
+      await consent.check()
+      await button('《退款须知》',order).click()
+      await page.keyboard.press('Escape')
+      assert.ok(await consent.isChecked())
+      assert.ok(await order.evaluate(el=>el.scrollWidth<=el.clientWidth))
+      await confirm.click()
+      await order.getByText('购买流程演示完成，未产生订单或扣款。').waitFor()
+      assert.ok(await confirm.isDisabled())
+      await button('取消',order).click()
     }
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth))
   }
   await page.setViewportSize({width:1440,height:900})
   await page.getByRole('button',{name:/去试用/}).click()
