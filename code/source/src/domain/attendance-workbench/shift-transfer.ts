@@ -3,7 +3,10 @@ import { setCalendarDate } from './calendar.ts'
 import type { Rules, Employee, ShiftPoint } from './types.ts'
 
 export type TransferPart = { span: Interval; units: number }
-export type TransferForm = { from: string; to: string; whole: boolean; start: string; end: string; newStart: string; newEnd: string }
+export type TransferBand = { start: string; end: string; newStart: string; newEnd: string }
+export type TransferGroupForm = { from: string; to: string; whole: boolean; bands: TransferBand[] }
+/** v21 只保存首个时段；新版同时保存各时段的对应关系，成员的实际区间仍供报表计算。 */
+export type TransferForm = TransferBand & { from: string; to: string; whole: boolean; bands?: TransferBand[] }
 export type ShiftTransfer = TransferForm & { id: string; members: { id: string; out: TransferPart[]; add: TransferPart[] }[] }
 export type TransferSchedule = { rules: Rules; rest: boolean; issue?: string; segments?: {kind:string;start:string;end:string}[] }
 export const timeLabel=(n:number)=>showTime(n).replace(/:00$/,'').padEnd(5,'0')
@@ -26,29 +29,115 @@ function cut(parts:TransferPart[],out:TransferPart[]){return parts.flatMap(p=>su
 function clash(parts:TransferPart[],incoming:TransferPart[]){return parts.some(p=>incoming.some(s=>length([intersect(s.span,p.span)])>0))}
 function range(a:string,b:string):Interval{if(!a||!b)throw Error('请填全上班时间和下班时间。');const span:Interval=[seconds(a),seconds(b)];if(span[1]<=span[0])throw Error('下班时间须晚于上班时间。');return span}
 
-/** 每名员工取自己的班次，全部验证通过后才生成成对的调整。 */
-export function planTransfer(form:TransferForm,employees:Employee[],resolve:(e:Employee,d:string)=>TransferSchedule,id:string):ShiftTransfer {
-  if(!employees.length)throw Error('请选择适用员工。')
-  if(!validDate(form.from)||!validDate(form.to)||form.from.slice(0,7)!==form.to.slice(0,7))throw Error('请选择本月的两个日期。')
-  if(form.from===form.to)throw Error('原排班和调整后的日期须不同。')
-  const source=form.whole?null:range(form.start,form.end),target=form.whole?null:range(form.newStart,form.newEnd)
-  const members=employees.map(e=>{
-    const old=resolve(e,form.from),next=resolve(e,form.to)
-    if(old.issue||next.issue)throw Error(e.name+' · '+(old.issue||next.issue))
-    const parts=scheduledParts(old),dest=scheduledParts(next)
-    if(!parts.length)throw Error(e.name+' · '+form.from+' 没有可调出的班次。')
-    let out=parts,add=parts
-    if(source&&target){
-      out=parts.map(s=>({s,portion:intersect(s.span,source)})).filter(x=>length([x.portion])).map(x=>clip(x.s,x.portion))
-      if(!out.length||out[0].span[0]!==source[0]||out.at(-1)!.span[1]!==source[1])throw Error(e.name+' · '+form.from+' 调出时间超出原排班。')
-      if(out.length>1&&length([target])!==length([source]))throw Error('选中的原班包含多个时段，请分别调整各段的时长。')
-      const offset=target[0]-source[0]
-      add=out.map(s=>({units:s.units,span:out.length===1?target:[s.span[0]+offset,s.span[1]+offset]}))
-    }
-    if((form.whole&&dest.length)||clash(dest,add))throw Error(e.name+' · '+form.to+' 已有排班 '+dest.map(spanLabel).join('、')+'。')
-    return {id:e.id,out,add}
+type TransferResolver = (employee: Employee, date: string) => TransferSchedule
+type BandIntervals = { source: Interval; target: Interval }
+export type TransferGroupPreview = { transfer?: ShiftTransfer; error?: string; incomplete: boolean }
+
+/** 复制编辑用的时段，兼容 v21 项目及仅包含一个时段的旧调班。 */
+export function getTransferBands(form: TransferForm): TransferBand[] {
+  if (form.whole) return []
+  const bands = form.bands ?? [form]
+  return bands.map(({start, end, newStart, newEnd}) => ({start, end, newStart, newEnd}))
+}
+
+/** 分别检查同一组的调出和调入区间；允许两行相邻。 */
+function bandIntervals(bands: TransferBand[]): BandIntervals[] {
+  if (!Array.isArray(bands) || !bands.length) throw Error('请至少填写一个调班时段。')
+  const pairs = bands.map(band => ({
+    source: range(band.start, band.end),
+    target: range(band.newStart, band.newEnd),
+  }))
+  for (const key of ['source', 'target'] as const) {
+    const spans = pairs.map(pair => pair[key]).sort((x, y) => x[0] - y[0])
+    if (spans.some((span, i) => i > 0 && span[0] < spans[i-1][1]))
+      throw Error((key === 'source' ? '调出' : '调入') + '时段重叠，请调整本组时间。')
+  }
+  return pairs
+}
+
+/** 保留每个有效班段及其应出勤天数份额。跨午休的等长移动保留午休。 */
+function moveBand(parts: TransferPart[], {source, target}: BandIntervals) {
+  const out = parts.flatMap(part => {
+    const span = intersect(part.span, source)
+    return span[0] < span[1] ? [clip(part, span)] : []
   })
-  return {...form,id,members}
+  if (!out.length || out[0].span[0] !== source[0] || out.at(-1)!.span[1] !== source[1])
+    throw Error('调出时间超出原排班。')
+  if (out.length > 1 && length([target]) !== length([source]))
+    throw Error('选中的原班包含多个时段，请分别调整各段的时长。')
+  const offset = target[0] - source[0]
+  const add = out.map((part): TransferPart => ({
+    units: part.units,
+    span: out.length === 1 ? target : [part.span[0] + offset, part.span[1] + offset],
+  }))
+  return {out, add}
+}
+
+/** 每名员工取自己的班次，全部验证通过后才生成一组双日调整。 */
+export function planTransfer(form: TransferForm, employees: Employee[], resolve: TransferResolver, id: string): ShiftTransfer {
+  if (!employees.length) throw Error('请选择适用员工。')
+  if (!validDate(form.from) || !validDate(form.to) || form.from.slice(0,7) !== form.to.slice(0,7)) throw Error('请选择本月的两个日期。')
+  if (form.from === form.to) throw Error('调出日期和调入日期须不同。')
+  const bands = getTransferBands(form)
+  const intervals = form.whole ? [] : bandIntervals(bands)
+  const members = employees.map(employee => {
+    const from = resolve(employee, form.from), to = resolve(employee, form.to)
+    if (from.issue || to.issue) throw Error(employee.name + ' · ' + (from.issue || to.issue))
+    const parts = scheduledParts(from), destination = scheduledParts(to)
+    if (!parts.length) throw Error(employee.name + ' · ' + form.from + ' 没有可调出的班次。')
+    let out = parts, add = parts
+    if (!form.whole) {
+      try {
+        const moves = intervals.map(band => moveBand(parts, band))
+        out = moves.flatMap(move => move.out).sort((a,b) => a.span[0] - b.span[0])
+        add = moves.flatMap(move => move.add).sort((a,b) => a.span[0] - b.span[0])
+      } catch (cause) {
+        throw Error(employee.name + ' · ' + form.from + ' · ' + (cause instanceof Error ? cause.message : '调出时段无效。'), {cause})
+      }
+    }
+    if ((form.whole && destination.length) || clash(destination, add))
+      throw Error(employee.name + ' · ' + form.to + ' 已有排班 ' + destination.map(spanLabel).join('、') + '。')
+    return {id:employee.id, out, add}
+  })
+  return {...form, bands, id, members}
+}
+
+/** 新组不允许再搬移其他组占用的员工时段，保证组可独立撤销。 */
+function reserveTransfer(transfer: ShiftTransfer, occupied: Map<string,TransferPart[]>, names?: Map<string,string>) {
+  const reservations: { key: string; parts: TransferPart[] }[] = []
+  for (const member of transfer.members) {
+    for (const [date, parts] of [[transfer.from, member.out], [transfer.to, member.add]] as const) {
+      const key = JSON.stringify([member.id, date])
+      if (names && clash(occupied.get(key) ?? [], parts))
+        throw Error((names.get(member.id) ?? member.id) + ' · ' + date + ' 的时段与另一组调班重叠。')
+      reservations.push({key, parts})
+    }
+  }
+  for (const {key, parts} of reservations) occupied.set(key, [...(occupied.get(key) ?? []), ...parts])
+}
+
+/** 一次预览所有组，错误保留在对应该组。正式保存须整批 ready 后分配永久编号。 */
+export function previewTransferGroups(forms: TransferGroupForm[], employees: Employee[], resolve: TransferResolver, month: string, existing: ShiftTransfer[] = []) {
+  const occupied = new Map<string,TransferPart[]>()
+  const names = new Map(employees.map(employee => [employee.id, employee.name]))
+  for (const record of existing) reserveTransfer(record, occupied)
+  const groups = forms.map((form, i): TransferGroupPreview => {
+    const {from,to,whole,bands} = form
+    const incomplete = !from || !to || (!whole && (!bands.length || bands.some(b => !b.start || !b.end || !b.newStart || !b.newEnd)))
+    if ((from && from.slice(0,7) !== month) || (to && to.slice(0,7) !== month))
+      return {incomplete, error:'请选择当前考勤月份内的日期。'}
+    if (from && from === to) return {incomplete, error:'调出日期和调入日期须不同。'}
+    if (incomplete || !employees.length) return {incomplete:true}
+    try {
+      const first = whole ? {start:'', end:'', newStart:'', newEnd:''} : bands[0]
+      const transfer = planTransfer({...form,...first}, employees, resolve, 'preview-' + i)
+      reserveTransfer(transfer, occupied, names)
+      return {incomplete:false, transfer}
+    } catch (cause) {
+      return {incomplete:false, error:cause instanceof Error ? cause.message : '调班安排无效。'}
+    }
+  })
+  return {groups, ready:groups.length > 0 && groups.every(group => !!group.transfer)}
 }
 /** 保留每段的来源权重，跨时长移动只改变计划工时。 */
 export function transferPartsOnDate(base:TransferPart[],list:ShiftTransfer[],employee:string,date:string){
@@ -74,6 +163,11 @@ export function validateTransfers(list:ShiftTransfer[]|undefined){
   for(const r of list){
     if(!r||!r.id||ids.has(r.id)||typeof r.whole!=='boolean'||!validDate(r.from)||!validDate(r.to)||r.from===r.to||r.from.slice(0,7)!==r.to.slice(0,7)||!Array.isArray(r.members)||!r.members.length)throw Error('临时调班日期或编号无效。')
     ids.add(r.id)
+    if (r.bands !== undefined) {
+      if (!Array.isArray(r.bands) || r.bands.some(b => !b || [b.start,b.end,b.newStart,b.newEnd].some(t => typeof t !== 'string')))
+        throw Error('临时调班时段格式无效。')
+      if (!r.whole) bandIntervals(r.bands)
+    }
     const staff=new Set<string>()
     for(const m of r.members){
       if(!m||!m.id||staff.has(m.id))throw Error('临时调班员工无效。')
@@ -89,7 +183,15 @@ export function validateTransfers(list:ShiftTransfer[]|undefined){
 }
 const asClock=(s:number)=>showTime(Math.max(0,Math.min(86399,Math.round(s))))
 /** 将取卡窗口随边界平移，整班采用原模式；单段使用一对上下班卡。 */
-export function rulesForParts(base:Rules,parts:TransferPart[],date:string):Rules{
+export function rulesForParts(base:Rules,rawParts:TransferPart[],date:string):Rules{
+  // 连在一起的两段实际是一段连续出勤。保留两段的天数总额，交界处免收额外打卡。
+  const parts: TransferPart[] = []
+  for (const part of rawParts) {
+    const prior = parts.at(-1)
+    if (prior && prior.span[1] === part.span[0])
+      parts[parts.length - 1] = {span:[prior.span[0], part.span[1]], units:prior.units + part.units}
+    else parts.push(part)
+  }
   const r=setCalendarDate(base,date,!parts.length)
   if(!parts.length)return {...r,transferParts:[]}
   const first=parts[0].span[0],last=parts.at(-1)!.span[1]

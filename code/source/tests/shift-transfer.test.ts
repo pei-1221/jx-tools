@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { defaultWorkspace, type AttendanceSource, type AttendanceWorkspace } from '../src/domain/attendance-workbench/types.ts'
 import { resolveSchedule, templateRoster, validateRoster } from '../src/domain/attendance-workbench/roster.ts'
 import { calculateWorkbench } from '../src/domain/attendance-workbench/calculate.ts'
-import { planTransfer, type TransferForm } from '../src/domain/attendance-workbench/shift-transfer.ts'
+import { planTransfer, previewTransferGroups, getTransferBands, scheduledParts, type TransferForm, type TransferGroupForm } from '../src/domain/attendance-workbench/shift-transfer.ts'
 import { makeMetricReports } from '../src/domain/attendance-workbench/report-metrics.ts'
 import { dayCountResult } from '../src/domain/attendance-workbench/day-counts.ts'
 
@@ -59,4 +59,89 @@ void test('同月包含单段和三段时，导出明细的所有行与列头对
   assert.ok(detailRows.length > 1)
   assert.ok(detailRows.every(row=>row.length === detailRows[0].length))
   assert.ok(monthlyRows.length >= 4)
+})
+
+const morning = {start:'09:00',end:'11:00',newStart:'14:00',newEnd:'16:00'}
+const afternoon = {start:'14:00',end:'17:00',newStart:'09:00',newEnd:'12:00'}
+const specific:TransferGroupForm={from,to,whole:false,bands:[afternoon,morning]}
+const whole:TransferGroupForm={from:'2026-10-09',to:'2026-10-10',whole:true,bands:[]}
+const other={id:'02',name:'李四',department:'财务部'}
+
+void test('整班和多时段一次预览，按人保留有效区间和表单顺序，各组独立撤销',()=>{
+  const w:AttendanceWorkspace=project()
+  const resolver=(p:typeof employee,d:string)=>resolveSchedule(w,p,d)
+  const result=previewTransferGroups([whole,specific],[employee,other],resolver,'2026-10')
+  assert.equal(result.ready,true)
+  const [first,second]=result.groups.map((row,index)=>({...row.transfer!,id:'saved-'+index}))
+  assert.equal(second.members.length,2)
+  assert.deepEqual(second.members[0].out.map(p=>p.span),[[9*3600,11*3600],[14*3600,17*3600]])
+  assert.deepEqual(second.members[1].add.map(p=>p.span),[[9*3600,12*3600],[14*3600,16*3600]])
+  assert.deepEqual(getTransferBands(second),[afternoon,morning])
+  assert.deepEqual(getTransferBands(first),[])
+  w.roster!.plan.transfers=[first,second]
+  validateRoster(JSON.parse(JSON.stringify(w.roster!.plan)))
+  const remaining=scheduledParts(resolver(employee,from))
+  assert.deepEqual(remaining.map(p=>p.span),[[11*3600,12*3600],[17*3600,18*3600]])
+  w.roster!.plan.transfers=[second]
+  assert.equal(resolver(other,whole.to).rest,true)
+  assert.deepEqual(scheduledParts(resolver(employee,from)),remaining)
+})
+
+void test('重叠在同组与跨组均定位；多人中任一冲突不产生部分员工记录',()=>{
+  const w:AttendanceWorkspace=project(),resolve=(p:typeof employee,d:string)=>resolveSchedule(w,p,d)
+  const one={...specific,bands:[morning]}
+  const sameSource={...specific,bands:[morning,{...afternoon,start:'10:00'}]}
+  const sameTarget={...specific,bands:[morning,{...afternoon,newEnd:'15:00'}]}
+  for(const [form,error] of [[sameSource,/调出时段重叠/],[sameTarget,/调入时段重叠/]] as const){
+    const preview=previewTransferGroups([form],[employee],resolve,'2026-10')
+    assert.match(preview.groups[0].error!,error)
+    assert.equal(preview.ready,false)
+  }
+  const preview=previewTransferGroups([one,{...one,to:'2026-10-31'}],[employee,other],resolve,'2026-10')
+  assert.match(preview.groups[1].error!,/张三.*与另一组调班重叠/)
+  assert.equal(preview.ready,false)
+  w.roster!.plan.adjustments.push({by:'employee',value:other.id,period:'date',when:to,start:'09:00'})
+  const two=previewTransferGroups([one],[employee,other],resolve,'2026-10')
+  assert.match(two.groups[0].error!,/李四/)
+  assert.equal(two.groups[0].transfer,undefined)
+})
+
+void test('未填、跨月、旧项目及独立保存后再编辑',()=>{
+  const w:AttendanceWorkspace=project(),resolve=(p:typeof employee,d:string)=>resolveSchedule(w,p,d)
+  let p=previewTransferGroups([{...whole,to:''},specific],[employee],resolve,'2026-10')
+  assert.equal(p.ready,false);assert.equal(p.groups[0].incomplete,true);assert.ok(p.groups[1].transfer)
+  p=previewTransferGroups([{...whole,to:'2026-11-10'}],[employee],resolve,'2026-10')
+  assert.match(p.groups[0].error!,/当前考勤月份/)
+  const legacy=planTransfer({...morning,from,to,whole:false},[employee],resolve,'v21')
+  delete legacy.bands
+  assert.deepEqual(getTransferBands(legacy),[morning])
+  w.roster!.plan.transfers=[legacy]
+  validateRoster(JSON.parse(JSON.stringify(w.roster!.plan)))
+  const chained:TransferGroupForm={from:to,to:'2026-10-31',whole:true,bands:[]}
+  p=previewTransferGroups([chained],[employee],resolve,'2026-10',[legacy])
+  assert.match(p.groups[0].error!,/另一组调班重叠/)
+  w.roster!.plan.transfers=[]
+  const updated=previewTransferGroups([specific],[employee],resolve,'2026-10').groups[0].transfer!
+  assert.deepEqual(getTransferBands(updated),[afternoon,morning])
+})
+
+void test('同对日期移动两个不连续时段，真实卡点按剩余区间和目标区间计算',()=>{
+  const {w,days,source,pair,reports}=fixture({bands:[morning,afternoon]},[11,12,17,18],[9,12,14,16])
+  assert.deepEqual(pair.map(d=>[d.expectedSeconds,d.workedSeconds,d.pending]),[[7200,7200,false],[18000,18000,false]])
+  assert.equal(reports.hourMetrics.rows[0].expected,182)
+  assert.equal(reports.dayMetrics.rows[0].expected,26)
+  const {detailRows}=makeAttendanceReports(source,days,'2026-10',w)
+  assert.ok(detailRows.every(row=>row.length===detailRows[0].length))
+})
+
+void test('相邻调入时段合并取卡，不要求在连续出勤的中间重复打卡',()=>{
+  const bands=[
+    {...morning,newStart:'09:00',newEnd:'11:00'},
+    {...afternoon,newStart:'11:00',newEnd:'14:00'},
+    {start:'17:00',end:'18:00',newStart:'15:00',newEnd:'16:00'},
+  ]
+  const {pair,reports}=fixture({bands},[11,12],[9,14,15,16])
+  assert.deepEqual(pair[1].dayRules!.transferParts!.map(p=>p.span),[[9*3600,14*3600],[15*3600,16*3600]])
+  assert.equal(pair[1].pending,false);assert.equal(pair[1].workedSeconds,6*3600)
+  assert.equal(reports.hourMetrics.rows[0].expected,182);assert.equal(reports.dayMetrics.rows[0].expected,26)
 })
