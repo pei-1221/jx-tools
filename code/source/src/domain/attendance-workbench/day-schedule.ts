@@ -14,6 +14,7 @@ export function shiftSegments(w: AttendanceWorkspace): Interval[] {
 /** Time counted as work, independent from how many punches are required. */
 /** 计算应计工作时段；两卡制也可扣除独立设置的午休。 */
 export function workSegments(r: Rules): Interval[] {
+  if(r.transferParts?.length)return r.transferParts.map(p=>p.span)
   const points = r.points.map(/* 将计划时刻换算为与午休边界相同的秒数单位。 */ (point) => seconds(point.scheduled))
   if (r.mode === 'four') return [[points[0], points[1]], [points[2], points[3]]]
   return r.lunch?.enabled

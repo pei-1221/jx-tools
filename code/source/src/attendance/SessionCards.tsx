@@ -18,10 +18,11 @@ export function SessionBadge({
   workspace,
   markPending = false,
 }: {
-  session: SessionResult
+  session: SessionResult | undefined
   workspace: AttendanceWorkspace
   markPending?: boolean
 }) {
+  if(!session)return <span>—</span>
   const showMarker = markPending && session.pending
   return (
     <span

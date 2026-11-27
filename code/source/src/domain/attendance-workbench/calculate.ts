@@ -1,3 +1,4 @@
+import { multiTransferDay, checkTransferRest } from './transfer-day.ts'
 import { resolveSchedule } from './roster.ts'
 import { unusedPunchReason } from './unused-reason.ts'
 import { samePunch, validatePunchOverrides } from './punch-validation.ts'
@@ -21,7 +22,8 @@ import type { Interval } from './time.ts'
 export function calculateWorkbench(
   source: AttendanceSource,
   month: string,
-  projectWorkspace: AttendanceWorkspace
+  projectWorkspace: AttendanceWorkspace,
+  onlyDates?: string[]
 ): DayResult[] {
   if (source.issues.length)
     throw Error('导入存在未解决问题，请先修正或确认年月后重新读取。')
@@ -33,7 +35,7 @@ export function calculateWorkbench(
     note.date.startsWith(month + '-')
   )
   validateSupplements(activeNotes, source.employees, month)
-  const dates = monthDates(month)
+  const dates = onlyDates ?? monthDates(month)
   const punches = [
     ...source.punches,
     ...activeNotes
@@ -67,6 +69,7 @@ export function calculateWorkbench(
       const schedule = resolveSchedule(projectWorkspace,employee,date)
       if(schedule.issue)throw Error(employee.name+' '+date+' · '+schedule.issue)
       const r=schedule.rules, workspace=projectWorkspace.roster ? {...projectWorkspace,rules:r} : projectWorkspace
+      if(r.transferParts && r.transferParts.length>2)return checkTransferRest(multiTransferDay(source,employee,date,r,workspace,calculateWorkbench,dayCountResult),r)
       const baseSegments=shiftSegments(workspace)
       notes.forEach(note=>validateScheduleRecord(workspace,note))
       const calendarRest = isRestDate(date, r)
@@ -387,7 +390,7 @@ export function calculateWorkbench(
         if (!result.issues.includes('半天天数待确认')) result.issues.push('半天天数待确认')
         if (!result.statuses.includes('待核对')) result.statuses.push('待核对')
       }
-      return result
+      return checkTransferRest(result,r)
     })
   )
 }

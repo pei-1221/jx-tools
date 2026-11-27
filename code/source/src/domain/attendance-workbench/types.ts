@@ -75,6 +75,8 @@ export type AttendanceSource = {
 }
 export type ShiftPoint = { scheduled: string; from: string; to: string }
 export type Rules = {
+  transferRest?: [number,number][]
+  transferParts?: import("./shift-transfer.ts").TransferPart[]
   mode: 'four' | 'two'
   lunch?: { enabled: boolean; start: string; end: string }
   points: [ShiftPoint, ShiftPoint, ShiftPoint, ShiftPoint]
@@ -150,6 +152,7 @@ export type SessionResult = {
   earlySeconds: number
 }
 export type DayResult = {
+  transferCounts?: number[]
   dayRules?: Rules
   sessions: SessionResult[]
   workingIntervals: [number, number][]

@@ -63,7 +63,7 @@ export function dayHourMetrics(d: DayResult, w: AttendanceWorkspace) {
   const duty = workSegments(w.rules)
   const expected = calendarRest ? 0 : length(duty)
   const rest = calendarRest ? 0 : length(duty.flatMap(/* 展开 duty 中的每一项，转换各项数据。 */ s => span(d, ['休息日确认']).map(/* 只计算落入当前班段的已确认休息时间。 */ n => intersect(s, n))))
-  const unknown = shiftSegments(w).reduce(/* 逐班段累加仍缺少充分依据的工时。 */ (sum, s, i) => {
+  const unknown = (d.transferCounts?d.sessions.map(s=>s.scheduled):shiftSegments(w)).reduce(/* 逐班段累加仍缺少充分依据的工时。 */ (sum, s, i) => {
     if (!d.sessions[i].issues.some(/* 检查是否存在满足“issue不等于“半天天数待确认””的记录。 */ issue => issue !== '半天天数待确认')) return sum
     return sum + length(d.workingIntervals.flatMap(/* 展开 workingIntervals 中的每一项，从原时段中扣除指定区间。 */ a => subtract(intersect(a, s), span(d, absenceTypes))))
   }, 0)
@@ -99,7 +99,7 @@ export function makeMetricReports(source: AttendanceSource, results: DayResult[]
     for (const date of monthDates(month)) {
       const rules = byDate.get(date)?.dayRules ?? (w.roster ? resolveSchedule(w, employee, date).rules : w.rules)
       if (!isRestDate(date, rules)) {
-        expectedDays++
+        expectedDays+=rules.transferParts?.reduce((n,p)=>n+p.units,0) ?? 1
         expectedHours += length(workSegments(rules))
       }
     }

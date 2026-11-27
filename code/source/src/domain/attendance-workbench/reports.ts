@@ -1,3 +1,4 @@
+import {transferMatrixRows,transferMatrixCell,detailSessionLabels} from './shift-transfer.ts'
 import { makeMetricReports } from './report-metrics.ts'
 import {
   hoursExplanation,
@@ -26,7 +27,7 @@ export function makeAttendanceReports(
   w: AttendanceWorkspace
 ) {
   const dates = monthDates(month)
-  const sessionLabels = results.some(d=>d.sessions.length===2) ? (results.some(d=>d.sessions.length===1)?['上午 / 全天','下午']:['上午','下午']) : ['全天']
+  const sessionLabels = detailSessionLabels(results)
   const detailRows: Cell[][] = [
     [
       '工号',
@@ -112,6 +113,7 @@ export function makeAttendanceReports(
           hours(session.recognizedSeconds),
           session.pending ? '待核对' : '已计算',
         ]),
+        ...Array((sessionLabels.length - d.sessions.length) * 6).fill(''),
       ]
     }),
   ]
@@ -212,16 +214,13 @@ export function makeAttendanceReports(
   const monthlyRows: Cell[][] = [
     ['工号', '姓名', '部门', '时段', ...dates],
     ...source.employees.flatMap(/* 展开 来源的员工 中的每一项，转换各项数据。 */ (e) =>
-      (byDay.get(e.id+'|'+dates[0])?.sessions.map(s=>s.label)??[]).map(/* 按班段展开员工行，再按日期填入相应出勤符号。 */ (label, index) => [
+      transferMatrixRows(byDay,e.id,dates).map(/* 按班段展开员工行，再按日期填入相应出勤符号。 */ (label, index) => [
         e.id,
         e.name,
         e.department,
-        label,
+        label.label,
         ...dates.map(/* 转换 dates 中的每一项，选择班段显示所用的考勤符号。 */ (date) =>
-          sessionSymbol(
-            byDay.get(e.id + '|' + date)!.sessions[index],
-            w.symbols
-          )
+          {const {session,empty}=transferMatrixCell(byDay.get(e.id+'|'+date)!,label,index);return session?sessionSymbol(session,w.symbols):empty}
         ),
       ])
     ),
