@@ -579,7 +579,7 @@ export function Attendance({
           onExport={exportSheets}
         />
       )}
-      {claimRequest&&claimRequest.workspace===workspace&&step>=2&&<RosterDialog title="领取本批考勤报表" close={()=>setClaimRequest(undefined)} busy={claimBusy}><p>优先使用有效会员，其次使用考勤试用或次包 1 次。原任务再次领取免费。</p><button disabled={claimBusy} onClick={async()=>{
+      {claimRequest&&claimRequest.workspace===workspace&&step>=2&&<RosterDialog title="领取本批考勤报表" close={()=>setClaimRequest(undefined)} busy={claimBusy}><p>考勤月卡或全模块会员有效期内可不限次领取。其他情况先用考勤试用，再用历史考勤次包，每批 1 次。原任务再次领取免费。</p><button disabled={claimBusy} onClick={async()=>{
         if(exporting.current)return
         exporting.current=true;setClaimBusy(true)
         try{await onExport(claimRequest.sheets,claimRequest.draft,claimRequest.name);setClaimRequest(undefined);setExportError('')}

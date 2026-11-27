@@ -1,0 +1,14 @@
+.jq-workbench .jq-width-grip {
+  position: absolute; inset-block: 0; right: 0; width: 9px;
+  cursor: col-resize; touch-action: none; user-select: none;
+}
+.jq-workbench .jq-width-grip::before {
+  content: ''; position: absolute; right: 0; top: 22%; bottom: 22%;
+  width: 1px; background: #a6b6c9;
+}
+.jq-workbench .jq-width-grip:hover::before { width: 2px; background: #3867d6 }
+.jq-workbench .jq-width-grip:focus-visible { outline: none; box-shadow: none }
+.jq-workbench .jq-width-grip:focus-visible::before { width: 2px; background: #535353 }
+.jq-workbench .jq-fixed-columns { table-layout: fixed }
+.jq-workbench .jq-fixed-columns :is(th, td) { box-sizing: border-box; overflow: hidden; text-overflow: ellipsis }
+.jq-workbench .jq-fixed-columns .jq-col-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }

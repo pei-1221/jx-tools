@@ -96,7 +96,7 @@ function ExistingPunchSelectionDialog({ source, workspace, day, month, node, bus
           {preview.day && <p className="punch-outcome">{preview.day.pending
             ? preview.day.issues.join('；')
             : preview.day.earlySeconds ? `早退 ${hours(preview.day.earlySeconds)}h`
-              : day.notes.some(/* 检查是否存在满足“类型等于“休息日确认””的记录。 */ (n) => n.type === '休息日确认') ? '按已确认休息安排计算，不计早退。' : '按采用卡点重新计算。'}</p>}
+              : day.notes.some(/* 检查是否存在满足“类型等于“休息日确认””的记录。 */ (n) => n.type === '休息日确认') ? '按已登记的排休时段计算，不计早退。' : '按采用卡点重新计算。'}</p>}
           <label className="punch-reason">核实依据
             <textarea required maxLength={1000} value={reason} onChange={/* 输入或选择改变时，更新原因。 */ (e) => setReason(e.target.value)} />
           </label>

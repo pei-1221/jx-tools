@@ -93,7 +93,7 @@ export function RuleEditor({
               <dt>午休</dt><dd>{r.lunch.start}—{r.lunch.end}</dd>
             </div>}
             <div>
-              <dt>本月工作 / 休息</dt>
+              <dt>本月工作日 / 休息日</dt>
               <dd>
                 {plan
                   ? `${plan.workDays} 天 / ${plan.restDays} 天`

@@ -1,3 +1,4 @@
+import { adjustedDay, validateTransfers, type ShiftTransfer } from './shift-transfer.ts'
 import { isRestDate, setCalendarDate } from './calendar.ts'
 import { validateRules } from './rules.ts'
 import { validDate, seconds, showTime } from './time.ts'
@@ -6,8 +7,8 @@ import type { AttendanceWorkspace, Employee, Rules } from './types.ts'
 export type Scope = { by: 'all' | 'department' | 'employee'; value: string }
 export type ShiftGroup = Scope & { rules: Rules }
 export type Adjustment = Scope & { period: 'week' | 'date'; when: string; start?: string; end?: string; rest?: boolean }
-export type Roster = { groups: ShiftGroup[]; adjustments: Adjustment[] }
-export type Schedule = { rules: Rules; reason: string; rest: boolean; issue?: string; indices?: number[]; groupIssue?: boolean }
+export type Roster = { transfers?: ShiftTransfer[]; groups: ShiftGroup[]; adjustments: Adjustment[] }
+export type Schedule = { rules: Rules; reason: string; rest: boolean; scheduledRest?: boolean; issue?: string; indices?: number[]; groupIssue?: boolean }
 export const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 export const priorityText = '指定日期 → 每周重复 → 常规工作日。同一层按员工 → 部门 → 全体。'
 
@@ -24,6 +25,7 @@ export function validateRoster(data: Roster) {
   for (const x of [...data.groups, ...data.adjustments]) {
     if (!x || !['all', 'department', 'employee'].includes(x.by) || typeof x.value !== 'string' || (x.by === 'all' ? x.value !== '' : !x.value.trim())) throw Error('排班适用范围无效。')
   }
+  validateTransfers(data.transfers)
   data.groups.forEach(g => validateRules(g.rules))
   for (const a of data.adjustments) {
     if (!(a.period === 'week' ? /^[0-6]$/.test(a.when) : a.period === 'date' && validDate(a.when)) || (a.rest !== undefined && typeof a.rest !== 'boolean')) throw Error('排班生效日期无效。')
@@ -45,8 +47,12 @@ export function scopeText(scope: Scope) {
 
 /** 按员工日期合并规则。逐个字段继承，低优先级不确定的时间只在仍会影响结果时阻止计算。 */
 export function resolveSchedule(w: AttendanceWorkspace, person: Employee, date: string): Schedule {
+  const day = resolveBaseSchedule(w, person, date)
+  return adjustedDay(day, w.roster?.plan.transfers, person.id, date)
+}
+function resolveBaseSchedule(w: AttendanceWorkspace, person: Employee, date: string): Schedule {
   const plan = w.roster?.plan
-  const fallback = { rules: w.rules, reason: '常规工作日', rest: isRestDate(date, w.rules) }
+  const fallback = { rules: w.rules, reason: '常规工作日', rest: isRestDate(date, w.rules), scheduledRest: w.rules.restDates.includes(date) }
   if (!plan) return fallback
   const groups = matching(plan.groups, person, () => true)
   if (!groups.length) return { ...fallback, issue: '没有匹配到常规班次', groupIssue: true, indices: [] }
@@ -92,7 +98,7 @@ export function resolveSchedule(w: AttendanceWorkspace, person: Employee, date: 
       return { rules, rest, reason, issue: e instanceof Error ? e.message : '班次时间无效', indices: latest }
     }
   }
-  return { rules, rest, reason: rest && !layers.length ? '工作日历 · 休息日' : reason }
+  return { rules, rest, scheduledRest: rest && (layers.length > 0 || rules.restDates.includes(date)), reason: rest && !layers.length ? '工作日历 · 休息日' : reason }
 }
 /** 人工核对时根据同一排班解析器选取当天实际规则。 */
 export function employeeWorkspace(w: AttendanceWorkspace, employees: Employee[], id: string, date: string) {

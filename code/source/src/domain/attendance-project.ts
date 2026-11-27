@@ -1,22 +1,23 @@
 import { resultVersion, versionById } from './project.ts'
 import type { AttendanceState, Project } from './project.ts'
-import type { AttendanceWorkspace } from './attendance-workbench/types.ts'
+import { normalizeLeaveWorkspace, type AttendanceWorkspace } from './attendance-workbench/types.ts'
 import { calculateAttendance } from './attendance-data.ts'
 import { readAttendanceSource } from './attendance-workbench/source.ts'
 import { calculateWorkbench } from './attendance-workbench/calculate.ts'
 import { makeAttendanceReports } from './attendance-workbench/reports.ts'
 import { validateWorkspace } from './attendance-workbench/rules.ts'
 
-export const attendancePolicy = 'attendance-v11-compact-report-notes'
+export const attendancePolicy = 'attendance-v12-unified-personal-leave'
 
 /** 将旧项目中的考勤策略转成当前表示。 */
 export function upgradeAttendancePolicy(project: Project): Project {
   const state = project.modules.attendance
-  return state.calculated &&
-    state.workbench &&
-    state.calculationPolicy !== attendancePolicy
-    ? persistAttendance(project, state)
-    : project
+  if (!state.workbench) return project
+  const workbench = normalizeLeaveWorkspace(state.workbench)
+  if (state.calculated && (state.calculationPolicy !== attendancePolicy || workbench !== state.workbench))
+    return persistAttendance(project, { ...state, workbench })
+  if (workbench === state.workbench) return project
+  return { ...project, modules: { ...project.modules, attendance: { ...state, workbench } } }
 }
 
 /** 把考勤数据和设置写回项目。 */

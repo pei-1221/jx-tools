@@ -75,8 +75,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:11.946Z",
-      "sha256": "2ca8bb0e325c96390ee42212255cffecc3663419bf6b981a1702238d641cb6dd"
+      "capturedAt": "2026-11-27T10:30:46.224Z",
+      "sha256": "97fe4226748fdce73b5655974702eed9e2a8d7137e4f3715b31dd496e704f59c",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "rules-shifts",
@@ -85,8 +88,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:12.148Z",
-      "sha256": "8b843a8e8c2ce9f153060133ee0d6f67a238a740c32603604a83b00da356dc52"
+      "capturedAt": "2026-11-27T10:30:46.506Z",
+      "sha256": "3972b1cde52eb7614afd2ca4a28c16fadc1bdda36e30430c196249308a45aaea",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "rules-week",
@@ -95,8 +101,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:12.331Z",
-      "sha256": "4675e09edb21f75a50e6c48dd8f442a0371e8ce75c65f7a19ea472b107bf0db9"
+      "capturedAt": "2026-11-27T10:30:46.802Z",
+      "sha256": "eba1220fc390173bd6f220303acfa6ce7e5a34049ef871e11d4c127e191c627d",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "rules-summary",
@@ -115,8 +124,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:12.785Z",
-      "sha256": "33698ffaffe1291e9b5b8ca100abbbcd37f7c647915562ca88a6b63a9f571a85"
+      "capturedAt": "2026-11-27T10:30:47.725Z",
+      "sha256": "df75a8563a32060a9258a51653c4672ddff38e8c87da20ed9922217d5d253327",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "rules-calendar",
@@ -125,8 +137,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:13.072Z",
-      "sha256": "dd9b601b96b4e20b76f4c458c50efb438a859ba33a51885bd443166fd67d0ef0"
+      "capturedAt": "2026-11-27T10:30:48.171Z",
+      "sha256": "082e3190a1ae4a3116ae70cc5f8864c5b5d81edda66adab6b105535c7e2207c4",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "rules-window",
@@ -135,8 +150,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:13.244Z",
-      "sha256": "b2aa1be8b00914e198e290e69dbe96ce7b1b29f52c98e9064ef2f2e70b4f1400"
+      "capturedAt": "2026-11-27T10:30:48.502Z",
+      "sha256": "42085f0c3bc3c2b6dd77d4e1b15624f0a2f17c2451bbad7b504124556a8bc00d",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "rules-tolerance",
@@ -145,8 +163,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:13.421Z",
-      "sha256": "10bc7345cfc22fbf7c885da75d569bf2eb67bb9b8d40281f7422f7881640540e"
+      "capturedAt": "2026-11-27T10:30:48.899Z",
+      "sha256": "64450c4a26775ea56ce46add43db0d216e0d468361edb23a309589b80786b256",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "review-tabs",
@@ -160,23 +181,29 @@
     },
     {
       "id": "review-filter",
-      "selector": ".review-table-toolbar",
+      "selector": ".review-filter-buttons",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1053
       },
-      "capturedAt": "2026-11-17T09:05:14.354Z",
-      "sha256": "c01791905c1d1933d1a28590b2fdd3e244449f6bb6d5e6faf5f010fac7414089"
+      "capturedAt": "2026-11-27T12:51:33.984Z",
+      "sha256": "31ad39781b94d4cc07b671f16bdd751519e77a3cf9afafbff358074489f83d50",
+      "sourceCommit": "c607a3e51fe3d299bd9befe274dc575609f62c53",
+      "sourceChanges": "事假统一统计及记录类型说明",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "legend",
       "selector": ".review-legend-line",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1053
       },
-      "capturedAt": "2026-11-17T09:05:14.542Z",
-      "sha256": "8b07ba31706a04f4f42fc6f54ec5cb986eb600b735622b7e88837065715283a8"
+      "capturedAt": "2026-11-27T12:51:34.368Z",
+      "sha256": "15172f5a331fb84f61a8d70ce0d4b45d8ef1c801dedb3385a1e3d5a9c1c3ff97",
+      "sourceCommit": "c607a3e51fe3d299bd9befe274dc575609f62c53",
+      "sourceChanges": "事假统一统计及记录类型说明",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "days",
@@ -193,10 +220,13 @@
       "selector": "dialog[open]",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1053
       },
-      "capturedAt": "2026-11-17T09:05:15.412Z",
-      "sha256": "e14a9a565ca7cc2716527d1060eaeff43720466815c8cc846e9a75fe344d3cac"
+      "capturedAt": "2026-11-27T12:51:35.388Z",
+      "sha256": "f565414038ba1e0b536eb638264c61bc26c736047ab5c7c4a18b340336514c58",
+      "sourceCommit": "c607a3e51fe3d299bd9befe274dc575609f62c53",
+      "sourceChanges": "事假统一统计及记录类型说明",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "hours",
@@ -205,8 +235,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:15.894Z",
-      "sha256": "6b92717facea32b7fd91cfaeca50d1092ad41162f4659e8b763c98c4971f526b"
+      "capturedAt": "2026-11-27T10:30:50.310Z",
+      "sha256": "f0258850b6a8b4803a2538d3c39d7dbcedecac5ef460ec4f2e7a1778b1ae6cc4",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "hours-options",
@@ -215,18 +248,24 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:16.097Z",
-      "sha256": "d3b5523cc3511d80aab942665f837dd5c670cfaffaad6b843090157e29411357"
+      "capturedAt": "2026-11-27T10:30:50.686Z",
+      "sha256": "1943a69730dc826b97aacfcdbc7c6e2fadc7954c6ba001b0c4a1483f797c7a52",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "hours-help",
       "selector": "dialog[open]",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1053
       },
-      "capturedAt": "2026-11-17T09:05:16.496Z",
-      "sha256": "8028907438664460d6152b6f55cb55a209737df67e4be4e3873c71474979d266"
+      "capturedAt": "2026-11-27T12:51:36.560Z",
+      "sha256": "2381cdfbe7d4f0daaaa541da1dbc0bcc901d34e93df9437e023b8dc2e734751f",
+      "sourceCommit": "c607a3e51fe3d299bd9befe274dc575609f62c53",
+      "sourceChanges": "事假统一统计及记录类型说明",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "detail-date",
@@ -283,10 +322,13 @@
       "selector": ".records-panel select",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1053
       },
-      "capturedAt": "2026-11-17T09:05:19.031Z",
-      "sha256": "069322b4316377703a2b8e385c71307ad1464d73902a801542bfa52625f69a26"
+      "capturedAt": "2026-11-27T12:51:38.000Z",
+      "sha256": "d231732d63663c841d9ff01e46cdabd4394a247207a15931735631f271f4d3f3",
+      "sourceCommit": "c607a3e51fe3d299bd9befe274dc575609f62c53",
+      "sourceChanges": "事假统一统计及记录类型说明",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "attendance-confirmation",
@@ -295,8 +337,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:19.569Z",
-      "sha256": "fb1e84f0abcc3b460b6a3217861df26734daebf4ef8372d6301aefa3f0cbb092"
+      "capturedAt": "2026-11-27T10:30:53.249Z",
+      "sha256": "ce53bce896083c2b03edefdc15529255e1dbe9b5a6d8c497c0f1126adb99f5c9",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "records-time",
@@ -305,18 +350,24 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:20.155Z",
-      "sha256": "be6dec5952fa23b537249a70da82c9e97cc95ff24604da53fa5662963203f315"
+      "capturedAt": "2026-11-27T10:30:53.947Z",
+      "sha256": "3258ad5240cf4a09c6d88c19088ed6713f1e8a4f383bc0b5f79d61332444be14",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "leave-record",
       "selector": ".records-panel form",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1053
       },
-      "capturedAt": "2026-11-17T09:05:20.700Z",
-      "sha256": "19f3744aaececd112e631a27323f29ab97b11e8c43780cfd757516a73b3bd59e"
+      "capturedAt": "2026-11-27T12:51:39.588Z",
+      "sha256": "0d37660cf5711742825c7e91ddbadd19337f37ec2a9e6b9257a6bc14caedf878",
+      "sourceCommit": "c607a3e51fe3d299bd9befe274dc575609f62c53",
+      "sourceChanges": "事假统一统计及记录类型说明",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "business-record",
@@ -325,8 +376,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:21.298Z",
-      "sha256": "0cc65f1f50ec5a865acb8ffa6f90aba695033d7d80eb4eb21e60ca954c985c1e"
+      "capturedAt": "2026-11-27T10:30:55.303Z",
+      "sha256": "2a91ec96864881d3a6231a78688be3b4e50c71801a9cf6e2733bc59e0147c7ac",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "absence-record",
@@ -335,8 +389,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:21.846Z",
-      "sha256": "fb95f33624dc590227394bdbe5b24caf63bf5540d5bcb6056724a039fcbf821f"
+      "capturedAt": "2026-11-27T10:30:56.251Z",
+      "sha256": "d6eacba5217288833062de0af348e3f1338ac7eee5f9589eedb83b3f44caaf85",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "overtime-record",
@@ -345,8 +402,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:22.402Z",
-      "sha256": "cf0b12bdcd1ace9e08e1394242497e36fc4a5e6b5a3fbd5e4f4120237156025b"
+      "capturedAt": "2026-11-27T10:30:57.316Z",
+      "sha256": "5d6723825826b715b25eea7b1fb01993393dfa3a41234086f1626eeb27dee797",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "punch-time",
@@ -355,8 +415,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:22.816Z",
-      "sha256": "2d259e6339e56229e0a64057fa87f9c91b44621ef81d5261e7f9bc2df764eda0"
+      "capturedAt": "2026-11-27T10:30:58.372Z",
+      "sha256": "05bd31842219f65f1df22364cf3d71463b67190b07e9eb599515577b5a1db8a2",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "records-preview",
@@ -365,8 +428,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:23.641Z",
-      "sha256": "4e220e5125a8b804cf57a729c3ae691943d57ee84f119e839a4f5554844c4312"
+      "capturedAt": "2026-11-27T10:30:59.072Z",
+      "sha256": "929a1571fae55eb35a2ffee6c07af7c764c7d628e1e578c3b509bfb1a629b5ca",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "records-save",
@@ -375,8 +441,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:23.858Z",
-      "sha256": "7f8d57bccd4377b421cd5b765c0e8e1c041935e1887a74cf1aa0ecb5dacb4fee"
+      "capturedAt": "2026-11-27T10:30:59.469Z",
+      "sha256": "65362e8d623f4be24624ecf516dc60f9038dced22ead15d203ed5ec9f2da4aa9",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "bulk-toolbar",
@@ -385,8 +454,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:24.682Z",
-      "sha256": "82ac0db34a4f12df1b1d3d9a2a81a683a2ec1ef7d25200d4f7f847c945f6c1b5"
+      "capturedAt": "2026-11-27T10:31:00.328Z",
+      "sha256": "6ad02a4edca4a9b8d74f64b01c6265882139f124e86dd8acec2909ceaf88dd00",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "bulk-preview",
@@ -405,8 +477,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:26.309Z",
-      "sha256": "884f5d0764c8d71ee02feffcb6a641059edc92c6d56aeb499d01686fd1eb88ab"
+      "capturedAt": "2026-11-27T10:31:01.436Z",
+      "sha256": "444251748ab792dd9d396c3654cc5fd6656d46d6861e69ce92835ef4ed259852",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "export-open",
@@ -415,8 +490,11 @@
         "width": 1440,
         "height": 1000
       },
-      "capturedAt": "2026-11-17T09:05:26.717Z",
-      "sha256": "0bee25587af2d24d0e1fed77c31656dee123ab968368f5165969d63a1e25a961"
+      "capturedAt": "2026-11-27T10:31:01.927Z",
+      "sha256": "b7a487e057809d5008f0507edddccc989300a3d503fdd2aa7fab9c506908bdb5",
+      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
+      "sourceChanges": "排休口径更新",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "export-tabs",

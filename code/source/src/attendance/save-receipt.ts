@@ -21,7 +21,7 @@ export function describeDayChange(
   for (const [label, key] of [
     ['打卡记录工时', 'workedSeconds'],
     ['因公外出', 'businessSeconds'],
-    ['请假', 'leaveSeconds'],
+    ['休假合计', 'leaveSeconds'],
     ['认可工时', 'recognizedSeconds'],
   ] as const) {
     if (before[key] !== after[key])

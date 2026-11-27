@@ -1,4 +1,4 @@
-import { countDay } from '../domain/attendance-workbench/day-counts'
+import { countDay, dayCountHeaders } from '../domain/attendance-workbench/day-counts'
 import { PendingReviewIcon } from './ReviewIcon'
 import { hours, showTime } from '../domain/attendance-workbench/time'
 import {
@@ -18,10 +18,11 @@ export function SessionBadge({
   workspace,
   markPending = false,
 }: {
-  session: SessionResult
+  session: SessionResult | undefined
   workspace: AttendanceWorkspace
   markPending?: boolean
 }) {
+  if(!session)return <span>—</span>
   const showMarker = markPending && session.pending
   return (
     <span
@@ -103,8 +104,8 @@ export function SessionCards({
         </section>
       ))}
       {counts ? <div className="punch-day-result" aria-label="当天选卡核对结果">
-        <div><span>出勤</span><strong>{counts[1]}天</strong></div>
-        <div><span>休息</span><strong>{counts[11]}天</strong></div>
+        <div><span>出勤</span><strong>{counts[dayCountHeaders.indexOf('出勤天数')]}天</strong></div>
+        <div><span>休息</span><strong>{counts[dayCountHeaders.indexOf('休息天数')]}天</strong></div>
         <div><span>认可工时</span><strong>{hours(day.recognizedSeconds)}h</strong></div>
       </div> : <div className="session-recognized-total">
         当日认可工作合计 <strong>{hours(day.recognizedSeconds)} h</strong>

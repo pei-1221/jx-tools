@@ -50,10 +50,10 @@ export function confirmAttendancePunches(
     if (!punch) throw Error('请选择该员工当天已有的真实打卡。')
     const segment = shiftSegments(effective)[effective.rules.mode === 'two' ? 0 : node < 2 ? 0 : 1]
     if (!length(day.workingIntervals.map(/* 校验所选卡点所对应的班段当天确有应出勤时间。 */ part => intersect(part, segment))))
-      throw Error('该时段已确认休息，请先核对休息记录。')
+      throw Error('该时段已排休，请先核对排休记录。')
     return [{ employee, date, node, mode: effective.rules.mode, punch: { ...punch }, reason: reason.trim() }]
   })
-  if (!length(day.workingIntervals)) throw Error('当天已确认休息，请先核对休息记录。')
+  if (!length(day.workingIntervals)) throw Error('当天已排休，请先核对排休记录。')
   next = { ...next, punchOverrides: [...(w.punchOverrides ?? []).filter(/* 整组替换当前员工当天的人工选卡，保留其他员工和日期的选择。 */ p => p.employee !== employee || p.date !== date), ...overrides] }
   const result = calculateWorkbench(source, month, next).find(/* 重新计算当天结果，以实际选卡顺序验证组合是否合法。 */ d => d.employee === employee && d.date === date)!
   if (result.issues.some(/* 发现卡点重复或上下班顺序冲突时，整次确认作废。 */ issue => issue.includes('取卡冲突')))

@@ -4,7 +4,7 @@ import { defaultWorkspace } from '../src/domain/attendance-workbench/types.ts'
 import type { AttendanceSource } from '../src/domain/attendance-workbench/types.ts'
 import { attendanceConfirmation, confirmAttendancePunches } from '../src/domain/attendance-workbench/attendance-confirmation.ts'
 import { calculateWorkbench } from '../src/domain/attendance-workbench/calculate.ts'
-import { countDay } from '../src/domain/attendance-workbench/day-counts.ts'
+import { dayCountHeaders, countDay } from '../src/domain/attendance-workbench/day-counts.ts'
 import { plannedAttendance } from '../src/domain/attendance-workbench/calendar.ts'
 import { saveSupplement, removeSupplement } from '../src/domain/attendance-workbench/records.ts'
 import { validateWorkspace } from '../src/domain/attendance-workbench/rules.ts'
@@ -61,7 +61,7 @@ void test('half-day approved rest remains effective and prevents counting a full
   const next = confirmAttendancePunches(source, month, rest, '001', date, { 0: 'p0', 3: 'p1' }, '上午实际出勤')
   const day = calculateWorkbench(source, month, next).find(/* 按员工和日期抽取目标行，避免把其他人的同日记录计入结果。 */ d => d.employee === '001' && d.date === date)!
   assert.equal(day.workedSeconds, 3 * 3600); assert.equal(day.pending, false)
-  assert.equal(countDay(day, next)[1], .5); assert.equal(countDay(day, next)[11], .5)
+  assert.equal(countDay(day, next)[1], .5); assert.equal(countDay(day, next)[dayCountHeaders.indexOf('休息天数')], .5)
 })
 void test('reject wrong employee, workday, empty evidence, absent punches, conflicting card order and full rest', /* 错误人员、日期、空凭据、缺失卡、逆序卡及全天休息均须拒绝。 */ () => {
   const { w, source } = setup()
@@ -72,7 +72,7 @@ void test('reject wrong employee, workday, empty evidence, absent punches, confl
   assert.throws(/* 同张卡同时分配两个互斥节点时拒绝保存。 */ () => confirmAttendancePunches(source, month, w, '001', date, { 0: 'p0', 3: 'p0' }, '核实'), /顺序/)
   assert.throws(/* 不存在的打卡标识不能作为核实依据。 */ () => confirmAttendancePunches(source, month, w, '001', date, { 0: 'fake' }, '核实'), /真实/)
   const rest = saveSupplement(w, { id: 'r', employee: '001', date, type: '休息日确认', start: '09:00', end: '18:00', reason: '批准休息', confirmSchedule: true }, source.employees, month)
-  assert.throws(/* 已确认全天休息的日期不能再按出勤处理。 */ () => confirmAttendancePunches(source, month, rest, '001', date, {}, '核实'), /已确认休息/)
+  assert.throws(/* 已确认全天休息的日期不能再按出勤处理。 */ () => confirmAttendancePunches(source, month, rest, '001', date, {}, '核实'), /已排休/)
 })
 void test('batch required-time confirmation equals single automatic result, duplicate is skipped, errors stay isolated', /* 批量确认须与单条处理一致，重复行跳过，错误不波及其他行。 */ async () => {
   const { w, source } = setup()

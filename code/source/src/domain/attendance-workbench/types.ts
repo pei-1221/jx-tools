@@ -1,7 +1,6 @@
 export const statusLabels = [
   '正常',
   '休息',
-  '请假',
   '年假',
   '调休',
   '病假',
@@ -19,7 +18,6 @@ export type DayStatus = (typeof statusLabels)[number]
 export const defaultSymbols: Record<DayStatus, string> = {
   正常: '✓',
   休息: '休',
-  请假: '假',
   年假: '年',
   调休: '调',
   病假: '病',
@@ -34,7 +32,6 @@ export const defaultSymbols: Record<DayStatus, string> = {
   加班: '加',
 }
 export const leaveTypes = [
-  '请假',
   '年假',
   '调休',
   '病假',
@@ -44,9 +41,21 @@ export const leaveTypes = [
 export type LeaveType = (typeof leaveTypes)[number]
 // Keep the historical value 外出 in saved projects; its public label is 因公外出.
 export const absenceTypes = [...leaveTypes, '外出', '旷工'] as const
+type LegacyLeaveType = '请假' | '一般请假'
+
+/** 识别旧项目或旧补充模板中尚未细分的假别。 */
+export function isLegacyLeaveType(value: unknown): value is LegacyLeaveType {
+  return value === '请假' || value === '一般请假'
+}
+
+/** 按当前假别解释历史记录，其他输入仍由原有校验决定是否接受。 */
+export function canonicalLeaveType(value: string): string {
+  return isLegacyLeaveType(value) ? '事假' : value
+}
+
 /** 将考勤内部状态映射为展示名称。 */
 export function attendanceLabel(value: string): string {
-  return value === '外出' ? '因公外出' : value === '休息日确认' ? '确认休息' : value
+  return value === '外出' ? '因公外出' : value === '休息日确认' ? '排休' : canonicalLeaveType(value)
 }
 export type SupplementType =
   (typeof absenceTypes)[number] | '补卡' | '加班' | '休息日确认' | '确认出勤'
@@ -75,6 +84,8 @@ export type AttendanceSource = {
 }
 export type ShiftPoint = { scheduled: string; from: string; to: string }
 export type Rules = {
+  transferRest?: [number,number][]
+  transferParts?: import("./shift-transfer.ts").TransferPart[]
   mode: 'four' | 'two'
   lunch?: { enabled: boolean; start: string; end: string }
   points: [ShiftPoint, ShiftPoint, ShiftPoint, ShiftPoint]
@@ -93,6 +104,7 @@ export type Supplement = {
   employee: string
   date: string
   type: SupplementType
+  originalType?: LegacyLeaveType
   start: string
   end: string
   reason: string
@@ -133,6 +145,33 @@ export type AttendanceWorkspace = {
   punchAudit?: PunchAudit[]
   symbols: Record<DayStatus, string>
 }
+/** 将原假别保留为来源原文，仅替换生效类型；已归类的记录可直接复用。 */
+function normalizeLeaveRecord(note: Supplement): Supplement {
+  if (!isLegacyLeaveType(note.type)) return note
+  return { ...note, type: '事假', originalType: note.type }
+}
+
+/** 恢复旧记录和修改日志中的假别，保留记录编号、起止时间、原因及当前事假符号。 */
+export function normalizeLeaveWorkspace(workspace: AttendanceWorkspace): AttendanceWorkspace {
+  const oldRecord = (note: Supplement | undefined) => isLegacyLeaveType(note?.type)
+  const oldSupplements = workspace.supplements.some(oldRecord)
+  const oldJournal = workspace.journal.some(entry => oldRecord(entry.before) || oldRecord(entry.after))
+  const oldSymbols = Object.keys(workspace.symbols).some(isLegacyLeaveType)
+  if (!oldSupplements && !oldJournal && !oldSymbols) return workspace
+  const symbols = { ...workspace.symbols } as typeof workspace.symbols & Partial<Record<LegacyLeaveType, string>>
+  delete symbols['请假']
+  delete symbols['一般请假']
+  return {
+    ...workspace, symbols,
+    supplements: oldSupplements ? workspace.supplements.map(normalizeLeaveRecord) : workspace.supplements,
+    journal: oldJournal ? workspace.journal.map(entry => ({
+      ...entry,
+      ...(entry.before ? { before: normalizeLeaveRecord(entry.before) } : {}),
+      ...(entry.after ? { after: normalizeLeaveRecord(entry.after) } : {}),
+    })) : workspace.journal,
+  }
+}
+
 export type SessionResult = {
   label: '上午' | '下午' | '全天'
   scheduled: [number, number]
@@ -150,6 +189,7 @@ export type SessionResult = {
   earlySeconds: number
 }
 export type DayResult = {
+  transferCounts?: number[]
   dayRules?: Rules
   sessions: SessionResult[]
   workingIntervals: [number, number][]

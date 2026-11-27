@@ -23,7 +23,7 @@ export function RuleCalendar({
         <small>{month.replace('-', '年')}月</small>
       </h2>
       <p className="rule-help">
-        选中的星期为工作日，其他星期为休息日。节假日、调休按本单位安排调整。
+        选中的星期为工作日，其他星期为休息日。
       </p>
       <div className="rule-workweek">
         {['一', '二', '三', '四', '五', '六', '日'].map(/* 逐日绑定每周休息日选项和星期编号。 */ (label, i) => {
@@ -45,15 +45,15 @@ export function RuleCalendar({
               }
             >
               周{label}
-              <small>{work ? '工作' : '休息'}</small>
+              <small>{work ? '工作' : '休息日'}</small>
             </button>
           )
         })}
       </div>
       <details className="rule-calendar-details">
-        <summary>调整具体日期（节假日 / 调休）</summary>
+        <summary>调整具体日期</summary>
         <p className="rule-help">
-          点击日期切换工作 / 休息，具体日期优先于每周安排。
+          点击日期调整当日安排，指定日期优先于每周安排。
         </p>
         <div className="rule-calendar-grid">
           {['一', '二', '三', '四', '五', '六', '日'].map(/* 按从周一到周日的顺序显示日历列名。 */ (t) => (
@@ -65,17 +65,18 @@ export function RuleCalendar({
           {dates.map(/* 转换 dates 中的每一项，根据规则和日历覆盖判断是否休息，截取所需范围。 */ (date) => {
             const rest = isRestDate(date, rules),
               override =
-                rules.workDates.includes(date) || rules.restDates.includes(date)
+                rules.workDates.includes(date) || rules.restDates.includes(date),
+              label = rest ? (override ? '排休' : '休息日') : '工作'
             return (
               <button
                 type="button"
                 className={`${rest ? 'secondary' : 'selected'} ${override ? 'date-override' : ''}`}
                 key={date}
-                aria-label={`${date} ${rest ? '休息' : '工作'}`}
+                aria-label={`${date} ${label}`}
                 onClick={/* 点击时，通知调用方执行 onChange。 */ () => onChange(setCalendarDate(rules, date, !rest))}
               >
                 {date.slice(-2)}
-                <small>{rest ? '休息' : '工作'}</small>
+                <small>{label}</small>
               </button>
             )
           })}

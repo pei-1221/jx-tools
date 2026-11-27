@@ -1,3 +1,4 @@
+import { multiTransferDay, checkTransferRest } from './transfer-day.ts'
 import { resolveSchedule } from './roster.ts'
 import { unusedPunchReason } from './unused-reason.ts'
 import { samePunch, validatePunchOverrides } from './punch-validation.ts'
@@ -8,7 +9,7 @@ import type {
   DayStatus,
   SourcePunch,
 } from './types.ts'
-import { absenceTypes, leaveTypes } from './types.ts'
+import { absenceTypes, leaveTypes, normalizeLeaveWorkspace } from './types.ts'
 import { isRestDate } from './calendar.ts'
 import { dayCountResult } from './day-counts.ts'
 import { needsShortenedShiftDeparture, shiftSegments, workSegments, workingIntervals, validateScheduleRecord } from './day-schedule.ts'
@@ -21,11 +22,13 @@ import type { Interval } from './time.ts'
 export function calculateWorkbench(
   source: AttendanceSource,
   month: string,
-  projectWorkspace: AttendanceWorkspace
+  projectWorkspace: AttendanceWorkspace,
+  onlyDates?: string[]
 ): DayResult[] {
   if (source.issues.length)
     throw Error('导入存在未解决问题，请先修正或确认年月后重新读取。')
   if (!source.employees.length) throw Error('未识别到本月员工，请检查数据源。')
+  projectWorkspace = normalizeLeaveWorkspace(projectWorkspace)
   const workspace=projectWorkspace
   validateRules(workspace.rules)
   validatePunchOverrides(workspace)
@@ -33,7 +36,7 @@ export function calculateWorkbench(
     note.date.startsWith(month + '-')
   )
   validateSupplements(activeNotes, source.employees, month)
-  const dates = monthDates(month)
+  const dates = onlyDates ?? monthDates(month)
   const punches = [
     ...source.punches,
     ...activeNotes
@@ -67,6 +70,7 @@ export function calculateWorkbench(
       const schedule = resolveSchedule(projectWorkspace,employee,date)
       if(schedule.issue)throw Error(employee.name+' '+date+' · '+schedule.issue)
       const r=schedule.rules, workspace=projectWorkspace.roster ? {...projectWorkspace,rules:r} : projectWorkspace
+      if(r.transferParts && r.transferParts.length>2)return checkTransferRest(multiTransferDay(source,employee,date,r,workspace,calculateWorkbench,dayCountResult),r)
       const baseSegments=shiftSegments(workspace)
       notes.forEach(note=>validateScheduleRecord(workspace,note))
       const calendarRest = isRestDate(date, r)
@@ -387,7 +391,7 @@ export function calculateWorkbench(
         if (!result.issues.includes('半天天数待确认')) result.issues.push('半天天数待确认')
         if (!result.statuses.includes('待核对')) result.statuses.push('待核对')
       }
-      return result
+      return checkTransferRest(result,r)
     })
   )
 }

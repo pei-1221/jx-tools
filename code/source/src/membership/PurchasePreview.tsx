@@ -1,10 +1,11 @@
 import { useId, useState } from 'react'
 import { AccountModal } from '../account/AccountFields'
+import type { products, ProductId } from '../../server/user-account/member-catalog'
 
-export type MembershipOffer = { name: string; cents: number; days: number; scope: string; feature: string; single: boolean }
+export type MembershipOffer = (typeof products)[ProductId] & { scopeName: string; feature: string }
 
 /** 勾选仅限当前购买弹窗。查看协议保留选择，结束预览后重新购买需再次勾选。 */
-export function PurchasePreview({ offer, expansion, close }: { offer: MembershipOffer; expansion: string; close: () => void }) {
+export function PurchasePreview({ offer, expansion, renewal, close }: { offer: MembershipOffer; expansion: string; renewal: string; close: () => void }) {
   const id = useId()
   const [agreed, setAgreed] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)
@@ -15,7 +16,7 @@ export function PurchasePreview({ offer, expansion, close }: { offer: Membership
       <div className="order-body">
         <section className="order-summary">
           <div className="order-product"><h3>{offer.name}</h3><strong className="order-price"><small>¥</small>{amount}</strong></div>
-          <p>{offer.single ? offer.feature : '包含'+offer.scope+'的全部会员功能'}</p>
+          <p>{offer.scopeName} · {offer.feature}</p>
           <div className="order-duration">自开通起 {offer.days} 天<span> · </span>手动续费</div>
         </section>
         <div className="order-consent">
@@ -33,9 +34,9 @@ export function PurchasePreview({ offer, expansion, close }: { offer: Membership
     {notice && <AccountModal title={notice} busy={false} close={() => setNotice(null)}>
       <div className="member-details">{notice === '会员服务协议' ? <>
         <p>所选套餐：{offer.name}，¥{amount}，自开通起 {offer.days} 天，手动续费。</p>
-        <p>适用模块：{offer.scope}。{offer.feature}。</p>
-        {!offer.single && <p>{expansion}</p>}
-        <p>审阅稿：到期后已有方案的使用范围、提前续费及套餐重叠的处理方式待定。</p>
+        <p>适用模块：{offer.scopeName}。{offer.feature}。</p>
+        <p>{renewal}</p>
+        {offer.scope === 'all' && <p>{expansion}</p>}
       </> : <>
         <p><strong>买错模块。</strong>购买单模块月卡时选错模块，且尚未使用该订单的付费功能，可申请全额原路退款。</p>
         <p><strong>重复扣款。</strong>同一笔订单重复扣款，退回重复扣取的金额。</p>

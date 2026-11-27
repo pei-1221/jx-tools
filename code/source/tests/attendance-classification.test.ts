@@ -126,7 +126,7 @@ void test('every leave type has its own duration and stays outside recognized wo
     leaveTypes.forEach(/* 逐假种核对时长，仅当前登记类型应有七小时。 */ (key) =>
       assert.equal(day.leaveByTypeSeconds[key], key === type ? 7 * 3600 : 0)
     )
-    const heading = type === '请假' ? '一般请假小时' : type + '小时'
+    const heading = type + '小时'
     const row = reports.summaryRows.find(/* 按工号提取汇总行。 */ (row) => row[0] === 'A')!
     assert.equal(row[reports.summaryRows[0].indexOf(heading)], 7)
     assert.equal(row[6], 0)

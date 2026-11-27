@@ -34,17 +34,25 @@ try {
       ['全模块月卡', '¥49.00', 30], ['全模块季卡', '¥99.00', 90],
     ]) {
       if (module) await button(module).click()
+      const plan=page.locator('article').filter({has:button('购买'+name)})
+      await plan.getByText(/不限次/).waitFor()
       await button('购买'+name).click()
       const order = page.getByRole('dialog', {name:'确认订单'})
       const consent = order.getByRole('checkbox'), confirm = button('确认购买',order)
       await order.getByRole('heading',{name,exact:true}).waitFor()
       assert.equal(await order.locator('.order-price').textContent(), price)
+      await order.getByText(/不限次/).waitFor()
       await order.getByText('自开通起 '+days+' 天 · 手动续费').waitFor()
       assert.equal(await consent.isChecked(),false)
       assert.ok(await confirm.isDisabled())
       for (const notice of ['会员服务协议','退款须知']) {
         await button('《'+notice+'》',order).click()
-        await button('返回购买',page.getByRole('dialog',{name:notice})).click()
+        const details=page.getByRole('dialog',{name:notice})
+        if (notice==='会员服务协议') {
+          await details.getByText(/不限次/).waitFor()
+          await details.getByText(/同一范围提前续费.*不同范围各自计时/).waitFor()
+        }
+        await button('返回购买',details).click()
         assert.equal(await consent.isChecked(),false)
       }
       await consent.check()

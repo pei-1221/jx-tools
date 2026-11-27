@@ -14,6 +14,7 @@ export function shiftSegments(w: AttendanceWorkspace): Interval[] {
 /** Time counted as work, independent from how many punches are required. */
 /** 计算应计工作时段；两卡制也可扣除独立设置的午休。 */
 export function workSegments(r: Rules): Interval[] {
+  if(r.transferParts?.length)return r.transferParts.map(p=>p.span)
   const points = r.points.map(/* 将计划时刻换算为与午休边界相同的秒数单位。 */ (point) => seconds(point.scheduled))
   if (r.mode === 'four') return [[points[0], points[1]], [points[2], points[3]]]
   return r.lunch?.enabled
@@ -58,7 +59,7 @@ export function workingIntervals(
   })
 }
 
-/** 确认排班时检查登记是否与工作段相交，确认休息还须在班次边界内，否则拒绝保存。 */
+/** 确认排班时检查登记是否与工作段相交，排休还须在班次边界内，否则拒绝保存。 */
 export function validateScheduleRecord(w: AttendanceWorkspace, note: Supplement): void {
   if (!note.confirmSchedule || note.type === '补卡' || note.type === '加班') return
   const start = seconds(note.start), end = seconds(note.end)
@@ -66,14 +67,14 @@ export function validateScheduleRecord(w: AttendanceWorkspace, note: Supplement)
   if (!length(segments.map(/* 逐班段计算登记的有效交集，用于拒绝完全落在班外的安排。 */ (segment) => intersect(segment, [start, end]))))
     throw new Error('登记时间未覆盖班次，请填写需要处理的工作时间。')
   if (note.type === '休息日确认' && (start < segments[0][0] || end > segments.at(-1)![1]))
-    throw new Error('确认休息请填写班次范围内的开始、结束时间。')
+    throw new Error('排休的开始、结束时间须在班次范围内。')
 }
 
 /** 向操作者说明这条登记将改变哪些半天的工作安排。 */
 export function scheduleChangeText(
   w: AttendanceWorkspace, calendarRest: boolean, note: Supplement
 ): string {
-  if (note.type === '休息日确认') return '按填写范围确认休息'
+  if (note.type === '休息日确认') return '按填写时段登记排休'
   if (note.type === '确认出勤') return '确认已有打卡属于出勤，按现有规则取卡'
   if (!calendarRest || !note.confirmSchedule ||
       !(absenceTypes as readonly string[]).includes(note.type)) return '沿用原工作日历'
