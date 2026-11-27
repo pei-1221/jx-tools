@@ -14,7 +14,7 @@ const col = (key: string, label: string, help: string, extra: Partial<MetricColu
 const identity = [col('id', '工号', '源表员工工号。'), col('name', '姓名', '源表员工姓名。'), col('department', '部门', '源表员工部门。')]
 export const hourMetricColumns: MetricColumn[] = [
   ...identity,
-  col('expected', '应出勤(h)', '逐日累加生效班次的计划工时；具体日期设置优先，按规则排除午休，不受个人休假、休息或休息日出勤改变。'),
+  col('expected', '应出勤(h)', '逐日累加生效班次的计划工时，按规则排除午休。按规则全天排休计0小时；原工作日补记排休、个人休假或休息日确认出勤，沿用原排班计划工时。'),
   col('explanation', '说明', '列出一级分类合计与应出勤的差额及具体来源；相抵的增加与减少仍分别列出。不以差额倒推或补足真实工时。'),
   col('recognized', '认可工时(h)', '打卡记录工时＋因公外出，不含重复时段及另列的有据加班。', { tier: 1 }),
   col('worked', '打卡记录工时(h)', '工作日打卡认可＋休息日打卡认可；按已采用卡点覆盖的有效工作时段计算，保留真实时长。', { tier: 2, parent: 'recognized' }),
@@ -25,7 +25,7 @@ export const hourMetricColumns: MetricColumn[] = [
   col('restBusiness', '休息日因公外出认可(h)', '规则日历休息日，经确认安排后认可的因公外出工时。', { tier: 3, parent: 'business' }),
   col('leave', '休假合计(h)', '一般请假、年假、调休、病假、事假、其他假六项之和。', { tier: 1 }),
   ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，定义报表字段及其层级信息。 */ (type, i) => col('leave' + i, (type === '请假' ? '一般请假' : type) + '(h)', '按已登记' + type + '与该员工有效工作时段的交集计算，排除午休。已确认改变个人安排的记录沿用现有审核口径。', { tier: 2, parent: 'leave' })),
-  col('rest', '安排休息(h)', '仅统计规则工作时段内人工确认的休息，周末等日历休息不计入；按规则排除午休。', { tier: 1 }),
+  col('rest', '排休工时(h)', '单位安排的排休只计与原班次工作时段重叠的小时，扣除午休。日历休息日及按规则全天排休的日期没有计划工时，本列计0小时。', { tier: 1 }),
   col('absence', '登记旷工(h)', '人工登记旷工覆盖的有效工作时长；缺卡不自动认定为旷工。', { tier: 1, anomaly: true }),
   col('unknown', '未确认(h)', '因缺卡、无效取卡或依据变更等尚不能确认的应工作时段，扣除已登记安排；不直接用应出勤减认可倒算。', { tier: 1, anomaly: true }),
   col('late', '迟到(h)', '沿用现有取卡与宽限口径，将迟到秒数换算小时；缺卡时不同时认定迟到，不参与一级分类相加。', { defaultVisible: true, tier: 2, anomaly: true }),
@@ -34,14 +34,14 @@ export const hourMetricColumns: MetricColumn[] = [
 ]
 export const dayMetricColumns: MetricColumn[] = [
   ...identity,
-  col('expected', '应出勤天数', '按考勤规则日历的工作日计1天，休息日计0天，具体日期设置优先；个人安排不改变本列。'),
+  col('expected', '应出勤天数', '按生效排班统计应出勤天数。按规则全天排休计0天；原工作日补记排休或个人休假，保留原应出勤天数。'),
   col('explanation', '说明', '仅列出待确认、待核对、登记旷工与分类不闭合等异常；正常显示—。完整汇总在导出末列。'),
   col('attendance', '出勤天数', '打卡出勤天数＋因公外出天数。按已确认半天计0.5天，不按小时折算。', { tier: 1 }),
-  col('punchDays', '打卡出勤天数', '出勤天数中除因公外出外的已确认出勤半天，包含已批准部分休息后的有效出勤。', { tier: 2, parent: 'attendance' }),
+  col('punchDays', '打卡出勤天数', '出勤天数中除因公外出外的已确认出勤半天，包含在部分时段排休后核实的有效出勤。', { tier: 2, parent: 'attendance' }),
   col('business', '因公外出天数', '因公外出完整覆盖半天计0.5天，已包含在出勤天数中。', { tier: 2, parent: 'attendance' }),
   col('leave', '休假合计天数', '一般请假、年假、调休、病假、事假、其他假六项之和。', { tier: 1 }),
   ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，定义报表字段及其层级信息。 */ (type, i) => col('leave' + i, (type === '请假' ? '一般请假' : type) + '天数', type + '记录完整覆盖一个半天计0.5天；混合或部分覆盖暂不强行归类。', { tier: 2, parent: 'leave' })),
-  col('rest', '休息天数', '日历休息或人工安排休息，整半天无需出勤计0.5天。与工时表安排休息范围不同，不能直接乘日工时。', { tier: 1 }),
+  col('rest', '休息天数', '包含工作日历中的休息和单位安排的排休。整个半天休息计0.5天，同一半天只归类一次。调休计入休假合计。', { tier: 1 }),
   col('absence', '登记旷工天数', '人工登记旷工完整覆盖半天计0.5天；缺卡不自动认定旷工。', { tier: 1, anomaly: true }),
   col('unknown', '待确认天数', '尚无法明确归类的半天数×0.5，归类前不再计入出勤、休假等其他分类。', { tier: 1, anomaly: true }),
   col('lateCount', '迟到次数', '按员工和日期统计；当天有已认定迟到记1次，同一天多个时段迟到只计1次。不参与天数分类相加。', { tier: 1, anomaly: true }),
@@ -120,7 +120,7 @@ export function makeMetricReports(source: AttendanceSource, results: DayResult[]
     }
     const difference = ['recognized', 'leave', 'rest', 'absence', 'unknown'].reduce(/* 按工时分类求和并对照应出勤，得到核对差额。 */ (sum, k) => sum + Number(raw[k]), 0) - expectedHours
     const lead = difference ? (difference > 0 ? '多' : '少') + hours(Math.abs(difference)) + 'h' : ''
-    if (Number(raw.rest)) reasons.push('安排休息' + hours(Number(raw.rest)) + 'h')
+    if (Number(raw.rest)) reasons.push('排休' + hours(Number(raw.rest)) + 'h')
     if (Number(raw.absence)) reasons.push('登记旷工' + hours(Number(raw.absence)) + 'h')
     if (Number(raw.unknown)) reasons.push('未确认' + hours(Number(raw.unknown)) + 'h')
     if (days.some(/* 检查是否至少有一笔记录尚待人工核对。 */ d => d.pending)) reasons.push('仍有待核对事项')
@@ -165,7 +165,7 @@ export function fullMetricExplanation(row: MetricValues, hour: boolean): string 
   const parts: string[] = []
   if (Number(row.expected)) parts.push('应出勤' + row.expected + unit)
   if (Number(row[attendance])) parts.push((hour ? '认可工时' : '实际出勤') + row[attendance] + unit + (Number(row.business) ? '（含因公外出' + row.business + unit + '）' : ''))
-  if (Number(row.rest)) parts.push((hour ? '安排休息' : '休息') + row.rest + unit)
+  if (Number(row.rest)) parts.push((hour ? '排休' : '休息') + row.rest + unit)
   if (Number(row.leave)) parts.push('休假' + row.leave + unit + (leaves.length ? '（' + leaves.join('，') + '）' : ''))
   for (const [key, label] of [['absence', '登记旷工'], ['unknown', hour ? '未确认' : '待确认'], ['pending', '待核对'], ...(hour ? [['late', '迟到'], ['early', '早退'], ['overtime', '有据加班']] : [])]) {
     if (Number(row[key])) parts.push(label + row[key] + (key === 'pending' ? '天' : unit))

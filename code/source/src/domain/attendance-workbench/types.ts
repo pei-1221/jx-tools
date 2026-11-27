@@ -46,7 +46,7 @@ export type LeaveType = (typeof leaveTypes)[number]
 export const absenceTypes = [...leaveTypes, '外出', '旷工'] as const
 /** 将考勤内部状态映射为展示名称。 */
 export function attendanceLabel(value: string): string {
-  return value === '外出' ? '因公外出' : value === '休息日确认' ? '确认休息' : value
+  return value === '外出' ? '因公外出' : value === '休息日确认' ? '排休' : value
 }
 export type SupplementType =
   (typeof absenceTypes)[number] | '补卡' | '加班' | '休息日确认' | '确认出勤'

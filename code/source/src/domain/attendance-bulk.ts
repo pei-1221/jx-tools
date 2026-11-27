@@ -179,7 +179,7 @@ export async function bulkTemplate(
       rows: [
         ['类型', '开始时间', '结束时间', '填写示例'],
         ['确认出勤', w.rules.points[0].scheduled, w.rules.points[3].scheduled, '休息日确实上班：填写确认范围，按已有打卡计算；缺卡仍待核对'],
-        ['确认休息', w.rules.points[0].scheduled, w.rules.points[3].scheduled, '按班次范围确认休息'],
+        ['排休', w.rules.points[0].scheduled, w.rules.points[3].scheduled, '单位安排全天排休，按员工当天班次填写'],
         ['补卡', w.rules.points[0].scheduled, w.rules.points[0].scheduled, '单个时间点，两列相同'],
         ['年假', w.rules.points[0].scheduled, w.rules.mode === 'four' ? w.rules.points[1].scheduled : w.rules.points[3].scheduled, '按已批准的请假时间填写'],
         ['因公外出', w.rules.points[0].scheduled, w.rules.points[3].scheduled, '按核实的外出时间填写'],
@@ -293,11 +293,12 @@ export async function inspectBulk(
         throw Error(
           `姓名与工号不一致；系统姓名为${employee.name}，不会按姓名猜测工号。`
         )
-      const type = (
-        text(raw[3]) === '因公外出' ? '外出' : text(raw[3]) === '确认休息' ? '休息日确认' : text(raw[3])
-      ) as Supplement['type']
-      if (!typeNames.includes(type))
-        throw Error('补充类型无效，请按模板列出的类型填写。')
+      const enteredType = text(raw[3])
+      // 旧模板的“确认休息”与新版“排休”沿用同一记录类型，重复导入仍按同一事实判重。
+      const type = enteredType === '确认休息' ? '休息日确认' :
+        typeNames.find(candidate => candidate === enteredType || attendanceLabel(candidate) === enteredType)
+      if (!type) throw Error('补充类型无效，请按模板列出的类型填写。')
+      if (type === '休息日确认') display[5] = attendanceLabel(type)
       if (type === '确认出勤' && (!text(raw[4]) || !text(raw[5])))
         throw Error('确认出勤请填写开始、结束时间。')
       const note: Supplement = type === '确认出勤'
@@ -396,7 +397,7 @@ export async function inspectBulk(
       row.pending = day.pending
       row.resultText = day.pending ? day.issues.join('；') : `认可${hours(day.recognizedSeconds)}h`
       if (row.note!.type === '确认出勤' && !day.workingIntervals.length) {
-        row.status = '错误'; row.errors.push('当天已确认休息，请先核对休息记录。')
+        row.status = '错误'; row.errors.push('当天已排休，请先核对排休记录。')
       }
       row.effect += '；' + (day.issues.includes('半天天数待确认')
         ? '混合半天，天数待确认' : day.pending ? day.issues.join('；') : '对应核对已完成')

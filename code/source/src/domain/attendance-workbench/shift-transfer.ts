@@ -217,7 +217,7 @@ export function adjustedDay<T extends TransferSchedule>(day:T,list:ShiftTransfer
     const originalBands=scheduledParts({...day,rest:false})
     const rules=rulesForParts(day.rules,parts,date)
     rules.transferRest=cut(originalBands,parts).map(p=>p.span)
-    return {...day,segments:undefined,rules,rest:!parts.length,reason:'临时调班',basis:'临时调班'}
+    return {...day,segments:undefined,rules,rest:!parts.length,scheduledRest:!parts.length,reason:'临时调班',basis:'临时调班'}
   }catch(e){return {...day,issue:e instanceof Error?e.message:'调班冲突'}}
 }
 

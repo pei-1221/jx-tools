@@ -109,7 +109,7 @@ export function RecordsPanel({
       <summary>补充记录与休息日审核</summary>
       <p className="muted">
         {employee} · {date}
-        。只补充经核实的事实，填写原因。因公外出按审核时段计入认可工作，私人外出请选择事假。确认休息按填写的班次范围生效。
+        。只补充经核实的事实，填写原因。因公外出按审核时段计入认可工作，私人外出请选择事假。排休按单位安排的实际时段填写。
       </p>
       <form
         onSubmit={/* 提交表单时，核对输入并保存记录草稿，更新错误信息为“”。 */ (e) => {
@@ -153,7 +153,7 @@ export function RecordsPanel({
             >
               <optgroup label="实际出勤确认">
                 <option value="确认出勤">确认出勤</option>
-                <option value="休息日确认">确认休息</option>
+                <option value="休息日确认">{attendanceLabel('休息日确认')}</option>
               </optgroup>
               <optgroup label="考勤补充记录">
               {['补卡', ...absenceTypes, '加班'].map(/* 显示可登记的补卡、各类缺勤和加班类型。 */ (type) => (

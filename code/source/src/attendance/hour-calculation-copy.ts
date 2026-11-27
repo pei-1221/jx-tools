@@ -1,6 +1,6 @@
 /** Dialog-only wording; export descriptions and calculation rules remain unchanged. */
 export const hourCalculationCopy: Record<string, { text: string; example?: string }> = {
-  expected: { text: '逐日累加每位员工生效班次的计划工时，按规则扣除午休，具体日期设置优先。个人休假、确认休息及休息日出勤均不改变本项。', example: '22个工作日，每天8小时，应出勤176小时。' },
+  expected: { text: '逐日累加生效班次的计划工时，按规则扣除午休。按规则全天排休计0小时；原工作日补记排休、个人休假或休息日确认出勤，保留原计划工时。', example: '22个工作日，每天8小时，应出勤176小时。' },
   explanation: { text: '显示工时差额及原因，如休息日出勤、迟到、早退或未确认。' },
   recognized: { text: '打卡记录工时＋因公外出工时，重叠时间不重复计算。', example: '打卡认可3小时，下午因公外出5小时，合计8小时。' },
   worked: { text: '按采用的上下班卡计算，只计有效工作时段。' },
@@ -16,7 +16,7 @@ export const hourCalculationCopy: Record<string, { text: string; example?: strin
   leave3: { text: '病假在有效工作时段内的时长，按规则扣除午休。' },
   leave4: { text: '事假在有效工作时段内的时长，按规则扣除午休。' },
   leave5: { text: '其他假期在有效工作时段内的时长，按规则扣除午休。' },
-  rest: { text: '工作时段内人工确认的休息，周末等日历休息不计入。', example: '批准员工下午休息，计5小时；正常周日休息不计入本列。' },
+  rest: { text: '单位安排的排休按与原班次工作时段重叠的时长计算，扣除午休。日历休息日和按规则全天排休的日期计0小时。', example: '原班次为09:00–12:00、14:00–18:00。单位安排整个下午排休，计4小时。' },
   absence: { text: '人工确认的旷工时长，缺卡不会自动算旷工。' },
   unknown: { text: '因缺卡、取卡异常等暂时无法确认的工作时长。', example: '两次打卡模式下，只有上班卡，没有下班卡，也没有其他登记，需要核实。' },
   late: { text: '到岗前与已批准假期重叠的应出勤时间先扣除，再应用迟到宽限；缺卡时段不同时计算迟到。', example: '09:00上班，09:30—10:30已获批年假，10:45到岗，无宽限时迟到45分钟。' },

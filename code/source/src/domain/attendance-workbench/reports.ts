@@ -254,14 +254,14 @@ export function makeAttendanceReports(
     ],
     ['中午最小间隔分钟', w.rules.gapMinutes, '宽限分钟', w.rules.graceMinutes],
     ['规则快照', JSON.stringify(w.rules)],
-    ...(w.roster ? [['复用规则',w.roster.name],...w.roster.plan.groups.map(g=>['常规班次',g.by,g.value,JSON.stringify(g.rules)]),...w.roster.plan.adjustments.map(a=>['排班调整',a.by,a.value,a.period,a.when,a.rest?'休息':a.start??'',a.end??''])] : []),
+    ...(w.roster ? [['复用规则',w.roster.name],...w.roster.plan.groups.map(g=>['常规班次',g.by,g.value,JSON.stringify(g.rules)]),...w.roster.plan.adjustments.map(a=>['排班调整',a.by,a.value,a.period,a.when,a.rest?'排休':a.start??'',a.end??''])] : []),
     [
       '符号图例',
       ...statusLabels.map(/* 转换 statusLabels 中的每一项，合并 w.symbols[s] + ' = ' 和 attendanceLabel(s)。 */ (s) => w.symbols[s] + ' = ' + attendanceLabel(s)),
     ],
     [
       '说明',
-      '不计算薪资；确认休息不增加工时；已确认的休假或因公外出仅调整该员工对应半天，其余沿用日历；历史“外出”按因公外出解释，须复核；有待核对事项的汇总未完整。',
+      '不计算薪资；排休不增加认可工时；已确认的休假或因公外出仅调整该员工对应半天，其余沿用日历；历史“外出”按因公外出解释，须复核；有待核对事项的汇总未完整。',
     ],
   ]
   const metrics = makeMetricReports(source, results, month, w)

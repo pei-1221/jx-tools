@@ -21,7 +21,9 @@ type Props = { inspect?: boolean; closeInspector?: () => void; source: Attendanc
 const all: Scope = { by: 'all', value: '' }
 /** 显示员工当天的最终班次及生效依据。 */
 function scheduleTime(s: Schedule) {
-  return s.issue ? '待修正' : s.rest ? '休息' : s.rules.points[0].scheduled + '–' + s.rules.points[3].scheduled
+  if (s.issue) return '待修正'
+  if (s.rest) return s.scheduledRest ? '全天排休' : '休息日'
+  return s.rules.points[0].scheduled + '–' + s.rules.points[3].scheduled
 }
 /** 现有项目草稿、可复用模板与单日排班分别保存，预览通过后进入原人工核对流程。 */
 export function AttendanceReuse({ inspect, closeInspector, source, workspace, month, disabled, onApply, onPreview }: Props) {
@@ -232,7 +234,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
     }
   }
   function listRows() {
-    return <><ul className="roster-rules">{[...current.groups.map((g, i) => ({ label: scopeText(g) + ' · 常规工作日', time: g.rules.points[0].scheduled + '–' + g.rules.points[3].scheduled, i, period: 'regular' as const })), ...current.adjustments.map((a, i) => ({ label: scopeText(a) + ' · ' + (a.period === 'week' ? '每' + weekdays[Number(a.when)] : a.when), time: a.rest ? '休息' : (a.start || '沿用') + '–' + (a.end || '沿用'), i, period: a.period }))].map(row => <li key={row.period + row.i}>
+    return <><ul className="roster-rules">{[...current.groups.map((g, i) => ({ label: scopeText(g) + ' · 常规工作日', time: g.rules.points[0].scheduled + '–' + g.rules.points[3].scheduled, i, period: 'regular' as const })), ...current.adjustments.map((a, i) => ({ label: scopeText(a) + ' · ' + (a.period === 'week' ? '每' + weekdays[Number(a.when)] : a.when), time: a.rest ? '全天排休' : (a.start || '沿用') + '–' + (a.end || '沿用'), i, period: a.period }))].map(row => <li key={row.period + row.i}>
       <span>{row.label} {row.time}</span>
       <button className="secondary" onClick={() => {
         const slot = row.period==='regular'?{...current.groups[row.i],period:row.period,when:''}:current.adjustments[row.i]
@@ -430,7 +432,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
         {edit.replace && edit.replace.length > 1 && <label>采用的安排
           <select data-roster-focus aria-label="采用的安排" value={edit.index} onChange={e => openRow(edit.period, Number(e.target.value), edit.replace)}>{edit.replace.map(i => {
             const a = edit.period === 'regular' ? current.groups[i].rules : current.adjustments[i]
-            return <option key={i} value={i}>{'points' in a ? a.points[0].scheduled + '–' + a.points[3].scheduled : a.rest ? '休息' : (a.start || '沿用') + '–' + (a.end || '沿用')}</option>
+            return <option key={i} value={i}>{'points' in a ? a.points[0].scheduled + '–' + a.points[3].scheduled : a.rest ? '全天排休' : (a.start || '沿用') + '–' + (a.end || '沿用')}</option>
           })}</select>
         </label>}
 
@@ -465,7 +467,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
         {edit.period !== 'regular' && <label className="jx-day-arrangement">当天安排
           <select value={edit.rest ? 'rest' : 'work'} onChange={e => patch({ rest: e.target.value === 'rest' })}>
             <option value="work">调整班次</option>
-            <option value="rest">休息</option>
+            <option value="rest">排休</option>
           </select>
         </label>}
 

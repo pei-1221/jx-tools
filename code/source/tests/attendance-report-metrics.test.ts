@@ -98,6 +98,7 @@ void test('non-hour and nested columns stay out of default view; direct children
 void test('export uses identical metrics and header-only hierarchy styles; expected persists in legacy summary', /* 导出与页面共用指标，仅标题应用层级样式，旧汇总仍保留应出勤。 */ () => {
   const { w, source } = fixture()
   w.supplements = [note('2026-10-01', '休息日确认')]
+  w.journal = [{ at: '2026-10-01T10:00:00Z', action: '新增', after: w.supplements[0] }]
   const report = makeAttendanceReports(source, calculateWorkbench(source, month, w), month, w)
   assert.equal(report.summaryRows[1][3], 176)
   const bytes = exportTables(report.reportSheets), book = read(bytes, { type: 'array' })
@@ -107,6 +108,15 @@ void test('export uses identical metrics and header-only hierarchy styles; expec
     const expected = metricMatrix(metrics)
     expected.forEach(/* 将报表每一数据行与对应导出单元格逐列对照。 */ (r, i) => assert.deepEqual(rows[i + 2].slice(0, r.length), r))
   }
+  const hourRows = utils.sheet_to_json<unknown[]>(book.Sheets['工时表'], { header: 1 })
+  const supplements = hourRows.findIndex(row => row[0] === '补充记录')
+  const journal = hourRows.findIndex(row => row[0] === '补充记录修改历史')
+  assert.ok(hourRows[2].includes('排休工时(h)'))
+  assert.equal(hourRows[supplements + 2][2], '排休')
+  assert.deepEqual(JSON.parse(String(hourRows[journal + 2][3])), { ...w.supplements[0], type: '排休' })
+  assert.equal(w.journal[0].after?.type, '休息日确认')
+  assert.equal(report.hourMetrics.rows[0].rest, 8)
+  assert.equal(report.dayMetrics.rows[0].rest, 10)
   const files = unzipSync(bytes), styles = strFromU8(files['xl/styles.xml'])
   for (const c of ['FFF4CC','E4EFFF','E3F5F1']) assert.ok(styles.includes(c))
   const rows = calculateWorkbench(source, month, w)

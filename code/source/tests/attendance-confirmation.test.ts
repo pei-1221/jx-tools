@@ -72,7 +72,7 @@ void test('reject wrong employee, workday, empty evidence, absent punches, confl
   assert.throws(/* 同张卡同时分配两个互斥节点时拒绝保存。 */ () => confirmAttendancePunches(source, month, w, '001', date, { 0: 'p0', 3: 'p0' }, '核实'), /顺序/)
   assert.throws(/* 不存在的打卡标识不能作为核实依据。 */ () => confirmAttendancePunches(source, month, w, '001', date, { 0: 'fake' }, '核实'), /真实/)
   const rest = saveSupplement(w, { id: 'r', employee: '001', date, type: '休息日确认', start: '09:00', end: '18:00', reason: '批准休息', confirmSchedule: true }, source.employees, month)
-  assert.throws(/* 已确认全天休息的日期不能再按出勤处理。 */ () => confirmAttendancePunches(source, month, rest, '001', date, {}, '核实'), /已确认休息/)
+  assert.throws(/* 已确认全天休息的日期不能再按出勤处理。 */ () => confirmAttendancePunches(source, month, rest, '001', date, {}, '核实'), /已排休/)
 })
 void test('batch required-time confirmation equals single automatic result, duplicate is skipped, errors stay isolated', /* 批量确认须与单条处理一致，重复行跳过，错误不波及其他行。 */ async () => {
   const { w, source } = setup()

@@ -48,7 +48,7 @@ async function templateRows(rows: (string | number)[][], legacy = false, w = def
   return exportTables(tables)
 }
 /** 构造带可疑参考文本的登记行，检验预览会重新计算。 */
-const entry = (type = '确认休息', start = '09:00', end = '18:00', reason = '已核实') =>
+const entry = (type = '排休', start = '09:00', end = '18:00', reason = '已核实') =>
   ['001', '示例甲', saturday, '伪造参考，不应作为计算依据', '伪造打卡', type, start, end, reason]
 
 void test('scheduled rest confirmation clears both markers and preserves punches, other employee and rules', /* 排班日确认休息应清除对应标记，同时保留原卡、他人记录及规则。 */ () => {
@@ -159,7 +159,8 @@ void test('XLSX template contains independent examples, frozen identity columns,
   const xml = strFromU8(files['xl/worksheets/sheet2.xml'])
   assert.match(xml, /dataValidation type="list"/)
   assert.match(xml, /sqref="F11:F2010"/)
-  assert.match(xml, /确认休息/)
+  assert.match(xml, /排休/)
+  assert.doesNotMatch(xml, /确认休息|休息日确认/)
   assert.match(xml, /xSplit="3" ySplit="10"/)
   assert.match(xml, /<row r="1" hidden="1"/)
   assert.match(xml, /<c r="A11"[^>]*s="/)
@@ -185,8 +186,12 @@ void test('V2 bulk confirmation recalculates actual problems and requires explic
   assert.deepEqual(w, before)
   const next = applyBulk(preview, w, source(), false)
   assert.equal(day(next).pending, false)
-  const repeated = await inspectBulk(bytes, 'template.xlsx', binding, source(), next)
-  assert.equal(repeated.rows[0].status, '重复')
+  for (const alias of ['排休', '确认休息', '休息日确认']) {
+    const repeated = await inspectBulk(await templateRows([entry(alias)]), 'template.xlsx', binding, source(), next)
+    assert.equal(repeated.rows[0].raw[5], '排休')
+    assert.equal(repeated.rows[0].note!.type, '休息日确认')
+    assert.equal(repeated.rows[0].status, '重复')
+  }
 })
 
 void test('old V1 templates remain readable without silently changing their historical schedule semantics', /* 旧版模板可读，并沿用其历史排班口径。 */ async () => {
