@@ -2,7 +2,7 @@ import { RuleScopePicker, sameScope } from './RuleScopePicker'
 import { RuleHoursPreview, type RuleSlot } from './RuleHoursPreview'
 import { RosterDialog as Sheet } from './RosterDialog'
 import { openAttendanceHelp } from '../attendance/AttendanceHelp'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useAccount } from '../account/context'
 import { reuseTemplates } from '../domain/local-project'
 import type { AttendanceSource, AttendanceWorkspace, Employee } from '../domain/attendance-workbench/types'
@@ -29,6 +29,10 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
   const [detail, setDetail] = useState<Employee>(), [edit, setEdit] = useState<Edit>(), [located, setLocated] = useState<Target>()
   const [issuesOpen, setIssuesOpen] = useState(false), [manage, setManage] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false)
   const [scopes,setScopes] = useState<Scope[]>([])
+  const [scopeOpen, setScopeOpen] = useState(false)
+  const scopePanelId = useId()
+  const showPicker = !!edit && edit.index === undefined && !located
+  const scopeProps = { scopes, employees: source.employees, change: setScopes, panelId: scopePanelId, open: scopeOpen, toggle: setScopeOpen }
   const [hoursRow,setHoursRow] = useState<{slot:RuleSlot;index:number}>()
   const lock = useRef(false)
   const current = useMemo(() => plan ?? { groups: [{ ...all, rules: workspace.rules }], adjustments: [] }, [plan, workspace.rules])
@@ -85,6 +89,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
   }
   function startEdit(scope: Scope = all, period: Edit['period'] = 'week', when = '1') {
     setError('')
+    setScopeOpen(false)
     setScopes(scope.by === 'all' ? [] : [scope])
     setEdit({ ...scope, period, when, start: '', end: '', rest: false })
     setLocated(undefined)
@@ -165,7 +170,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
     </li>)}</ul>
   }
   const patch = (v: Partial<Edit>) => setEdit(old => old && ({ ...old, ...v }))
-  return <section className="card roster">
+  return <section className="card roster ar-page">
     <div hidden={inspect}><h2>{preview ? '考勤规则复用预览' : '跨月复用考勤规则'}</h2>
 
     {!user ? <button className="secondary" onClick={login}>登录使用</button> : <fieldset disabled={disabled || busy}>
@@ -317,7 +322,8 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
 
     {hoursRow && <RuleHoursPreview {...hoursRow} plan={current} workspace={workspace} employees={source.employees} dates={days} close={()=>setHoursRow(undefined)}/>}
     {edit && <Sheet title={located ? '定位并修改' : edit.index === undefined ? '增加考勤规则' : '编辑排班'} close={() => setEdit(undefined)}>
-      <form onSubmit={e => {
+      <p className="editor-name">规则名称 <strong>{name || '当前考勤规则'}</strong></p>
+      <form className="editor-fields" onSubmit={e => {
         e.preventDefault()
         void perform(async () => applyEdit())
       }}>
@@ -331,7 +337,8 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
           })}</select>
         </label>}
 
-        {edit.index === undefined && !located ? <RuleScopePicker scopes={scopes} employees={source.employees} change={setScopes}/> : <p>适用范围 {scopeText(edit)}</p>}
+        <div className="edit-grid">
+        {showPicker ? <RuleScopePicker {...scopeProps} /> : <label>适用范围<input readOnly value={scopeText(edit)} /></label>}
 
         <label>生效方式
           <select disabled={edit.index !== undefined || !!located} value={edit.period} onChange={e => patch({ period: e.target.value as Edit['period'], when: e.target.value === 'date' ? date : '1', rest: false })}>
@@ -341,21 +348,23 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
           </select>
         </label>
 
-        {edit.period === 'week' && <label>星期
+        {showPicker && scopeOpen && <RuleScopePicker {...scopeProps} panel />}
+        {edit.period === 'week' && <label>重复日期
           <select disabled={!!located} value={edit.when} onChange={e => patch({ when: e.target.value })}>{weekdays.map((v, i) => <option value={i} key={v}>{v}</option>)}</select>
         </label>}
         {edit.period === 'date' && <label>指定日期
           <input disabled={!!located} type="date" required min={days[0]} max={days.at(-1)} value={edit.when} onChange={e => patch({ when: e.target.value })} />
         </label>}
 
-        {edit.period !== 'regular' && <label>当天安排
+        {edit.period !== 'regular' && <label className="jx-day-arrangement">当天安排
           <select value={edit.rest ? 'rest' : 'work'} onChange={e => patch({ rest: e.target.value === 'rest' })}>
             <option value="work">调整班次</option>
             <option value="rest">休息</option>
           </select>
         </label>}
 
-        {!edit.rest && <div className="roster-tools">
+        </div>
+        {!edit.rest && <div className="shift-times">
           <label>上班时间
             <input data-roster-focus={located && !edit.replace?.length ? true : undefined} type="time" step="1" value={edit.start} onChange={e => patch({ start: e.target.value })} />
           </label>
@@ -365,7 +374,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
         </div>}
 
         <small>{edit.period === 'date' ? '仅调整指定日期。' : '时间留空时沿用原班次。'}</small>
-        <div className="roster-tools">
+        <div className="actions">
           <button type="button" className="secondary" onClick={() => setEdit(undefined)}>取消</button>
           <button disabled={busy} type="submit">保存并预览</button>
         </div>

@@ -110,13 +110,13 @@ try {
   await button('预览当前排班',roster).click()
   async function add(period,when,time,scope,employee){
     await button('添加安排',roster).click()
-    await dialog.locator('summary').click()
+    await dialog.getByRole('button',{name:'适用范围',exact:true}).click()
     for(const choice of (Array.isArray(scope)?scope:[employee?'周航（'+employee+'）':'全体员工'])){
       await dialog.getByRole('checkbox',{name:choice,exact:true}).check()
     }
     await button('完成选择',dialog).click()
     await dialog.getByLabel('生效方式').selectOption(period)
-    if(period==='week')await dialog.getByLabel('星期').selectOption(when)
+    if(period==='week')await dialog.getByLabel('重复日期').selectOption(when)
     else await dialog.getByLabel('指定日期',{exact:true}).fill(when)
     await dialog.getByLabel('上班时间').fill(time)
     await button('保存并预览',dialog).click()
