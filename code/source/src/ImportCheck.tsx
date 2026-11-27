@@ -1,3 +1,4 @@
+import { confirmAttendanceAction } from './attendance/attendanceWindows'
 import { formulaPolicy, sumPolicy } from './cleaning/restore-sums'
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
@@ -127,7 +128,7 @@ export function ImportCheck({
   const newer = project && input ? latestVersionUpdate(project, input) : undefined
 
   /** 将目标工具绑定到指定数据版本后切换页面。 */
-  function move(target: Tool, id: string) {
+  async function move(target: Tool, id: string) {
     if (!project) return
     const existing = project.modules[target]
     const cancelReplay = target === 'cleaning' && !!replayTarget && existing.inputId === id
@@ -135,12 +136,11 @@ export function ImportCheck({
       onContinue(target)
       return
     }
-    if (
-      !window.confirm(
-        '将所选数据版本用于' + toolNames[target] + '？原结果版本会保留，目标模块需重新配置或计算。'
-      )
-    )
-      return
+    const message = '将所选数据版本用于' + toolNames[target] + '？原结果版本会保留，目标模块需重新配置或计算。'
+    const approved = tool === 'attendance'
+      ? await confirmAttendanceAction(message, '使用数据版本', '继续')
+      : window.confirm(message)
+    if (!approved) return
     setRollbackError('')
     void store.run(/* 保存跨模块输入绑定和清洗上下文后，再导航到目标工具。 */ async () => {
       await store.commit(/* 提交状态，将工具绑定到选定输入版本。 */ (current) => {
@@ -181,15 +181,13 @@ export function ImportCheck({
     if (!file || !tool) return
     void store.run(/* 在任务内执行，兼容旧项目中已保存的核对状态，创建数据处理 Worker 并提交指定任务。 */ async () => {
       const existing = project ?? (store.recent ? await upgradeReviewState((await dataTask('prepare', { project: store.recent })).project, space.owner === null) : undefined)
-      if (
-        existing?.modules[tool].inputId &&
-        !window.confirm(
-          '仅更换' +
-            toolNames[tool] +
-            '模块的文件，并重置本模块设置与当前结果；其他模块保持不变，历史数据保留。是否继续？'
-        )
-      )
-        return
+      if (existing?.modules[tool].inputId) {
+        const question = '仅更换' + toolNames[tool] + '模块的文件，并重置本模块设置与当前结果；其他模块保持不变，历史数据保留。是否继续？'
+        const approved = tool === 'attendance'
+          ? await confirmAttendanceAction(question, '更换考勤文件', '更换文件')
+          : window.confirm(question)
+        if (!approved) return
+      }
       const imported = await task('create', { file, tool })
       if (project)
         await store.commit(/* 提交状态，把导入结果接入已有项目。 */ (current) => attachImportedProject(current, imported, tool))
@@ -387,7 +385,7 @@ export function ImportCheck({
         onChange={/* 切换已保存的数据版本；返回已有结果的输入时先确认。 */ (event) => {
           const id = event.target.value
           if (id !== input.id || replayTarget) {
-            move('cleaning', id)
+            void move('cleaning', id)
             return
           }
           if (!cleaningResult || !window.confirm('切换到这个数据版本？已保存的结果可随时重新选择。')) return
@@ -483,9 +481,11 @@ export function ImportCheck({
         aria-label={attendanceProjectOpen ? '项目管理' : undefined}
       >
         {attendanceProjectOpen && (
+          <header className="attendance-project-heading"><h2>项目管理</h2>
           <button className="secondary review-project-close" onClick={/* 点击时，更新projectPanel为假。 */ () => setProjectPanel(false)}>
             关闭项目菜单 ×
           </button>
+          </header>
         )}
         {project && input ? (
           <div className="project-source-bar">

@@ -1,5 +1,7 @@
+import { installAttendanceWindows } from '../attendance/attendanceWindows'
+import '../attendance/window-layout.css'
 import { openAttendanceHelp, openCleaningGuide } from '../attendance/AttendanceHelp'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { ToolDefinition } from '../tool-directory'
 import { CleaningTour } from '../cleaning/CleaningTour'
@@ -23,6 +25,7 @@ export function ToolPage({
   existing?: boolean
 }) {
   const attendance = tool.path === 'attendance'
+  useEffect(() => { if (attendance) return installAttendanceWindows() }, [attendance])
   const cleaning = tool.path === 'cleaning'
   const guide = useFirstVisitGuide(tool.path, !loaded && !attendance && !cleaning)
   const guideButton = useRef<HTMLButtonElement>(null)

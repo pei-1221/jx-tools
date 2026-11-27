@@ -1,3 +1,4 @@
+import { confirmAttendanceAction } from '../attendance/attendanceWindows'
 import { RuleScopePicker, sameScope } from './RuleScopePicker'
 import { RuleHoursPreview, type RuleSlot } from './RuleHoursPreview'
 import { RosterDialog as Sheet } from './RosterDialog'
@@ -129,7 +130,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
     if (!targets.length) throw Error('请选择适用范围。')
     const matches = (row:Scope) => targets.some(scope=>sameScope(scope,row))
     const existing = period==='regular' ? current.groups.filter(matches) : current.adjustments.filter(a=>matches(a)&&a.period===period&&a.when===when)
-    if (bulk && existing.length && !window.confirm(existing.map(scopeText).join('、')+' 已有相同生效方式的安排。采用新安排？')) return
+    if (bulk && existing.length && !await confirmAttendanceAction(existing.map(scopeText).join('、')+' 已有相同生效方式的安排。采用新安排？','替换已有安排','替换安排')) return
     if (period === 'regular') {
       const removed = replace ?? (index === undefined ? [] : [index])
       const groups = targets.map(scope=>{
@@ -298,7 +299,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
       </li>)}</ul>
     </Sheet>}
 
-    {(manage || inspect) && !edit && !hoursRow && <Sheet title={name || "当前考勤规则"} close={() => {setManage(false);closeInspector?.()}}>
+    {(manage || inspect) && !edit && !hoursRow && <Sheet className="roster-list-dialog" title={name || "当前考勤规则"} close={() => {setManage(false);closeInspector?.()}}>
       {listRows()}
       <div className="actions"><button className="primary" onClick={()=>startEdit(all,'regular','')}>＋ 增加</button><button onClick={()=>{setManage(false);closeInspector?.()}}>关闭</button></div>
       {!inspect && <div className="roster-tools">
@@ -321,7 +322,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
     </Sheet>}
 
     {hoursRow && <RuleHoursPreview {...hoursRow} plan={current} workspace={workspace} employees={source.employees} dates={days} close={()=>setHoursRow(undefined)}/>}
-    {edit && <Sheet canDrag={!located} title={located ? '定位并修改' : edit.index === undefined ? '增加考勤规则' : '编辑排班'} close={() => setEdit(undefined)}>
+    {edit && <Sheet className="roster-editor-dialog" title={located ? '定位并修改' : edit.index === undefined ? '增加考勤规则' : '编辑排班'} close={() => setEdit(undefined)}>
       <p className="editor-name">规则名称 <strong>{name || '当前考勤规则'}</strong></p>
       <form className="editor-fields" onSubmit={e => {
         e.preventDefault()
