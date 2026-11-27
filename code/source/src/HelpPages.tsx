@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { openAttendanceHelp, openCleaningGuide } from './attendance/AttendanceHelp'
-import { guides, type Guide } from './help-admin/guides'
+import { publicGuideDocument, type Guide } from './help-admin/guides'
 import { refreshPublishedHelp, usePublishedHelp } from './help-admin/published-help'
 import type { HelpDocument } from './help-admin/model'
 import { GuideSteps, homeGuide } from './project-ui/FirstVisitGuide'
@@ -24,7 +24,7 @@ function ArticleRow({ article, guide = 'attendance' }: { guide?: Guide; article:
 /** 列出常查问题，并保留编辑器发布的完整分类、文章及排序。 */
 function GuideDirectory({ guide }: { guide: Guide }) {
   const published = usePublishedHelp(guide)
-  const doc = published?.document ?? guides[guide].document
+  const doc = publicGuideDocument(guide, published?.document)
   useEffect(/* 进入考勤目录时获取最新发布的帮助。 */ () => { void refreshPublishedHelp(guide) }, [guide])
   const articlesById = new Map(doc.articles.map(/* 以标识定位编辑器发布的文章。 */ article => [article.id, article]))
   const orderedIds = new Set([...(guide === 'attendance' ? featuredIds : []), ...articlesById.keys()])

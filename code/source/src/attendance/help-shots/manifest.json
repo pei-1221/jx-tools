@@ -557,24 +557,88 @@
       "sha256": "f935e248cdbf25923a6b7ff6fae5ada65b8652c841dd966a464b3292129047d5"
     },
     {
-      "id": "roster-preview",
-      "selector": ".roster-warn button",
+      "id": "roster-rule",
+      "selector": ".roster-editor-dialog[open]",
       "viewport": {
         "width": 1440,
-        "height": 900
+        "height": 1000
       },
-      "source": "正式会员验收构建，合成打卡表；scripts/browser-membership.mjs",
-      "sha256": "5b326b017f61d042f5361ce5d5d6ebe275a2989d33027ce26267207c4440f791"
+      "source": "本机会员验收构建，导入演示打卡.xlsx，仅含演示员工甲乙及两个示例部门",
+      "browser": "QtWebEngine/5.15.2 Chrome/83.0.4103.122",
+      "capturedAt": "2026-11-27T14:33:37.044Z",
+      "sha256": "f3a0fe60bfb626d9b4b3ebc006d226e2e861f5288b23f9c815760bf9073c37ca"
+    },
+    {
+      "id": "roster-transfer",
+      "selector": ".st-transfer-editor[open]",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "source": "本机会员验收构建，导入演示打卡.xlsx，仅含演示员工甲乙及两个示例部门",
+      "browser": "QtWebEngine/5.15.2 Chrome/83.0.4103.122",
+      "capturedAt": "2026-11-27T14:33:38.882Z",
+      "sha256": "69aa6c44614669e76465a5edda4b49cde63445052d797c49e08e8301a8e27a7b"
+    },
+    {
+      "id": "roster-date",
+      "selector": ".roster-editor-dialog[open] .jx-day-arrangement",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "source": "本机会员验收构建，导入演示打卡.xlsx，仅含演示员工甲乙及两个示例部门",
+      "browser": "QtWebEngine/5.15.2 Chrome/83.0.4103.122",
+      "capturedAt": "2026-11-27T14:33:40.895Z",
+      "sha256": "b38e3980fa63991e554d7fab75181ab2eb812b48061907380d970f35c6528878"
+    },
+    {
+      "id": "roster-preview",
+      "selector": ".roster-settings .rr-list",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "source": "本机会员验收构建，导入演示打卡.xlsx，仅含演示员工甲乙及两个示例部门",
+      "browser": "QtWebEngine/5.15.2 Chrome/83.0.4103.122",
+      "capturedAt": "2026-11-27T14:33:41.711Z",
+      "sha256": "247e1d43d18d162fb61edce1e196a1e856899769fb296379709f991a61f755a0"
+    },
+    {
+      "id": "roster-plan-save",
+      "selector": ".roster-plans[open] .rp-save",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "source": "本机会员验收构建，导入演示打卡.xlsx，仅含演示员工甲乙及两个示例部门",
+      "browser": "QtWebEngine/5.15.2 Chrome/83.0.4103.122",
+      "capturedAt": "2026-11-27T14:33:42.856Z",
+      "sha256": "dee90912c5de0b59e07f91c7d3e6594373621163a27c1251663f8f25513ba553"
+    },
+    {
+      "id": "roster-plan-apply",
+      "selector": ".roster-plans[open] .rp-detail",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "source": "本机会员验收构建，导入演示打卡.xlsx，仅含演示员工甲乙及两个示例部门",
+      "browser": "QtWebEngine/5.15.2 Chrome/83.0.4103.122",
+      "capturedAt": "2026-11-27T14:33:43.687Z",
+      "sha256": "af20f83871b87cd3c5b5e16c24b7a08d9c6c67306115aca8bd53bab736490c3f"
     },
     {
       "id": "roster-resolve",
-      "selector": "[aria-label=\"采用的安排\"]",
+      "selector": ".roster-editor-dialog[open] [aria-label=\"采用的安排\"]",
       "viewport": {
         "width": 1440,
-        "height": 900
+        "height": 1000
       },
-      "source": "正式会员验收构建，合成打卡表；scripts/browser-membership.mjs",
-      "sha256": "72bd208467c2c2f14858bd49f44672b20bc00bc5eb487a138daf17982b7cecfa"
+      "source": "本机会员验收构建，导入演示打卡.xlsx，仅含演示员工甲乙及两个示例部门",
+      "browser": "QtWebEngine/5.15.2 Chrome/83.0.4103.122",
+      "capturedAt": "2026-11-27T14:33:46.327Z",
+      "sha256": "8e66ef83f44246794fe48222855886ebca1b7cfacc2e1dfeadd4311f597dfe5d"
     }
   ],
   "errors": []

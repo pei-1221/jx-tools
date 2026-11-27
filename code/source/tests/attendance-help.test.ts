@@ -20,6 +20,19 @@ void test('help search finds scenarios across titles and steps and handles empty
   assert.equal(searchHelp('不存在的功能XYZ').length, 0)
   assert.equal(searchHelp('  ').length, helpArticles.length)
 })
+void test('roster help covers the rule actions and the monthly scope of a saved plan', () => {
+  const find = (id: string) => helpArticles.find(article => article.id === id)!
+  const roster = find('roster')
+  const plan = find('roster-plans')
+  assert.ok(roster.related.includes(plan.id))
+  assert.ok(roster.related.includes('roster-transfer'))
+  const instructions = roster.steps.map(step => step.text).join(' ')
+  for (const label of ['考勤排班设置', '新增规则', '复制', '编辑', '删除', '可保存到方案', '仅本月使用']) assert.ok(instructions.includes(label), label)
+  assert.ok(searchHelp('临时调班').some(article => article.id === 'roster-transfer'))
+  assert.ok(searchHelp('套用到本月').some(article => article.id === plan.id))
+  assert.match(plan.steps[1].text, /指定日期和临时调班继续保留/)
+  assert.doesNotMatch(instructions, /添加安排|保存并预览|查看与编辑规则/)
+})
 void test('renaming the tour retains existing and legacy users read preferences', /* 修改指引名称后仍能读取新旧用户原有阅读记录。 */ () => {
   assert.equal(tourStorageKey, 'jx:attendance-tour:v1')
   const seen = { version: 1 as const, legacy: false, seen: ['entry' as const, 'rules' as const] }

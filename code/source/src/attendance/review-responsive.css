@@ -109,3 +109,24 @@
     display: block;
   }
 }
+@media (max-width: 380px) {
+  .attendance-review-surface.attendance-stage-1 > .attendance-steps {
+    height: auto;
+    flex-basis: auto;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 3px 0;
+  }
+  .attendance-review-surface.attendance-stage-1 > .attendance-steps button {
+    min-width: 0;
+    height: auto;
+    padding: 3px 1px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .attendance-review-surface.attendance-stage-1 > .attendance-steps button::after { display: none; }
+  .attendance-review-surface.attendance-stage-1 > .attendance-steps b { width: 20px; height: 20px; font-size: 12px; }
+}

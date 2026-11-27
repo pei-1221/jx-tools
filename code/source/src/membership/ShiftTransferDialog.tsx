@@ -17,6 +17,7 @@ type FieldsProps = {
   scopes: Scope[]
   initialDates?: string[]
   original?: ShiftTransfer
+  copyFrom?: ShiftTransfer
   submitRef: RefObject<(() => Roster) | null>
   onReady: (ready: boolean) => void
 }
@@ -57,16 +58,17 @@ function foldedTiming(group: TransferGroupForm) {
 }
 
 /** 一个保存单元对应一对日期，两个日期和多个时段同时更新。 */
-export function ShiftTransferFields({workspace, plan, days, employees, scopes, original, initialDates = [], submitRef, onReady}: FieldsProps) {
+export function ShiftTransferFields({workspace, plan, days, employees, scopes, original, copyFrom, initialDates = [], submitRef, onReady}: FieldsProps) {
   const fieldId = useId()
   const seq = useRef(1)
   const panel = useRef<HTMLDivElement>(null)
   const requestedFocus = useRef<string | null>(null)
   const [datePool] = useState(() => initialDates.filter(d => days.includes(d)))
   const [groups, setGroups] = useState<Draft[]>(() => {
-    if (!original) return [newGroup(0, datePool.length === 1 ? datePool[0] : '')]
-    const bands = getTransferBands(original)
-    return [{key: 0, from: original.from, to: original.to, whole: original.whole, bands: bands.length ? bands : [emptyBand()]}]
+    const seed = original ?? copyFrom
+    if (!seed) return [newGroup(0, datePool.length === 1 ? datePool[0] : '')]
+    const bands = getTransferBands(seed)
+    return [{key: 0, from: seed.from, to: seed.to, whole: seed.whole, bands: bands.length ? bands : [emptyBand()]}]
   })
   const [expanded, setExpanded] = useState(0)
   const selected = employees.filter(e => scopes.some(s =>

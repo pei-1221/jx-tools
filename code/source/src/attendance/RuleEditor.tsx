@@ -15,6 +15,7 @@ export function RuleEditor({
   month,
   disabled,
   saving,
+  calculateBlocked = false,
   onChange,
   onCalculate,
   onBack,
@@ -23,6 +24,7 @@ export function RuleEditor({
   month: string
   disabled: boolean
   saving: boolean
+  calculateBlocked?: boolean
   onChange: (w: AttendanceWorkspace) => void
   onCalculate: () => Promise<void>
   onBack: () => void
@@ -123,7 +125,7 @@ export function RuleEditor({
               </button>
               <button
                 type="button"
-                disabled={disabled || saving || calculating || !!error}
+                disabled={disabled || saving || calculating || calculateBlocked || !!error}
                 onClick={/* 点击时，更新失败为“”，更新calculating为真。 */ async () => {
                   setFailure('')
                   setCalculating(true)

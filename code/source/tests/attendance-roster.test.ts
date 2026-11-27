@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { defaultWorkspace, type AttendanceSource, type AttendanceWorkspace } from '../src/domain/attendance-workbench/types.ts'
-import { resolveSchedule, templateRoster, type Adjustment } from '../src/domain/attendance-workbench/roster.ts'
+import { resolveSchedule, templateRoster, updateBaseRules, validateRoster, type Adjustment } from '../src/domain/attendance-workbench/roster.ts'
 import { calculateWorkbench } from '../src/domain/attendance-workbench/calculate.ts'
 import { makeAttendanceReports } from '../src/domain/attendance-workbench/reports.ts'
 import { changePunchSelection } from '../src/domain/attendance-workbench/punch-selection.ts'
@@ -55,4 +55,36 @@ void test('人工核对及混合班次报表使用每日实际起止，应出勤
   assert.equal(report.reportSheets.find(s => s.name === '考勤明细')?.merges?.length, 3)
   const reviewed = changePunchSelection(source, '2026-11', w, person.id, monday, 0, 'p8', '核对原打卡')
   assert.equal(reviewed.punchOverrides?.[0].mode, 'two')
+})
+
+void test('修改基础班次保留部门专属时间，公共取卡配置同步，日期例外留在本月', () => {
+  const original = roster([])
+  const employeeGroup = original.roster!.plan.groups[1]
+  employeeGroup.rules.points[0].scheduled = '08:00'
+  const next = structuredClone(original.rules)
+  next.points[0].scheduled = '08:30'
+  next.points[0].to = '11:30'
+  next.restDates = [monday]
+  const saved = updateBaseRules(original, next)
+  assert.deepEqual(saved.rules.restDates, [monday])
+  assert.deepEqual(saved.roster!.plan.groups.map(group => group.rules.points[0].scheduled), ['08:30', '08:00'])
+  assert.ok(saved.roster!.plan.groups.every(group => group.rules.points[0].to === '11:30' && !group.rules.restDates.length))
+  assert.equal(original.rules.points[0].to, '11:00')
+})
+
+void test('指定日期分段须覆盖原班次，冲突与断档可定位，跨月方案排除指定日期', () => {
+  const segments: NonNullable<Adjustment['segments']> = [
+    {kind:'work', start:'09:00', end:'11:00', until:'11:15'}, {kind:'rest', start:'11:00', end:'18:00'},
+  ]
+  const daily: Adjustment = {...all, period:'date', when:monday, segments}
+  const w = roster([week, daily]), plan = w.roster!.plan
+  // 周一的周规则把上班提前到了08:00，当日规则须覆盖追加的原班次。
+  assert.match(resolveSchedule(w, person, monday).issue!, /须覆盖原班次 08:00/)
+  plan.adjustments.shift()
+  assert.deepEqual(resolveSchedule(w, person, monday).segments, segments)
+  plan.adjustments.push({...daily, rest:true, segments:undefined})
+  assert.deepEqual(resolveSchedule(w, person, monday).indices, [0, 1])
+  assert.deepEqual(templateRoster(plan).adjustments, [])
+  assert.throws(() => validateRoster({...plan, adjustments: [{...daily, period:'week', when:'1'}]}), /仅指定日期/)
+  assert.throws(() => validateRoster({...plan, adjustments: [{...daily, segments: [segments[0], {...segments[1], start:'11:01'}]}]}), /衔接/)
 })

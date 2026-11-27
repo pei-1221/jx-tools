@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { guides, type Guide } from '../help-admin/guides'
+import { publicGuideDocument, type Guide } from '../help-admin/guides'
 import type { HelpDocument } from '../help-admin/model'
 import { refreshPublishedHelp, usePublishedHelp } from '../help-admin/published-help'
 import { GuideArticle } from '../help-admin/GuideArticle'
@@ -25,11 +25,7 @@ export function AttendanceHelp() {
   const published = usePublishedHelp(guide)
   const [draft, setDraft] = useState<GuidePreview>()
   const moduleName = cleaning ? '数据清洗' : '考勤'
-  const content = draft?.document ?? published?.document ?? guides[guide].document
-  const rosterHelp = guides.attendance.document.articles.find(article => article.id === 'roster')
-  const includeRoster = !cleaning && !draft && import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && rosterHelp &&
-    content.categories.some(c => c.id === rosterHelp.categoryId) && !content.articles.some(a => a.id === rosterHelp.id)
-  const document = includeRoster ? { ...content, articles: [...content.articles, rosterHelp] } : content
+  const document = draft?.document ?? publicGuideDocument(guide, published?.document)
   const helpChapters = document.categories.map(/* 转换 categories 中的每一项，取出标题。 */ c => c.title)
   const helpArticles = document.categories.flatMap(/* 展开 categories 中的每一项，转换各项数据。 */ (c, chapter) => document.articles.filter(/* 保留满足“分类标识等于标识”的记录。 */ a => a.categoryId === c.id).map(/* 给属于该分类的问题补上对应章节，方便按章浏览。 */ a => ({ ...a, chapter })))
   const dialog = useRef<HTMLDialogElement>(null)

@@ -194,3 +194,19 @@ void test('stale project revision, input or month rejects before altering any re
     assert.deepEqual(structuredClone(old), before)
   }
 })
+
+void test('排班草稿只写入当前排班，保留人工登记并撤下旧计算结果', () => {
+  const project = setup(), snapshot = project.modules.attendance.workbench!
+  const draft = {
+    ...snapshot, symbols: {...snapshot.symbols, 正常: '测试'},
+    roster: {name: '办公室', plan: {groups: [{by: 'all' as const, value: '', rules: snapshot.rules}], adjustments: []}},
+  }
+  const saved = updateAttendanceWorkspace(project, context(project), draft, 'roster')
+  const state = saved.modules.attendance
+  assert.deepEqual(state.workbench, {...snapshot, roster: draft.roster})
+  assert.deepEqual(saved.versions, project.versions)
+  assert.equal(state.calculated, false)
+  assert.equal(state.detailId, undefined)
+  assert.equal(state.summaryId, undefined)
+  assert.throws(() => updateAttendanceWorkspace(project, {...context(project), revision: -1}, draft, 'roster'), /已变更/)
+})

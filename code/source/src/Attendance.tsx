@@ -36,6 +36,7 @@ import {
 } from './domain/attendance-workbench/source'
 import { calculateWorkbench } from './domain/attendance-workbench/calculate'
 import { makeAttendanceReports } from './domain/attendance-workbench/reports'
+import { resolveSchedule, updateBaseRules } from './domain/attendance-workbench/roster'
 import { monthDates } from './domain/attendance-workbench/time'
 
 /** 把导入结果、规则编辑、打卡核对与导出连接到当前考勤项目。 */
@@ -79,7 +80,7 @@ export function Attendance({
 }) {
   const blocks = isBlockSheet(input.rows)
   const workspace = state.workbench ?? defaultWorkspace(blocks)
-  const [showReuse, setShowReuse]=useState(!!workspace.roster)
+  const [rosterBlocked, setRosterBlocked] = useState(false)
   const monthField = useRef<HTMLInputElement>(null)
   const [requestedStep, setStep] = useState(state.calculated && state.workbench ? 2 : 0),
     [selectedKey, setSelectedKey] = useState('')
@@ -114,45 +115,33 @@ export function Attendance({
       }
     }
   }, [input, state.config.month, state.config.mapping])
-  const calculated = useMemo(/* 按依赖缓存计算结果，组合班次、打卡和补充记录计算工作台结果，创建与当前源表类型匹配的初始工作区。 */ () => {
-    if (!state.calculated || !state.workbench || !read.source)
-      return { results: undefined, error: '' }
+  // 明细与导出必须使用同一份已计算工作区，任何一项失败都回到可修复的页面。
+  const calculated = useMemo(() => {
+    const current = state.workbench, source = read.source
+    if (!state.calculated || !current || !source)
+      return { results: undefined, reports: undefined, error: '' }
     try {
-      return {
-        results: calculateWorkbench(
-          read.source,
-          state.config.month,
-          state.workbench ?? defaultWorkspace(blocks)
-        ),
-        error: '',
-      }
-    } catch (c) {
-      return {
-        results: undefined,
-        error: c instanceof Error ? c.message : '计算失败',
-      }
+      const results = calculateWorkbench(source, state.config.month, current)
+      const reports = makeAttendanceReports(source, results, state.config.month, current)
+      return { results, reports, error: '' }
+    } catch (cause) {
+      return { results: undefined, reports: undefined, error: cause instanceof Error ? cause.message : '计算失败' }
     }
-  }, [
-    read.source,
-    state.calculated,
-    state.config.month,
-    state.workbench,
-    blocks,
-  ])
-  const results = calculated.results,
-    source = read.source
+  }, [read.source, state.calculated, state.config.month, state.workbench])
+  const { results, reports } = calculated
+  const source = read.source
   const importReady = !!source && !source.issues.length && source.employees.length > 0
-  const step = importReady ? requestedStep : 0
-  /** 两个确认入口共用导入校验，已保存项目也须有可用数据源。 */
   const {user: accountUser} = useAccount()
   const [inspectRules,setInspectRules] = useState(false)
+  // 有冲突的修改以草稿提交；项目更新可能早于保存回调，当前渲染立即转到规则页。
+  const reviewingDraft = inspectRules && requestedStep >= 2 && !state.calculated
+  const step = !importReady ? 0 : reviewingDraft ? 1 : requestedStep
   function openRules() {
     if (!importReady) {
       monthField.current?.focus()
       return
     }
     if (!state.workbench) onWorkspace(workspace)
-    setShowReuse(!!workspace.roster)
     setStep(1)
   }
   const firstPending = results?.find(/* 查找首个满足“待处理”的记录。 */ (d) => d.pending)
@@ -172,14 +161,20 @@ export function Attendance({
           date: monthDates(state.config.month)[0],
         }
       : undefined)
-  const reports =
-    source && results
-      ? makeAttendanceReports(source, results, state.config.month, workspace)
-      : undefined
-  /** 应用工作台变更并通知上层更新当前状态。 */
+  const draftEmployee = !results && step >= 2 && selection
+    ? source?.employees.find(person => person.id === selection.employee)
+    : undefined
+  const canEditDraftRecords = draftEmployee && selection &&
+    (!workspace.roster || !resolveSchedule(workspace, draftEmployee, selection.date).issue)
+  // 基础编辑器与清单中的全体常规班次共用规则，指定日期的日历始终属于当月。
+  const commonGroups = workspace.roster?.plan.groups.filter(group => group.by === 'all')
+  const common = commonGroups?.length === 1 ? commonGroups[0] : undefined
+  const editorWorkspace = common ? { ...workspace, rules: {
+    ...common.rules, workDates: workspace.rules.workDates, restDates: workspace.rules.restDates,
+  } } : workspace
   const change = (w: AttendanceWorkspace) => {
     if (selected) setSelectedKey(selected.employee + '|' + selected.date)
-    onWorkspace(w)
+    onWorkspace(updateBaseRules(editorWorkspace, w.rules))
   }
   /** 保存补充记录并比较受影响日期的结果，生成保存回执。 */
   const saveRecords = async (w: AttendanceWorkspace) => {
@@ -274,7 +269,7 @@ export function Attendance({
             <button
               key={label}
               className={step === i ? 'selected' : 'secondary'}
-              disabled={busy || (i > 1 && (!results || (step===1 && showReuse)))}
+              disabled={busy || (i > 1 && (!results || (step === 1 && rosterBlocked)))}
               aria-current={step === i ? 'step' : undefined}
               onClick={i === 1 ? openRules : /* 切换到选中的考勤步骤。 */ () => setStep(i)}
             >
@@ -372,20 +367,25 @@ export function Attendance({
         />
       )}
       {inspectRules && accountUser && step >= 2 && source && <AttendanceReuse inspect closeInspector={()=>setInspectRules(false)} source={source} workspace={workspace} month={state.config.month}
-        disabled={busy||saving} onPreview={()=>{}} onApply={onCalculate}/>}
+        disabled={busy||saving} onApply={onCalculate} onDraft={async w => {
+          await onSaveWorkspace(w, 'roster')
+          setInspectRules(false)
+          setStep(1)
+        }}/>}
       {import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && source && step === 1 &&
         <AttendanceReuse key={JSON.stringify([projectId,input.id,state.config.month])} source={source} workspace={workspace} month={state.config.month}
-          onPreview={setShowReuse} disabled={busy||saving||!importReady} onApply={async w=>{await onCalculate(w);setStep(2)}} />}
-      {step === 1 && !(import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && showReuse) && (
+          onDraft={w => onSaveWorkspace(w, 'roster')} onIssuesChange={setRosterBlocked} disabled={busy || saving || !importReady} onApply={onCalculate} />}
+      {step === 1 && (
         <RuleEditor
-          workspace={workspace}
+          workspace={editorWorkspace}
           month={state.config.month}
+          calculateBlocked={!!workspace.roster && rosterBlocked}
           disabled={busy || !source || !!source.issues.length}
           saving={saving}
           onChange={change}
           onBack={/* 返回时，更新步骤为0。 */ () => setStep(0)}
           onCalculate={/* 响应 onCalculate，执行操作并在成功、失败或取消时记录对应结果，记录已到达的流程步骤。 */ async () => {
-            await onCalculate(workspace.roster?{...workspace,roster:undefined}:undefined)
+            await onCalculate()
             setStep(2)
           }}
         />
@@ -419,7 +419,7 @@ export function Attendance({
               检查规则
             </button>
           </div>
-          {selection && source && (
+          {canEditDraftRecords && selection && source && (
             <RecordsPanel
               key={selection.employee + '|' + selection.date}
               workspace={workspace}
