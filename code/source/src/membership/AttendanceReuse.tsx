@@ -321,7 +321,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
     </Sheet>}
 
     {hoursRow && <RuleHoursPreview {...hoursRow} plan={current} workspace={workspace} employees={source.employees} dates={days} close={()=>setHoursRow(undefined)}/>}
-    {edit && <Sheet title={located ? '定位并修改' : edit.index === undefined ? '增加考勤规则' : '编辑排班'} close={() => setEdit(undefined)}>
+    {edit && <Sheet canDrag={!located} title={located ? '定位并修改' : edit.index === undefined ? '增加考勤规则' : '编辑排班'} close={() => setEdit(undefined)}>
       <p className="editor-name">规则名称 <strong>{name || '当前考勤规则'}</strong></p>
       <form className="editor-fields" onSubmit={e => {
         e.preventDefault()

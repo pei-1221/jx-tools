@@ -1,0 +1,11 @@
+dialog.roster-dialog[data-draggable]::backdrop {background:rgba(26,43,70,.16)}
+.ar-page dialog.roster-dialog[data-draggable] {max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px)}
+.ar-page dialog.roster-dialog[data-positioned] {right:auto;bottom:auto;margin:0}
+.ar-page dialog[data-draggable]>header {position:sticky;top:-1px;z-index:3;background:#fff}
+.ar-page dialog[data-draggable] .editor-fields>.actions {position:sticky;bottom:-1px;z-index:2;background:#fff}
+@media (min-width:700px) {
+  .ar-page dialog[data-draggable]>header {cursor:grab;user-select:none;-webkit-user-select:none}
+  .ar-page dialog[data-draggable]>header[data-dragging] {cursor:grabbing}
+  .ar-page dialog[data-draggable]>header button {cursor:pointer}
+}
+.ar-page dialog.roster-dialog[data-draggable]:not([data-positioned]) {top:0;bottom:0;left:0;right:0;margin:auto}
