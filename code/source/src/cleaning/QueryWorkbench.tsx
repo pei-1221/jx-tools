@@ -7,6 +7,8 @@ import {dataTask} from '../workers/client'
 import {limits} from '../domain/resource-limits'
 import type { DataVersion, Project } from '../domain/project'
 import type { Cell, TableFormat, ExportDates } from '../domain/spreadsheet'
+import { attachCleaningColumnWidths } from './column-widths'
+import './column-widths.css'
 import { DataPreview } from '../DataPreview'
 import { TableExport } from '../TableExport'
 import { applyQuery, gridOf, queryHistory, replayQuery, queryLabels } from './table-query'
@@ -331,7 +333,11 @@ export function QueryWorkbench({ reuseBatch, input, result, sheets:storedSheets,
   const other = otherSheets.find(/* 按步骤选择找出对方工作表。 */ s => s.id === q?.sheet)
   const otherNames = useMemo(/* 依据对方表头行解析可选字段。 */ ()=>other ? gridOf(withSheetHeader(other,q?.sheetHeaderIndex??0)).headers : [],[other,q?.sheetHeaderIndex])
   const choices = /* 生成包含空白占位的字段选择项。 */ (fields: string[]) => <><option value="">请选择</option>{fields.map(/* 以字段名作为显示和值。 */ name => <option key={name}>{name}</option>)}</>
-  return <section className="jq-workbench card" aria-label="表格工作台">
+  /** 表格展示和自动列宽共用同一份日期、金额显示文本。 */
+  function cellText(row: number, column: number, cell: Cell) {
+    return appendedText.get(row*limits.columns+column)??display?.(visible.sourceRows[row-1],visible.sourceColumns?.[column]??column,cell)??(visible.headers[column]===defaultTotal && (typeof cell==='number' || typeof cell==='string' && /^-?\d+(?:\.\d+)?$/.test(cell)) ? formatTotal(cell) : String(cell??''))
+  }
+  return <section ref={node => attachCleaningColumnWidths(node, input, visible, cellText)} className="jq-workbench card" aria-label="表格工作台">
     <div className="jq-bar">
       <div className="jq-tools">{multi.map(/* 展示各个跨列工具的入口。 */ action => <button type="button" className="secondary" key={action}
         disabled={locked || !!editor || !!recoveryIssue} onClick={/* 打开所选的多列工具。 */ () => open(action)}>{queryLabels[action]}</button>)}
@@ -509,7 +515,7 @@ export function QueryWorkbench({ reuseBatch, input, result, sheets:storedSheets,
       }}
       renderCell={/* 按日期、金额或异常状态显示当前单元格。 */ (row,column,cell)=>{
         const item=issues.get(row)
-        const text=appendedText.get(row*limits.columns+column)??display?.(visible.sourceRows[row-1],visible.sourceColumns?.[column]??column,cell)??(visible.headers[column]===defaultTotal && (typeof cell==='number' || typeof cell==='string' && /^-?\d+(?:\.\d+)?$/.test(cell)) ? formatTotal(cell) : String(cell??''))
+        const text=cellText(row,column,cell)
         if(q?.action==='manual' && visible.headers[column]===q.columns[0]){
           const original=(checking?.before??manualInput??current).rows[row]?.[column]??null
           return <button className="jq-editable" id={'jq-issue-'+row} onClick={/* 以当前行和原值打开修正面板。 */ ()=>setManual({row,column,id:rowKey(visible,row),original,reason:''})}>{text||'空白'}</button>
