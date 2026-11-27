@@ -13,8 +13,8 @@ type Task = <K extends keyof Inputs>(kind: K, input: Inputs[K]) => Promise<Outpu
 /** 为当前任务执行器提供单表及多表下载方法。 */
 export function fileDownloads(task: Task) {
   /** 让 Worker 导出单表，并按目标格式设置下载类型。 */
-  async function rows(rows: Cell[][], sheet: string, name: string, format: TableFormat, dates?:ExportDates) {
-    const bytes = await task('export', { rows, name: sheet, format, ...(dates?{dates}:{}) })
+  async function rows(rows: Cell[][], sheet: string, name: string, format: TableFormat, dates?:ExportDates, widths?: number[]) {
+    const bytes = await task('export', { rows, name: sheet, format, ...(dates?{dates}:{}), ...(widths && format === 'xlsx' ? {widths} : {}) })
     saveDownload(new Blob([Uint8Array.from(bytes)], { type: format === 'csv' ? 'text/csv;charset=utf-8' :
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name.replace(/\.xlsx$/, '.' + format))
   }

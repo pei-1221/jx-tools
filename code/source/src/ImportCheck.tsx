@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Attendance } from './Attendance'
 import { Statistics } from './Statistics'
+import type { WidthSettings } from './project-ui/table-column-widths'
 import { QueryWorkbench } from './cleaning/QueryWorkbench'
 import { HeaderRowPicker } from './cleaning/HeaderRowPicker'
 import { activeHeaderIndex, headerIndex, preferredHeader, selectSheetHeader } from './cleaning/sheet-header'
@@ -230,9 +231,24 @@ export function ImportCheck({
     if (!restoredSuccessfully) throw new Error('正在处理其他操作，请稍后重试恢复。')
   }
 
+  /** 列宽随当前项目与来源工作表保存，沿用原有项目保存和失败恢复机制。 */
+  function widthSettings(view: 'cleaning' | 'statistics'): WidthSettings {
+    const scope = JSON.stringify([view, inputSource?.id ?? '', input?.sheetName])
+    return {
+      saved: project?.tableColumnWidths?.[scope],
+      save: widths => store.edit(current => ({
+        ...current,
+        tableColumnWidths: {
+          ...current.tableColumnWidths,
+          [scope]: { ...current.tableColumnWidths?.[scope], ...widths },
+        },
+      })),
+    }
+  }
+
   /** 将指定数据行导出为电子表格。 */
-  function downloadRows(rows: Cell[][], sheet: string, name: string, format: TableFormat = 'xlsx', dates?:import('./domain/spreadsheet').ExportDates) {
-    void store.run(/* 通过统一任务状态执行当前页所选格式的文件导出。 */ () => downloads.rows(rows, sheet, name, format, dates))
+  function downloadRows(rows: Cell[][], sheet: string, name: string, format: TableFormat = 'xlsx', dates?:import('./domain/spreadsheet').ExportDates, widths?: number[]) {
+    void store.run(/* 通过统一任务状态执行当前页所选格式的文件导出。 */ () => downloads.rows(rows, sheet, name, format, dates, widths))
   }
 
   /** 读取或更新统计汇总使用的字段配置。 */
@@ -631,6 +647,7 @@ export function ImportCheck({
       {project && input && tool && (
         <div className="tool-content">
           {tool==='cleaning' && workInput && <QueryWorkbench key={[project.id,input.id,workInput.id,selectedResult?.id,replayTarget?.id,cleaningSession].join(':')}
+            columnWidths={widthSettings('cleaning')}
             reuseBatch={JSON.stringify([project.id,inputSource?.id,input.sheetName])}
             sourceSheetId={headerIndex(workInput)!==undefined?originalSheet?.id:undefined} onEditing={setEditingCleaning} input={workInput} result={editableResult} restored={restored}
             fileName={inputFileName} sourceBytes={inputSource?.bytes} mergeOwnerId={inputSource?.id} sheets={[...originalSheets,...project.versions.filter(/* 仅显示属于当前主表的外部数据源。 */ v=>v.kind==='source' && v.mergeOwnerId && v.mergeOwnerId===inputSource?.id)]} busy={busy || saving}
@@ -648,9 +665,10 @@ export function ImportCheck({
                   pipeline:undefined,replayVersionId:undefined,redoId:undefined,draft:undefined}
               }}
             })}
-            onExport={/* 按当前工作表及日期格式导出清洗结果。 */ (rows,format,dates) => downloadRows(rows,input.sheetName,'jx-cleaning.xlsx',format,dates)} />}
+            onExport={/* 按当前工作表及日期格式导出清洗结果。 */ (rows,format,dates,widths) => downloadRows(rows,input.sheetName,'jx-cleaning.xlsx',format,dates,widths)} />}
           {(tool === 'statistics' || tool === 'chart') && (
             <Statistics
+              columnWidths={tool === 'statistics' ? widthSettings(tool) : undefined}
               view={tool}
               input={input}
               state={project.modules[tool]}
@@ -662,8 +680,8 @@ export function ImportCheck({
               busy={busy}
               onConfig={/* 响应 onConfig，读取或更新统计汇总使用的字段配置。 */ (patch) => summaryConfig(tool, patch)}
               onCalculate={/* 响应 onCalculate，使用当前配置计算汇总结果。 */ () => calculateSummary(tool)}
-              onExport={/* 确认导出时，将指定数据行导出为电子表格。 */ (rows, format) =>
-                downloadRows(rows, '分组汇总', 'jx-statistics.xlsx', format)
+              onExport={/* 确认导出时，将指定数据行导出为电子表格。 */ (rows, format, widths) =>
+                downloadRows(rows, '分组汇总', 'jx-statistics.xlsx', format, undefined, widths)
               }
               onChartDownload={/* 响应 onChartDownload，通过临时对象地址下载文件并在触发后释放地址。 */ (png) => saveDownload(png, 'jx-chart.png')}
             />

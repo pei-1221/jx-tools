@@ -996,3 +996,23 @@ textarea {
   text-decoration: underline;
   text-underline-offset: 0.25em;
 }
+
+/* 表头右侧的宽热区只画一条细线，原有表头按钮仍接收其余区域的操作。 */
+.jx-column-grip {
+  position: absolute; inset-block: 0; right: 0; width: 9px; z-index: 2;
+  cursor: col-resize; touch-action: none; user-select: none;
+}
+.jx-column-grip::before {
+  content: ''; position: absolute; right: 0; top: 20%; bottom: 20%;
+  width: 1px; background: #a6b6c9;
+}
+.jx-column-grip:is(:hover, [data-width])::before { width: 2px; background: #3867d6 }
+.jx-column-grip:focus, .jx-column-grip:focus-visible { outline: none; box-shadow: none }
+.jx-column-grip:focus-visible::before { width: 2px; background: #535353 }
+.jx-column-grip[data-width]::after {
+  content: attr(data-width) ' px'; position: absolute; top: 2px; right: 7px;
+  border-radius: 3px; padding: 2px 5px; background: #33465d; color: white;
+  font: 12px/1.4 sans-serif; pointer-events: none;
+}
+.jx-column-table:has(colgroup) :is(td, th) { overflow: hidden; text-overflow: ellipsis }
+.jx-column-table:has(colgroup) .jq-col-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }

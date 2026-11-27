@@ -91,6 +91,7 @@ export type ProjectSource = { id: string; fileName: string; bytes: Uint8Array }
 
 export type Project = {
   version: 2 | 3 | 4
+  tableColumnWidths?: Record<string, Record<string, number>>
   cleaningReviews?: { sourceVersionId: string; entries: [string, string | null][] }[]
   sources?: ProjectSource[]
   id: string
