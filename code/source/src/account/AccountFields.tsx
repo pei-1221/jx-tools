@@ -7,10 +7,10 @@ export const readyProof = (p: Proof) => !!p.challenge && /^\d{6}$/.test(p.code)
 export const readyPassword = (value: string) => Array.from(value).length >= 15 && Array.from(value).length <= 128
 
 /** 原生对话框管理键盘焦点，提交期间禁止关闭。 */
-export function AccountModal({ title, close, busy, children }: { title: string; close: () => void; busy: boolean; children: ReactNode }) {
+export function AccountModal({ title, close, busy, children, className }: { className?: string; title: string; close: () => void; busy: boolean; children: ReactNode }) {
   const id = useId(), ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { const el = ref.current; el?.showModal(); return () => el?.close() }, [])
-  return <dialog ref={ref} className="jx-account-dialog" aria-labelledby={id} onCancel={e => { e.preventDefault(); if (!busy) close() }}>
+  return <dialog ref={ref} className={className ? 'jx-account-dialog ' + className : 'jx-account-dialog'} aria-labelledby={id} onCancel={e => { e.preventDefault(); if (!busy) close() }}>
     <div className="jx-account-heading"><h2 id={id}>{title}</h2><button type="button" className="secondary jx-account-close" aria-label="关闭" disabled={busy} onClick={close}>×</button></div>{children}
   </dialog>
 }
