@@ -25,7 +25,7 @@ function journalSnapshot(record?: Supplement): string {
 function dayExplanation(row: Cell[], headers: Cell[]): string {
   /** 取出报表字段对应的值。 */
   const value = (name: string) => Number(row[headers.indexOf(name)] ?? 0)
-  const leave = ['一般请假', '年假', '调休', '病假', '事假', '其他假']
+  const leave = ['年假', '调休', '病假', '事假', '其他假']
     .filter(/* 保留满足“value(name + '天数')大于0”的记录。 */ (name) => value(name + '天数') > 0)
     .map(/* 列出天数大于零的具体休假类型及其时长。 */ (name) => name + value(name + '天数') + '天')
   const parts = [
@@ -57,7 +57,7 @@ export function attendanceExportTables(args: {
     ['JX 考勤报表 · ' + month], [], ['项目', '内容'],
     ['报表状态', metadata[0][2]],
     ...metadata.slice(1).map(/* 合并同一元数据条目的多段说明，保留字段名。 */ (row): Cell[] => [row[0], row.slice(1).map(String).join('；')]),
-    ['应出勤天数', '按生效排班统计应出勤天数。按规则全天排休计0天；原工作日补记排休、请假或外出，保留原应出勤天数。'],
+    ['应出勤天数', '按生效排班统计应出勤天数。按规则全天排休计0天；原工作日补记排休、休假或因公外出，保留原应出勤天数。'],
     ['天数口径', dayPolicy],
     ...(args.metrics ? [...hourMetricColumns.slice(3).map(/* 将工时指标的名称和既有口径列入工作簿说明。 */ c => ['工时表 · ' + c.label, c.help]), ...dayMetricColumns.slice(3).map(/* 将天数指标的名称和既有口径列入工作簿说明。 */ c => ['天数统计 · ' + c.label, c.help])] : []),
   ]

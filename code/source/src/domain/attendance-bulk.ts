@@ -10,7 +10,7 @@ import type {
   DayResult,
   Supplement,
 } from './attendance-workbench/types.ts'
-import { absenceTypes, attendanceLabel } from './attendance-workbench/types.ts'
+import { absenceTypes, attendanceLabel, canonicalLeaveType, isLegacyLeaveType, normalizeLeaveWorkspace } from './attendance-workbench/types.ts'
 import { validateSupplements } from './attendance-workbench/rules.ts'
 import { saveSupplement } from './attendance-workbench/records.ts'
 import { calculateWorkbench } from './attendance-workbench/calculate.ts'
@@ -36,6 +36,7 @@ export type BulkBinding = Pick<
 export type BulkRow = {
   row: number
   raw: Cell[]
+  originalType?: Supplement['originalType']
   status: '通过' | '重复' | '错误' | '跳过'
   errors: string[]
   note?: Supplement
@@ -181,7 +182,8 @@ export async function bulkTemplate(
         ['确认出勤', w.rules.points[0].scheduled, w.rules.points[3].scheduled, '休息日确实上班：填写确认范围，按已有打卡计算；缺卡仍待核对'],
         ['排休', w.rules.points[0].scheduled, w.rules.points[3].scheduled, '单位安排全天排休，按员工当天班次填写'],
         ['补卡', w.rules.points[0].scheduled, w.rules.points[0].scheduled, '单个时间点，两列相同'],
-        ['年假', w.rules.points[0].scheduled, w.rules.mode === 'four' ? w.rules.points[1].scheduled : w.rules.points[3].scheduled, '按已批准的请假时间填写'],
+        ['事假', w.rules.points[0].scheduled, w.rules.mode === 'four' ? w.rules.points[1].scheduled : w.rules.points[3].scheduled, '个人事务或批单未细分假别，填写获批时段和原事由'],
+        ['年假', w.rules.points[0].scheduled, w.rules.mode === 'four' ? w.rules.points[1].scheduled : w.rules.points[3].scheduled, '按已批准的年假时段填写'],
         ['因公外出', w.rules.points[0].scheduled, w.rules.points[3].scheduled, '按核实的外出时间填写'],
         ['说明', '', '', '仅供参考，不参与导入；混合半天保留小时，天数待确认。'],
       ],
@@ -204,7 +206,7 @@ function sameFact(a: Supplement, b: Supplement) {
   return (
     a.employee === b.employee &&
     a.date === b.date &&
-    a.type === b.type &&
+    canonicalLeaveType(a.type) === canonicalLeaveType(b.type) &&
     seconds(a.start) === seconds(b.start) &&
     seconds(a.end) === seconds(b.end)
   )
@@ -219,8 +221,9 @@ export async function inspectBulk(
   name: string,
   binding: BulkBinding,
   source: AttendanceSource,
-  w: AttendanceWorkspace
+  originalWorkspace: AttendanceWorkspace
 ): Promise<BulkPreview> {
+  const w = normalizeLeaveWorkspace(originalWorkspace)
   if (bytes.length > 50 * 1024 * 1024)
     throw Error('模板超过50 MiB，请拆分后导入。')
   if (!/\.(xlsx|xls)$/i.test(name))
@@ -276,7 +279,11 @@ export async function inspectBulk(
     const currentProblem = day?.issues.join('；') || day?.statuses.map(attendanceLabel).join('／') || ''
     display[3] = currentProblem
     display[4] = day?.punches.map(/* 输出参考列中的原始卡点时间，供填写者核实。 */ (p) => showTime(p.seconds)).join(' ') ?? ''
-    const item: BulkRow = { row, raw: display, status: '通过', errors: [], currentProblem }
+    const enteredType = text(raw[3])
+    const currentType = canonicalLeaveType(enteredType)
+    const provenance = isLegacyLeaveType(enteredType) ? { originalType: enteredType } : {}
+    if (provenance.originalType) display[5] = currentType
+    const item: BulkRow = { row, raw: display, status: '通过', errors: [], currentProblem, ...provenance }
     if (raw.slice(3, 7).every(/* 仅有参考信息而没有补充登记内容的行直接跳过。 */ (v) => !text(v))) {
       item.status = '跳过'
       return item
@@ -293,10 +300,9 @@ export async function inspectBulk(
         throw Error(
           `姓名与工号不一致；系统姓名为${employee.name}，不会按姓名猜测工号。`
         )
-      const enteredType = text(raw[3])
       // 旧模板的“确认休息”与新版“排休”沿用同一记录类型，重复导入仍按同一事实判重。
-      const type = enteredType === '确认休息' ? '休息日确认' :
-        typeNames.find(candidate => candidate === enteredType || attendanceLabel(candidate) === enteredType)
+      const type = currentType === '确认休息' ? '休息日确认' :
+        typeNames.find(candidate => candidate === currentType || attendanceLabel(candidate) === currentType)
       if (!type) throw Error('补充类型无效，请按模板列出的类型填写。')
       if (type === '休息日确认') display[5] = attendanceLabel(type)
       if (type === '确认出勤' && (!text(raw[4]) || !text(raw[5])))
@@ -311,6 +317,7 @@ export async function inspectBulk(
         start: timeText(raw[4]),
         end: timeText(raw[5]),
         reason: text(raw[6]),
+        ...provenance,
         ...(!legacy ? { confirmSchedule: true as const } : {}),
       }
       validateSupplements([note], source.employees, binding.month)
@@ -407,7 +414,7 @@ export async function inspectBulk(
     rows: result,
     binding,
     rulesKey: key,
-    stateKey: workspaceKey(w),
+    stateKey: workspaceKey(originalWorkspace),
     metadata: expected,
   }
 }
@@ -422,6 +429,7 @@ export function applyBulk(
     throw Error('考勤数据或规则已变化，请重新选择模板并校验。')
   if (!partial && preview.rows.some(/* 存在错误时，默认整批拒绝。 */ (r) => r.status === '错误'))
     throw Error('存在错误，本次尚未保存。请先修正，或明确选择仅保存通过项。')
+  w = normalizeLeaveWorkspace(w)
   let next = w
   for (const row of preview.rows.filter(/* 用户允许部分保存时仍只写入通过项。 */ (r) => r.status === '通过')) {
     if (row.note!.type === '确认出勤') attendanceConfirmation(source, preview.binding.month, next, row.note!.employee, row.note!.date, row.note!.reason, row.note!.id, row.note!)
@@ -465,6 +473,7 @@ export function bulkErrorTables(preview: BulkPreview): ExportTable[] {
         bulkHeaders,
         ...errors.map(/* 修正表回填已经解析成功的日期时间，其他字段保留原录入值。 */ (r) => {
           const raw = [...r.raw]
+          if (r.originalType) raw[5] = r.originalType
           if (r.note) {
             raw[2] = r.note.date
             raw[6] = r.note.start

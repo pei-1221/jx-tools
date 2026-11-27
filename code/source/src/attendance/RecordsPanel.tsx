@@ -262,6 +262,10 @@ export function RecordsPanel({
                 {attendanceLabel(n.type)}{` · ${n.start}${n.type !== '补卡' ? '—' + n.end : ''}`}
               </strong>
               <p>{n.reason}</p>
+              {n.originalType && <details>
+                <summary>查看来源原文</summary>
+                <span>原记录类型：{n.originalType}</span>
+              </details>}
               <div className="button-row">
                 <button
                   type="button"

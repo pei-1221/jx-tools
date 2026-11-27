@@ -38,7 +38,7 @@ export function multiTransferDay(source:AttendanceSource,employee:Employee,date:
     if(actual[0]>a||actual[1]<b)issues.push('加班登记与打卡未完整覆盖，仅列有据时长')
   }
   const merged=rows[0].counts.map((_,k)=>rows.reduce((v,s)=>v+s.counts[k],0))
-  merged[11]=Math.max(0,1-partUnits(parts))+rows.reduce((n,v,i)=>n+Math.max(0,v.counts[11]-(1-parts[i].units)),0)
+  merged[10]=Math.max(0,1-partUnits(parts))+rows.reduce((n,v,i)=>n+Math.max(0,v.counts[10]-(1-parts[i].units)),0)
   const statuses=[...new Set(rows.flatMap(s=>s.day.statuses))]
   if(overtimeSeconds&&!statuses.includes('加班'))statuses.push('加班')
   if(issues.length&&!statuses.includes('待核对'))statuses.push('待核对')

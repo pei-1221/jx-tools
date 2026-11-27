@@ -1,4 +1,4 @@
-"""从已验收的第 22 版 Windows ZIP 重建第 23 版排休验收包，仅使用 Python 标准库。"""
+"""使用已验收的 Windows ZIP 和版本配方重建验收包，默认沿用第 23 版排休配方。"""
 import argparse
 import base64
 import binascii
@@ -46,7 +46,7 @@ def image_bytes(filename, expected, help_shots):
             path = alternative
     data = path.read_bytes()
     if sha256(data) != expected:
-        raise ValueError(f'请使用第 23 版对应的图片版本：{filename}')
+        raise ValueError(f'图片与配方中的目标版本不一致：{filename}')
     return data
 
 
@@ -76,17 +76,17 @@ def update_assets(script, recipe, help_shots):
     return script.encode()
 
 
-def build(base, output, help_shots=None):
+def build(base, output, help_shots=None, recipe_path=RECIPE):
     """保留上一版其余条目，验证新包各成员后再生成最终输出。"""
     if base.resolve() == output.resolve():
-        raise ValueError('输出路径须与第 22 版原包路径不同。')
+        raise ValueError('输出路径须与输入包路径不同。')
     if help_shots is not None and not help_shots.is_dir():
         raise ValueError('帮助截图目录不存在。')
-    recipe = json.loads(RECIPE.read_text(encoding='utf-8'))
+    recipe = json.loads(recipe_path.read_text(encoding='utf-8'))
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(base) as old:
         if contents_sha256(old) != recipe['input_contents_sha256']:
-            raise ValueError('输入内容与已验收的第 22 版不一致。')
+            raise ValueError('输入内容与配方要求的基准验收包不一致。')
         before, after = recipe['input_js'], recipe['output_js']
         script = update_assets(old.read(before).decode(), recipe, help_shots)
         index = replace_exact(old.read('dist/index.html').decode(), Path(before).name, Path(after).name)
@@ -104,20 +104,23 @@ def build(base, output, help_shots=None):
                 for info in old.infolist():
                     if info.filename in replacements:
                         name, data = replacements[info.filename]
-                        new.writestr(name, data)
+                        updated_info = copy(info)
+                        updated_info.filename = name
+                        new.writestr(updated_info, data)
                     else:
                         new.writestr(copy(info), old.read(info.filename))
             with ZipFile(staged) as result:
                 if contents_sha256(result) != recipe['output_contents_sha256']:
-                    raise ValueError('重建内容与第 23 版验收包不一致。')
+                    raise ValueError('重建内容与配方要求的目标验收包不一致。')
             staged.replace(output)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--base', type=Path, required=True, help='已验收的第 22 版 Windows ZIP')
+    parser.add_argument('--base', type=Path, required=True, help='配方对应的原版 Windows ZIP')
     parser.add_argument('--output', type=Path, required=True, help='新包输出路径')
     parser.add_argument('--help-shots', type=Path, help='可选的本地公共截图目录，未提供的同名图片从仓库读取')
+    parser.add_argument('--recipe', type=Path, default=RECIPE, help='版本配方 changes.json，默认重建第 23 版')
     args = parser.parse_args()
-    build(args.base, args.output, args.help_shots)
-    print(f'已生成并验证第 23 版 Windows 验收包：{args.output}')
+    build(args.base, args.output, args.help_shots, args.recipe)
+    print(f'已生成并验证 Windows 验收包：{args.output}')

@@ -1,5 +1,5 @@
 import {transferMatrixRows,transferMatrixCell,detailSessionLabels} from './shift-transfer.ts'
-import { makeMetricReports } from './report-metrics.ts'
+import { makeMetricReports, refreshLegacyLeaveResults } from './report-metrics.ts'
 import {
   hoursExplanation,
 } from '../attendance-report-labels.ts'
@@ -11,7 +11,7 @@ import type {
   DayResult,
   DayStatus,
 } from './types.ts'
-import { attendanceLabel, leaveTypes, statusLabels } from './types.ts'
+import { attendanceLabel, leaveTypes, normalizeLeaveWorkspace, statusLabels } from './types.ts'
 import { sessionStatusText, sessionSymbol } from './sessions.ts'
 import { dayCountHeaders, dayCountRows } from './day-counts.ts'
 import { hours, monthDates, showTime } from './time.ts'
@@ -26,6 +26,8 @@ export function makeAttendanceReports(
   month: string,
   w: AttendanceWorkspace
 ) {
+  w = normalizeLeaveWorkspace(w)
+  results = refreshLegacyLeaveResults(source, results, month, w)
   const dates = monthDates(month)
   const sessionLabels = detailSessionLabels(results)
   const detailRows: Cell[][] = [
@@ -52,9 +54,7 @@ export function makeAttendanceReports(
       '补充说明',
       '因公外出小时',
       '认可工作合计小时',
-      ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，按类型等于“请假”选择对应结果。 */ (type) =>
-        type === '请假' ? '一般请假小时' : type + '小时'
-      ),
+      ...leaveTypes.map(type => type + '小时'),
       '休息日天数',
       ...sessionLabels.flatMap(/* 为每个班段生成对应的打卡与状态展示列。 */ (label) => [
         label + '状态',
@@ -201,9 +201,7 @@ export function makeAttendanceReports(
       '完整性',
       '因公外出小时',
       '认可工作合计小时',
-      ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，按类型等于“请假”选择对应结果。 */ (type) =>
-        type === '请假' ? '一般请假小时' : type + '小时'
-      ),
+      ...leaveTypes.map(type => type + '小时'),
       '休息日天数',
       ...dayCountHeaders,
     ],
@@ -276,9 +274,7 @@ export function statusTone(statuses: DayStatus[]): string {
     ? 'pending'
     : statuses.includes('迟到') || statuses.includes('早退')
       ? 'exception'
-      : statuses.some(/* 检查是否存在满足“['请假', '年假', '病假', '调休', '事假', '其他假']包含s”的记录。 */ (s) =>
-            ['请假', '年假', '病假', '调休', '事假', '其他假'].includes(s)
-          )
+      : statuses.some(status => leaveTypes.some(type => type === status))
         ? 'leave'
         : statuses.includes('休息')
           ? 'rest'

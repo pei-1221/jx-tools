@@ -51,6 +51,8 @@ export function makeSessions(
       /** 计算 备注的类型不等于“外出”且备注的类型不等于“旷工”。 */
       (note) => note.type !== '外出' && note.type !== '旷工'
     )
+    // 同一班段可以有多条事假记录；合并其有效区间后判断是否仍属部分时段。
+    const fullPersonalLeave = !sessionRest && duration(note => note.type === '事假') === length(active)
     const statuses: DayStatus[] = sessionRest
       ? ['休息']
       : relevant.map(/* 转换 relevant 中的每一项，计算 note.type as DayStatus。 */ (note) => note.type as DayStatus)
@@ -76,7 +78,9 @@ export function makeSessions(
         : [
             ...new Set(
               relevant
-                .filter(/* 保留满足“overlap(note)小于length([segment])”的记录。 */ (note) => overlap(note) < length([segment]))
+                .filter(note => note.type === '事假'
+                  ? !fullPersonalLeave
+                  : overlap(note) < length([segment]))
                 .map(/* 把有效登记类型映射到班段状态显示。 */ (note) => note.type as DayStatus)
             ),
           ],

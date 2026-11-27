@@ -9,7 +9,7 @@ import type {
   DayStatus,
   SourcePunch,
 } from './types.ts'
-import { absenceTypes, leaveTypes } from './types.ts'
+import { absenceTypes, leaveTypes, normalizeLeaveWorkspace } from './types.ts'
 import { isRestDate } from './calendar.ts'
 import { dayCountResult } from './day-counts.ts'
 import { needsShortenedShiftDeparture, shiftSegments, workSegments, workingIntervals, validateScheduleRecord } from './day-schedule.ts'
@@ -28,6 +28,7 @@ export function calculateWorkbench(
   if (source.issues.length)
     throw Error('导入存在未解决问题，请先修正或确认年月后重新读取。')
   if (!source.employees.length) throw Error('未识别到本月员工，请检查数据源。')
+  projectWorkspace = normalizeLeaveWorkspace(projectWorkspace)
   const workspace=projectWorkspace
   validateRules(workspace.rules)
   validatePunchOverrides(workspace)

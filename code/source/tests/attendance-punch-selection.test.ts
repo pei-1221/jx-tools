@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { defaultWorkspace } from '../src/domain/attendance-workbench/types.ts'
 import type { AttendanceSource, AttendanceWorkspace } from '../src/domain/attendance-workbench/types.ts'
 import { calculateWorkbench } from '../src/domain/attendance-workbench/calculate.ts'
-import { countDay } from '../src/domain/attendance-workbench/day-counts.ts'
+import { dayCountHeaders, countDay } from '../src/domain/attendance-workbench/day-counts.ts'
 import { changePunchSelection } from '../src/domain/attendance-workbench/punch-selection.ts'
 import { validateWorkspace } from '../src/domain/attendance-workbench/rules.ts'
 import { seconds } from '../src/domain/attendance-workbench/time.ts'
@@ -63,7 +63,7 @@ for (const priorPolicy of ['attendance-v8-confirmed-half-days', 'attendance-v9-d
 void test('two/four punches: select real 11:00 departure; partial approved rest counts .5 attendance, .5 rest and actual two hours', /* 两卡和四卡均可选真实十一点离岗，半休半勤按实计两小时。 */ () => {
   for (const four of [false, true]) {
     const w = setup(four), snapshot = structuredClone({ w, source }), node = four ? 1 : 3
-    assert.equal(countDay(day(w), w)[12], 1)
+    assert.equal(countDay(day(w), w)[dayCountHeaders.indexOf('待确认半天数')], 1)
     const next = changePunchSelection(source, month, w, '1', date, node, 'p1', '核实11点下班')
     const d = day(next)
     assert.equal(d.selected[node]?.id, 'p1')
@@ -72,8 +72,8 @@ void test('two/four punches: select real 11:00 departure; partial approved rest 
     assert.equal(d.earlySeconds, 0)
     assert.equal(d.pending, false)
     assert.equal(countDay(d, next)[1], .5)
-    assert.equal(countDay(d, next)[11], .5)
-    assert.equal(countDay(d, next)[12], 0)
+    assert.equal(countDay(d, next)[dayCountHeaders.indexOf('休息天数')], .5)
+    assert.equal(countDay(d, next)[dayCountHeaders.indexOf('待确认半天数')], 0)
     assert.deepEqual(next.rules, w.rules)
     assert.deepEqual({ w, source }, snapshot)
     assert.deepEqual(calculateWorkbench(source, month, next).filter(/* 保留原员工日期以外的记录，核对操作对其他记录的影响。 */ (x) => x.employee !== '1' || x.date !== date),

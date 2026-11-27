@@ -181,23 +181,29 @@
     },
     {
       "id": "review-filter",
-      "selector": ".review-table-toolbar",
+      "selector": ".review-filter-buttons",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1053
       },
-      "capturedAt": "2026-11-17T09:05:14.354Z",
-      "sha256": "c01791905c1d1933d1a28590b2fdd3e244449f6bb6d5e6faf5f010fac7414089"
+      "capturedAt": "2026-11-27T12:51:33.984Z",
+      "sha256": "31ad39781b94d4cc07b671f16bdd751519e77a3cf9afafbff358074489f83d50",
+      "sourceCommit": "c607a3e51fe3d299bd9befe274dc575609f62c53",
+      "sourceChanges": "事假统一统计及记录类型说明",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "legend",
       "selector": ".review-legend-line",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1053
       },
-      "capturedAt": "2026-11-17T09:05:14.542Z",
-      "sha256": "8b07ba31706a04f4f42fc6f54ec5cb986eb600b735622b7e88837065715283a8"
+      "capturedAt": "2026-11-27T12:51:34.368Z",
+      "sha256": "15172f5a331fb84f61a8d70ce0d4b45d8ef1c801dedb3385a1e3d5a9c1c3ff97",
+      "sourceCommit": "c607a3e51fe3d299bd9befe274dc575609f62c53",
+      "sourceChanges": "事假统一统计及记录类型说明",
+      "browser": "QtWebEngine Chromium"
     },
     {
       "id": "days",
@@ -214,12 +220,12 @@
       "selector": "dialog[open]",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1053
       },
-      "capturedAt": "2026-11-27T10:30:49.825Z",
-      "sha256": "32ad8d05bd7a2586dea2b3ed08118d6bb2fb4e8f7cb9584386cc7bf3738c3cca",
-      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
-      "sourceChanges": "排休口径更新",
+      "capturedAt": "2026-11-27T12:51:35.388Z",
+      "sha256": "f565414038ba1e0b536eb638264c61bc26c736047ab5c7c4a18b340336514c58",
+      "sourceCommit": "c607a3e51fe3d299bd9befe274dc575609f62c53",
+      "sourceChanges": "事假统一统计及记录类型说明",
       "browser": "QtWebEngine Chromium"
     },
     {
@@ -253,12 +259,12 @@
       "selector": "dialog[open]",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1053
       },
-      "capturedAt": "2026-11-27T10:30:51.101Z",
-      "sha256": "c6c513bbb28519620ce1fd66e5f51bdce6da9860442002219b12eabd33519e5d",
-      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
-      "sourceChanges": "排休口径更新",
+      "capturedAt": "2026-11-27T12:51:36.560Z",
+      "sha256": "2381cdfbe7d4f0daaaa541da1dbc0bcc901d34e93df9437e023b8dc2e734751f",
+      "sourceCommit": "c607a3e51fe3d299bd9befe274dc575609f62c53",
+      "sourceChanges": "事假统一统计及记录类型说明",
       "browser": "QtWebEngine Chromium"
     },
     {
@@ -316,12 +322,12 @@
       "selector": ".records-panel select",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1053
       },
-      "capturedAt": "2026-11-27T10:30:52.505Z",
-      "sha256": "4a390ecd0cada42caafc8133a9256ed60609b7bc6b0b425a3a3abda0001ed6cc",
-      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
-      "sourceChanges": "排休口径更新",
+      "capturedAt": "2026-11-27T12:51:38.000Z",
+      "sha256": "d231732d63663c841d9ff01e46cdabd4394a247207a15931735631f271f4d3f3",
+      "sourceCommit": "c607a3e51fe3d299bd9befe274dc575609f62c53",
+      "sourceChanges": "事假统一统计及记录类型说明",
       "browser": "QtWebEngine Chromium"
     },
     {
@@ -355,12 +361,12 @@
       "selector": ".records-panel form",
       "viewport": {
         "width": 1440,
-        "height": 1000
+        "height": 1053
       },
-      "capturedAt": "2026-11-27T10:30:54.626Z",
-      "sha256": "4646ab8a31a418788a528eecb52bff7438f92d34c6b14c4a2cab84dfba1ed541",
-      "sourceCommit": "95e1c2586d36bbe75108bd9d56c67758fb1aa543",
-      "sourceChanges": "排休口径更新",
+      "capturedAt": "2026-11-27T12:51:39.588Z",
+      "sha256": "0d37660cf5711742825c7e91ddbadd19337f37ec2a9e6b9257a6bc14caedf878",
+      "sourceCommit": "c607a3e51fe3d299bd9befe274dc575609f62c53",
+      "sourceChanges": "事假统一统计及记录类型说明",
       "browser": "QtWebEngine Chromium"
     },
     {

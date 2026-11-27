@@ -55,7 +55,8 @@ export function BulkPanel({
     [message, setMessage] = useState(''),
     [working, setWorking] = useState(false),
     [applied, setApplied] = useState(false),
-    [confirmOpen, setConfirmOpen] = useState(false)
+    [confirmOpen, setConfirmOpen] = useState(false),
+    [showOriginal, setShowOriginal] = useState(false)
   const stale =
     !!preview &&
     (preview.stateKey !== workspaceKey(workspace) ||
@@ -87,6 +88,7 @@ export function BulkPanel({
     lock.current = true
     setWorking(true)
     setPreview(undefined)
+    setShowOriginal(false)
     setMessage('')
     setFailure('')
     setApplied(false)
@@ -206,6 +208,9 @@ export function BulkPanel({
               存在错误，默认整批不保存。请修正重导，或明确选择仅保存通过项；错误记录不会自动导入。
             </p>
           )}
+          {preview.rows.some(row => row.originalType) && <label>
+            <input type="checkbox" checked={showOriginal} onChange={event => setShowOriginal(event.target.checked)} /> 查看导入原文
+          </label>}
           <DataPreview
             pageSize={20}
             rows={[
@@ -219,6 +224,7 @@ export function BulkPanel({
                 '当天问题',
                 '原始打卡',
                 '类型',
+                ...(showOriginal ? ['导入原文'] : []),
                 '开始时间',
                 '结束时间',
                 '核实依据／原因',
@@ -231,7 +237,9 @@ export function BulkPanel({
                   applied && r.status === '通过' ? '已保存' : r.status,
                   r.errors.join('；') ||
                     (applied ? '已保存并更新考勤' : '校验通过，等待确认保存'),
-                  ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(/* 按模板列序复制原值，便于用户修正后重新导入。 */ (i) => r.raw[i] ?? ''),
+                  ...r.raw.slice(0, 6),
+                  ...(showOriginal ? [r.originalType ?? r.raw[5] ?? ''] : []),
+                  ...r.raw.slice(6, 9),
                   r.effect ?? '',
                 ]),
             ]}

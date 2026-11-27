@@ -225,15 +225,15 @@ export function adjustedDay<T extends TransferSchedule>(day:T,list:ShiftTransfer
 export function transferDayCounts<D extends {workingIntervals:Interval[];dayRules?:Rules},W>(day:D,w:W,halves:Interval[],original:(d:D,w:W)=>{counts:number[];pending:number[]}) {
   const parts=day.dayRules?.transferParts
   if(!parts?.length)return original(day,w)
-  const planned=partUnits(parts),counts=Array<number>(13).fill(0),pending:number[]=[]
-  counts[0]=planned;counts[11]=Math.max(0,1-planned)
+  const planned=partUnits(parts),counts=Array<number>(12).fill(0),pending:number[]=[]
+  counts[0]=planned;counts[10]=Math.max(0,1-planned)
   halves.forEach((span,i)=>{
     const units=parts.reduce((sum,p)=>sum+p.units*length([intersect(span,p.span)])/length([p.span]),0)
     if(!units)return
     const active=day.workingIntervals.map(s=>intersect(s,span)).filter(s=>s[1]>s[0])
-    if(!active.length){counts[11]+=units;return}
+    if(!active.length){counts[10]+=units;return}
     const result=original({...day,workingIntervals:active},w)
-    for(let k=1;k<counts.length;k++){if(k!==11)counts[k]+=result.counts[k]*units*2}
+    for(let k=1;k<counts.length;k++){if(k!==10)counts[k]+=result.counts[k]*units*2}
     if(result.pending.includes(i))pending.push(i)
   })
   return {counts,pending}

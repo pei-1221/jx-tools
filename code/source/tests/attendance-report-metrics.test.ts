@@ -140,3 +140,47 @@ void test('web shows only exceptional notes; export ends in nonzero full summary
   assert.doesNotMatch(String(reports.dayMetrics.rows[0].explanation), /应出勤|实际出勤/)
   assert.match(String(reports.hourMetrics.rows[0].explanation), /未确认8h/)
 })
+
+void test('reports recalculate cached pre-merge day classifications from the original employee records', () => {
+  const { w, source } = fixture()
+  const date = '2026-10-28'
+  w.rules.mode = 'four'
+  w.supplements = [
+    { ...note(date, '事假', '09:00', '10:00'), id: 'first', originalType: '请假' },
+    { ...note(date, '事假', '10:00', '12:00'), id: 'second' },
+  ]
+  const fresh = calculateWorkbench(source, month, w)
+  const old = structuredClone(fresh)
+  const oldDay = old.find(day => day.date === date)!
+  Object.assign(oldDay.leaveByTypeSeconds, { 请假: 3600, 事假: 7200 })
+  oldDay.transferCounts = Array(13).fill(0)
+  oldDay.statuses = ['待核对']
+  oldDay.pending = true
+  const snapshot = structuredClone(oldDay)
+  const expected = makeAttendanceReports(source, fresh, month, w)
+  const actual = makeAttendanceReports(source, old, month, w)
+  assert.deepEqual(actual, expected)
+  assert.deepEqual(makeMetricReports(source, old, month, w).dayMetrics, expected.dayMetrics)
+  assert.equal(actual.dayMetrics.rows[0].leave4, 0.5)
+  assert.equal(actual.hourMetrics.rows[0].leave4, 3)
+  assert.deepEqual(oldDay, snapshot)
+})
+
+void test('one hour of personal leave is classified by hours but still leaves a mixed half day pending', () => {
+  const { w, source } = fixture()
+  const date = '2026-10-28'
+  w.rules.mode = 'four'
+  w.supplements = [note(date, '事假', '09:00', '10:00')]
+  source.punches = source.punches.filter(punch => punch.date !== date)
+  for (const time of ['10:00', '12:00', '14:00', '18:00']) {
+    source.punches.push({ id: date + time, date, employee: '001', seconds: seconds(time), cell: 'A1', raw: time })
+  }
+  const day = calculateWorkbench(source, month, w, [date])[0]
+  const { hourMetrics, dayMetrics } = makeMetricReports(source, [day], month, w)
+  assert.equal(hourMetrics.rows[0].leave4, 1)
+  assert.equal(hourMetrics.rows[0].recognized, 6)
+  assert.equal(dayMetrics.rows[0].unknown, 0.5)
+  assert.equal(dayMetrics.rows[0].leave4, 0)
+  assert.ok(day.sessions[0].partialStatuses.includes('事假'))
+  assert.ok(day.sessions[0].issues.includes('半天天数待确认'))
+})

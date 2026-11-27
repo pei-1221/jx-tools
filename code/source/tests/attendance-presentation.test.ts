@@ -72,7 +72,7 @@ void test('compact daily preview preserves report hours, includes all 31 dates a
     '下午状态',
     '下午打卡记录工时(h)',
     '因公外出(h)',
-    '请假(h)',
+    '休假合计(h)',
     '认可工时(h)',
   ])
   compact.slice(1).forEach(/* 逐日对照紧凑表的日期、字段数量及值。 */ (row, i) => {

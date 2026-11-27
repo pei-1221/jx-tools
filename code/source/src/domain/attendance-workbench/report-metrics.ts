@@ -1,5 +1,6 @@
 import type { AttendanceSource, AttendanceWorkspace, DayResult } from './types.ts'
 import { absenceTypes, leaveTypes } from './types.ts'
+import { calculateWorkbench } from './calculate.ts'
 import { resolveSchedule } from './roster.ts'
 import { isRestDate } from './calendar.ts'
 import { dayCountRows } from './day-counts.ts'
@@ -23,8 +24,8 @@ export const hourMetricColumns: MetricColumn[] = [
   col('business', '因公外出(h)', '工作日因公外出认可＋休息日因公外出认可；按登记与有效工作时段交集计算，不与打卡重复。', { tier: 2, parent: 'recognized' }),
   col('weekdayBusiness', '工作日因公外出认可(h)', '规则日历工作日认可的因公外出工时。', { tier: 3, parent: 'business' }),
   col('restBusiness', '休息日因公外出认可(h)', '规则日历休息日，经确认安排后认可的因公外出工时。', { tier: 3, parent: 'business' }),
-  col('leave', '休假合计(h)', '一般请假、年假、调休、病假、事假、其他假六项之和。', { tier: 1 }),
-  ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，定义报表字段及其层级信息。 */ (type, i) => col('leave' + i, (type === '请假' ? '一般请假' : type) + '(h)', '按已登记' + type + '与该员工有效工作时段的交集计算，排除午休。已确认改变个人安排的记录沿用现有审核口径。', { tier: 2, parent: 'leave' })),
+  col('leave', '休假合计(h)', '年假、调休、病假、事假、其他假五项之和。', { tier: 1 }),
+  ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，定义报表字段及其层级信息。 */ (type, i) => col('leave' + (i + 1), type + '(h)', '按已登记' + type + '与该员工有效工作时段的交集计算，排除午休。已确认改变个人安排的记录沿用现有审核口径。', { tier: 2, parent: 'leave' })),
   col('rest', '排休工时(h)', '单位安排的排休只计与原班次工作时段重叠的小时，扣除午休。日历休息日及按规则全天排休的日期没有计划工时，本列计0小时。', { tier: 1 }),
   col('absence', '登记旷工(h)', '人工登记旷工覆盖的有效工作时长；缺卡不自动认定为旷工。', { tier: 1, anomaly: true }),
   col('unknown', '未确认(h)', '因缺卡、无效取卡或依据变更等尚不能确认的应工作时段，扣除已登记安排；不直接用应出勤减认可倒算。', { tier: 1, anomaly: true }),
@@ -39,8 +40,8 @@ export const dayMetricColumns: MetricColumn[] = [
   col('attendance', '出勤天数', '打卡出勤天数＋因公外出天数。按已确认半天计0.5天，不按小时折算。', { tier: 1 }),
   col('punchDays', '打卡出勤天数', '出勤天数中除因公外出外的已确认出勤半天，包含在部分时段排休后核实的有效出勤。', { tier: 2, parent: 'attendance' }),
   col('business', '因公外出天数', '因公外出完整覆盖半天计0.5天，已包含在出勤天数中。', { tier: 2, parent: 'attendance' }),
-  col('leave', '休假合计天数', '一般请假、年假、调休、病假、事假、其他假六项之和。', { tier: 1 }),
-  ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，定义报表字段及其层级信息。 */ (type, i) => col('leave' + i, (type === '请假' ? '一般请假' : type) + '天数', type + '记录完整覆盖一个半天计0.5天；混合或部分覆盖暂不强行归类。', { tier: 2, parent: 'leave' })),
+  col('leave', '休假合计天数', '年假、调休、病假、事假、其他假五项之和。', { tier: 1 }),
+  ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，定义报表字段及其层级信息。 */ (type, i) => col('leave' + (i + 1), type + '天数', type + '记录完整覆盖一个半天计0.5天；混合或部分覆盖暂不强行归类。', { tier: 2, parent: 'leave' })),
   col('rest', '休息天数', '包含工作日历中的休息和单位安排的排休。整个半天休息计0.5天，同一半天只归类一次。调休计入休假合计。', { tier: 1 }),
   col('absence', '登记旷工天数', '人工登记旷工完整覆盖半天计0.5天；缺卡不自动认定旷工。', { tier: 1, anomaly: true }),
   col('unknown', '待确认天数', '尚无法明确归类的半天数×0.5，归类前不再计入出勤、休假等其他分类。', { tier: 1, anomaly: true }),
@@ -88,8 +89,21 @@ export function dayHourMetrics(d: DayResult, w: AttendanceWorkspace) {
   if (d.leaveSeconds !== leaveTypes.reduce(/* 累计 leaveTypes 中的每一项，合并 sum 和 d.leaveByTypeSeconds[type]。 */ (sum, type) => sum + d.leaveByTypeSeconds[type], 0)) reasons.push('休假合计与分类之和不一致：计算结果异常')
   return { expected, rest, unknown, absence, difference, reasons, calendarRest }
 }
+/** 旧版逐日结果的待确认标记和临时调班天数均依赖原假别，只为这些旧结果按原始记录重算。 */
+export function refreshLegacyLeaveResults(source: AttendanceSource, results: DayResult[], month: string, w: AttendanceWorkspace): DayResult[] {
+  const legacy = results.filter(day => '请假' in day.leaveByTypeSeconds || '一般请假' in day.leaveByTypeSeconds || day.transferCounts?.length === 13)
+  if (!legacy.length) return results
+  const dates = [...new Set(legacy.map(day => day.date))]
+  // 校验与重算需保留所有员工的登记，避免从来源里删去其他员工导致有效记录被拒绝。
+  const recalculated = calculateWorkbench(source, month, w, dates)
+  const byId = new Map(recalculated.map(day => [day.employee + '|' + day.date, day]))
+  const replace = new Set(legacy)
+  return results.map(day => replace.has(day) ? byId.get(day.employee + '|' + day.date) ?? day : day)
+}
+
 /** 按员工及日期汇总工时与天数指标。 */
 export function makeMetricReports(source: AttendanceSource, results: DayResult[], month: string, w: AttendanceWorkspace): { hourMetrics: MetricReport; dayMetrics: MetricReport } {
+  results = refreshLegacyLeaveResults(source, results, month, w)
   const hourRaw: MetricValues[] = []
   const dayRows: MetricValues[] = []
   for (const employee of source.employees) {
@@ -115,7 +129,7 @@ export function makeMetricReports(source: AttendanceSource, results: DayResult[]
       add(m.calendarRest ? 'restBusiness' : 'weekdayBusiness', d.businessSeconds)
       add('leave', d.leaveSeconds); add('absence', m.absence); add('rest', m.rest); add('unknown', m.unknown)
       add('late', d.lateSeconds); add('early', d.earlySeconds); add('overtime', d.overtimeSeconds)
-      leaveTypes.forEach(/* 处理 leaveTypes 中的每一项，将本条数据累加到对应指标。 */ (type, i) => add('leave' + i, d.leaveByTypeSeconds[type]))
+      leaveTypes.forEach(/* 处理 leaveTypes 中的每一项，将本条数据累加到对应指标。 */ (type, i) => add('leave' + (i + 1), d.leaveByTypeSeconds[type]))
       if (m.reasons.length) reasons.push(d.date.slice(5) + '：' + m.reasons.join('、'))
     }
     const difference = ['recognized', 'leave', 'rest', 'absence', 'unknown'].reduce(/* 按工时分类求和并对照应出勤，得到核对差额。 */ (sum, k) => sum + Number(raw[k]), 0) - expectedHours
@@ -129,10 +143,10 @@ export function makeMetricReports(source: AttendanceSource, results: DayResult[]
     hourRaw.push(raw)
     const counts = dayCountRows(days, w)
     const dr: MetricValues = { id: employee.id, name: employee.name, department: employee.department, expected: expectedDays,
-      attendance: counts[1], punchDays: counts[1] - counts[9], business: counts[9], leave: counts[2], rest: counts[11], absence: counts[10], unknown: counts[12] / 2, pending: days.filter(/* 只列仍需人工核对的记录。 */ d => d.pending).length,
+      attendance: counts[1], punchDays: counts[1] - counts[8], business: counts[8], leave: counts[2], rest: counts[10], absence: counts[9], unknown: counts[11] / 2, pending: days.filter(/* 只列仍需人工核对的记录。 */ d => d.pending).length,
       lateCount: new Set(days.filter(/* 保留满足“lateSeconds大于0”的记录。 */ d => d.lateSeconds > 0).map(/* 提取发生迟到的日期以便按天去重。 */ d => d.date)).size,
       earlyCount: new Set(days.filter(/* 保留满足“earlySeconds大于0”的记录。 */ d => d.earlySeconds > 0).map(/* 提取发生早退的日期以便按天去重。 */ d => d.date)).size }
-    leaveTypes.forEach(/* 处理 leaveTypes 中的每一项，更新dr['leave' + i]。 */ (_, i) => { dr['leave' + i] = counts[3 + i] })
+    leaveTypes.forEach(/* 处理 leaveTypes 中的每一项，更新dr['leave' + i]。 */ (_, i) => { dr['leave' + (i + 1)] = counts[3 + i] })
     dr.explanation = dayAnomalies(dr, monthDates(month).length)
     dayRows.push(dr)
   }
@@ -161,7 +175,7 @@ export function dayMetricExplanation(row: MetricValues): string {
 /** 返回完整指标的计算口径。 */
 export function fullMetricExplanation(row: MetricValues, hour: boolean): string {
   const unit = hour ? 'h' : '天', attendance = hour ? 'recognized' : 'attendance'
-  const leaves = leaveTypes.flatMap(/* 展开 leaveTypes 中的每一项，按Number(row['leave' + i])选择对应结果。 */ (t, i) => Number(row['leave' + i]) ? [(t === '请假' ? '一般请假' : t) + row['leave' + i] + unit] : [])
+  const leaves = leaveTypes.flatMap(/* 展开 leaveTypes 中的每一项，按Number(row['leave' + (i + 1)])选择对应结果。 */ (t, i) => Number(row['leave' + (i + 1)]) ? [t + row['leave' + (i + 1)] + unit] : [])
   const parts: string[] = []
   if (Number(row.expected)) parts.push('应出勤' + row.expected + unit)
   if (Number(row[attendance])) parts.push((hour ? '认可工时' : '实际出勤') + row[attendance] + unit + (Number(row.business) ? '（含因公外出' + row.business + unit + '）' : ''))

@@ -211,6 +211,12 @@ export function HoursDrawer({
                 </div>
               ))}
             </dl>
+            {selected.notes.some(note => note.originalType) && <section>
+              <h3>补充记录原文</h3>
+              <ul>{selected.notes.filter(note => note.originalType).map(note => (
+                <li key={note.id}>{note.start}–{note.end} · {note.originalType}</li>
+              ))}</ul>
+            </section>}
           </details>
         </div>
       </div>

@@ -7,7 +7,7 @@ import { defaultWorkspace } from '../src/domain/attendance-workbench/types.ts'
 import type { AttendanceSource, Supplement, AttendanceWorkspace } from '../src/domain/attendance-workbench/types.ts'
 import { seconds } from '../src/domain/attendance-workbench/time.ts'
 import { calculateWorkbench } from '../src/domain/attendance-workbench/calculate.ts'
-import { countDay, dayCountRows } from '../src/domain/attendance-workbench/day-counts.ts'
+import { dayCountHeaders, countDay, dayCountRows } from '../src/domain/attendance-workbench/day-counts.ts'
 import { plannedAttendance } from '../src/domain/attendance-workbench/calendar.ts'
 import { makeAttendanceReports } from '../src/domain/attendance-workbench/reports.ts'
 import { exportTables, importWorkbook, readWorksheet } from '../src/domain/spreadsheet.ts'
@@ -34,10 +34,10 @@ void test('calendar expectation stays 22 per employee and 286 for 13, regardless
   assert.equal(reports.dayRows.at(-1)![3], 286)
   const sunday = days.find(/* 找到参照员工在指定休息日的结果。 */ (d) => d.employee === '0002' && d.date === '2026-10-04')!
   assert.equal(countDay(sunday, w)[0], 0)
-  assert.equal(countDay(sunday, w)[9], 1)
+  assert.equal(countDay(sunday, w)[dayCountHeaders.indexOf('因公外出天数')], 1)
   const adjusted = days.find(/* 按员工和日期抽取目标行，避免把其他人的同日记录计入结果。 */ (d) => d.employee === '0001' && d.date === date)!
   assert.equal(countDay(adjusted, w)[0], 1)
-  assert.equal(countDay(adjusted, w)[11], 0.5)
+  assert.equal(countDay(adjusted, w)[dayCountHeaders.indexOf('休息天数')], 0.5)
 })
 
 void test('specific calendar date overrides have priority and stay aligned with the rules summary', /* 核对指定日期覆盖规则优先级，并与规则摘要比对。 */ () => {

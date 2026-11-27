@@ -66,7 +66,7 @@ const note = (patch: Partial<Supplement> = {}): Supplement => ({
   id: 'n1',
   employee: '001',
   date,
-  type: '请假',
+  type: '事假',
   start: '09:00',
   end: '10:00',
   reason: '已核实',
