@@ -98,6 +98,7 @@ void test('non-hour and nested columns stay out of default view; direct children
 void test('export uses identical metrics and header-only hierarchy styles; expected persists in legacy summary', /* 导出与页面共用指标，仅标题应用层级样式，旧汇总仍保留应出勤。 */ () => {
   const { w, source } = fixture()
   w.supplements = [note('2026-10-01', '休息日确认')]
+  w.journal = [{ at: '2026-10-01T10:00:00Z', action: '新增', after: w.supplements[0] }]
   const report = makeAttendanceReports(source, calculateWorkbench(source, month, w), month, w)
   assert.equal(report.summaryRows[1][3], 176)
   const bytes = exportTables(report.reportSheets), book = read(bytes, { type: 'array' })
@@ -107,6 +108,15 @@ void test('export uses identical metrics and header-only hierarchy styles; expec
     const expected = metricMatrix(metrics)
     expected.forEach(/* 将报表每一数据行与对应导出单元格逐列对照。 */ (r, i) => assert.deepEqual(rows[i + 2].slice(0, r.length), r))
   }
+  const hourRows = utils.sheet_to_json<unknown[]>(book.Sheets['工时表'], { header: 1 })
+  const supplements = hourRows.findIndex(row => row[0] === '补充记录')
+  const journal = hourRows.findIndex(row => row[0] === '补充记录修改历史')
+  assert.ok(hourRows[2].includes('排休工时(h)'))
+  assert.equal(hourRows[supplements + 2][2], '排休')
+  assert.deepEqual(JSON.parse(String(hourRows[journal + 2][3])), { ...w.supplements[0], type: '排休' })
+  assert.equal(w.journal[0].after?.type, '休息日确认')
+  assert.equal(report.hourMetrics.rows[0].rest, 8)
+  assert.equal(report.dayMetrics.rows[0].rest, 10)
   const files = unzipSync(bytes), styles = strFromU8(files['xl/styles.xml'])
   for (const c of ['FFF4CC','E4EFFF','E3F5F1']) assert.ok(styles.includes(c))
   const rows = calculateWorkbench(source, month, w)
@@ -129,4 +139,48 @@ void test('web shows only exceptional notes; export ends in nonzero full summary
   assert.match(String(reports.dayMetrics.rows[0].explanation), /待确认1天/)
   assert.doesNotMatch(String(reports.dayMetrics.rows[0].explanation), /应出勤|实际出勤/)
   assert.match(String(reports.hourMetrics.rows[0].explanation), /未确认8h/)
+})
+
+void test('reports recalculate cached pre-merge day classifications from the original employee records', () => {
+  const { w, source } = fixture()
+  const date = '2026-10-28'
+  w.rules.mode = 'four'
+  w.supplements = [
+    { ...note(date, '事假', '09:00', '10:00'), id: 'first', originalType: '请假' },
+    { ...note(date, '事假', '10:00', '12:00'), id: 'second' },
+  ]
+  const fresh = calculateWorkbench(source, month, w)
+  const old = structuredClone(fresh)
+  const oldDay = old.find(day => day.date === date)!
+  Object.assign(oldDay.leaveByTypeSeconds, { 请假: 3600, 事假: 7200 })
+  oldDay.transferCounts = Array(13).fill(0)
+  oldDay.statuses = ['待核对']
+  oldDay.pending = true
+  const snapshot = structuredClone(oldDay)
+  const expected = makeAttendanceReports(source, fresh, month, w)
+  const actual = makeAttendanceReports(source, old, month, w)
+  assert.deepEqual(actual, expected)
+  assert.deepEqual(makeMetricReports(source, old, month, w).dayMetrics, expected.dayMetrics)
+  assert.equal(actual.dayMetrics.rows[0].leave4, 0.5)
+  assert.equal(actual.hourMetrics.rows[0].leave4, 3)
+  assert.deepEqual(oldDay, snapshot)
+})
+
+void test('one hour of personal leave is classified by hours but still leaves a mixed half day pending', () => {
+  const { w, source } = fixture()
+  const date = '2026-10-28'
+  w.rules.mode = 'four'
+  w.supplements = [note(date, '事假', '09:00', '10:00')]
+  source.punches = source.punches.filter(punch => punch.date !== date)
+  for (const time of ['10:00', '12:00', '14:00', '18:00']) {
+    source.punches.push({ id: date + time, date, employee: '001', seconds: seconds(time), cell: 'A1', raw: time })
+  }
+  const day = calculateWorkbench(source, month, w, [date])[0]
+  const { hourMetrics, dayMetrics } = makeMetricReports(source, [day], month, w)
+  assert.equal(hourMetrics.rows[0].leave4, 1)
+  assert.equal(hourMetrics.rows[0].recognized, 6)
+  assert.equal(dayMetrics.rows[0].unknown, 0.5)
+  assert.equal(dayMetrics.rows[0].leave4, 0)
+  assert.ok(day.sessions[0].partialStatuses.includes('事假'))
+  assert.ok(day.sessions[0].issues.includes('半天天数待确认'))
 })

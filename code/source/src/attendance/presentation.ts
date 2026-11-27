@@ -38,7 +38,7 @@ export function compactDailyHours(
           '下午状态',
           '下午打卡记录工时(h)',
           '因公外出(h)',
-          '请假(h)',
+          '休假合计(h)',
           '认可工时(h)',
         ]
       : [
@@ -46,7 +46,7 @@ export function compactDailyHours(
           '全天状态',
           '打卡记录工时(h)',
           '因公外出(h)',
-          '请假(h)',
+          '休假合计(h)',
           '认可工时(h)',
         ],
     ...detailRows

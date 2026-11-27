@@ -80,7 +80,7 @@ try {
     check(tag + ': report expected', await row.locator('td').nth(3).innerText(), '168')
     const explanation = await row.locator('td').nth(4).innerText()
     if (scenario === 'work') check(tag + ': excess explanation', /多8h.*休息日出勤认可8h/.test(explanation), true)
-    if (scenario === 'rest') { check(tag + ': approved rest explanation', /安排休息8h/.test(explanation), true); check(tag + ': no false deficit', /少8h/.test(explanation), false) }
+    if (scenario === 'rest') { check(tag + ': approved rest explanation', /排休8h/.test(explanation), true); check(tag + ': no false deficit', /少8h/.test(explanation), false) }
     if (scenario === 'offset') { check(tag + ': offset sources retained', /休息日出勤认可1h/.test(explanation) && /早退1h/.test(explanation), true); check(tag + ': net zero', /^(多|少)\d/.test(explanation), false) }
     await button(row, '查看明细').click()
     const drawer = page.locator('dialog.hours-drawer[open]')
@@ -120,7 +120,7 @@ try {
         await page.setViewportSize({ width, height: 900 })
         await button(page, '计算说明').click()
         const help = page.locator('dialog.attendance-hours-help[open]')
-        check(`help ${width}: fixed basis explained`, /个人休假、确认休息及休息日出勤均不改变/.test(await help.innerText()), true)
+        check(`help ${width}: fixed basis explained`, /原工作日补记排休、个人休假或休息日确认出勤，保留原计划工时/.test(await help.innerText()), true)
         check(`help ${width}: no overflow`, await help.evaluate(/* 分别核对说明弹层及其正文容器的横向溢出。 */ el => el.scrollWidth <= el.clientWidth + 1 && el.querySelector('.attendance-days-help-body').scrollWidth <= el.querySelector('.attendance-days-help-body').clientWidth + 1), true)
         await button(help, '知道了').click()
       }

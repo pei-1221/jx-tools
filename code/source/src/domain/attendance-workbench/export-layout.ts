@@ -1,7 +1,7 @@
 import { metricMatrix, hourMetricColumns, dayMetricColumns } from './report-metrics.ts'
 import type { MetricReport } from './report-metrics.ts'
 import type { Cell, ExportTable } from '../spreadsheet.ts'
-import type { AttendanceSource, AttendanceWorkspace } from './types.ts'
+import { attendanceLabel, type AttendanceSource, type AttendanceWorkspace, type Supplement } from './types.ts'
 import type { ReportSection } from '../xlsx-report.ts'
 import { attendanceHeading, hourReportColumnIndices } from '../attendance-report-labels.ts'
 
@@ -14,12 +14,18 @@ const kinds = (headers: Cell[]) => headers.map(/* 依表头区分整数、天数
   return 'text' as const
 })
 
+/** 导出修改历史时使用排休的新名称，保留原始记录中的原因、时段和其他字段。 */
+function journalSnapshot(record?: Supplement): string {
+  if (record?.type === '休息日确认') return JSON.stringify({ ...record, type: attendanceLabel(record.type) })
+  return JSON.stringify(record ?? null)
+}
+
 /** Read existing day totals only; do not reclassify attendance or alter web rows. */
 /** 生成当天状态的文字说明。 */
 function dayExplanation(row: Cell[], headers: Cell[]): string {
   /** 取出报表字段对应的值。 */
   const value = (name: string) => Number(row[headers.indexOf(name)] ?? 0)
-  const leave = ['一般请假', '年假', '调休', '病假', '事假', '其他假']
+  const leave = ['年假', '调休', '病假', '事假', '其他假']
     .filter(/* 保留满足“value(name + '天数')大于0”的记录。 */ (name) => value(name + '天数') > 0)
     .map(/* 列出天数大于零的具体休假类型及其时长。 */ (name) => name + value(name + '天数') + '天')
   const parts = [
@@ -41,17 +47,17 @@ export function attendanceExportTables(args: {
   monthlyRows: Cell[][]; summaryRows: Cell[][]; detailRows: Cell[][]; dayRows: Cell[][]
   metrics?: { hourMetrics: MetricReport; dayMetrics: MetricReport }
 }): ExportTable[] {
-  const { metadata, month, source, w, monthlyRows, summaryRows, detailRows, dayRows } = args
+  const { metadata, month, w, monthlyRows, summaryRows, detailRows, dayRows } = args
   const explainedDays = args.metrics ? metricMatrix(args.metrics.dayMetrics) : dayRows.map(/* 在已有的天数统计行中插入可追溯的计算说明。 */ (row, i) => [...row.slice(0, 4), i ? dayExplanation(row, dayRows[0]) : '说明', ...row.slice(4)])
   /** 生成工作表的标题。 */
   const title = (name: string) => [[month + ' ' + name], []] as Cell[][]
-  const dayPolicy = '每半天0.5天；混合半天保留小时，天数待确认；因公外出计入出勤，年假等计入休假合计。' +
+  const dayPolicy = w.roster?'按每位员工当天实际生效的班次划分半天。':'每半天0.5天；混合半天保留小时，天数待确认；因公外出计入出勤，年假等计入休假合计。' +
     (w.rules.mode === 'two' && w.rules.lunch?.enabled ? '两卡班次按午休前后划分半天。' : '两卡班次按起止中点划分半天。')
   const instructions: Cell[][] = [
     ['JX 考勤报表 · ' + month], [], ['项目', '内容'],
     ['报表状态', metadata[0][2]],
     ...metadata.slice(1).map(/* 合并同一元数据条目的多段说明，保留字段名。 */ (row): Cell[] => [row[0], row.slice(1).map(String).join('；')]),
-    ['应出勤天数', '按考勤规则的工作日历计算，具体日期设置优先；人工休息、请假、外出不改变本列。'],
+    ['应出勤天数', '按生效排班统计应出勤天数。按规则全天排休计0天；原工作日补记排休、休假或因公外出，保留原应出勤天数。'],
     ['天数口径', dayPolicy],
     ...(args.metrics ? [...hourMetricColumns.slice(3).map(/* 将工时指标的名称和既有口径列入工作簿说明。 */ c => ['工时表 · ' + c.label, c.help]), ...dayMetricColumns.slice(3).map(/* 将天数指标的名称和既有口径列入工作簿说明。 */ c => ['天数统计 · ' + c.label, c.help])] : []),
   ]
@@ -63,8 +69,7 @@ export function attendanceExportTables(args: {
   const calendar: ExportTable = {
     name: '考勤明细', rows: [...title('考勤明细'), ...calendarRows],
     columnWidths: [12, 14, 16, 10, ...monthlyRows[0].slice(4).map(/* 为每天的考勤符号预留统一的窄列宽。 */ () => 6)],
-    merges: w.rules.mode === 'four' ? source.employees.flatMap(/* 展开 来源的员工 中的每一项，转换各项数据。 */ (_, i) => [0, 1, 2].map(/* 转换 [0, 1, 2] 中的每一项，组装包含s、e的记录。 */ (c) =>
-      ({ s: { r: 3 + i * 2, c }, e: { r: 4 + i * 2, c } }))) : [],
+    merges: monthlyRows.flatMap((row,i)=>i>0 && i+1<monthlyRows.length && row[0]===monthlyRows[i+1][0] ? [0,1,2].map(c=>({s:{r:i+2,c},e:{r:i+3,c}})) : []),
     report: { kind: 'calendar', columns: monthlyRows[0].length, freezeColumns: 4,
       sections: [{ headerRow: 3, endRow: 2 + monthlyRows.length, kinds: kinds(monthlyRows[0]) }],
       symbols: w.symbols },
@@ -83,9 +88,9 @@ export function attendanceExportTables(args: {
   if (args.metrics) sections[0].headerRoles = [...hourMetricColumns.map(/* 转换 hourMetricColumns 中的每一项，按anomaly选择对应结果。 */ c => c.anomaly ? 'anomaly' : c.tier ? 'tier' + c.tier : 'reference'), 'reference']
   add('逐日明细', detailRows.map(/* 转换 detailRows 中的每一项，按i选择对应结果。 */ (row, i) => i ? [...row] : row.map(attendanceHeading)))
   add('补充记录', [['工号', '日期', '类型', '开始', '结束', '原因'], ...w.supplements.map(/* 导出员工、日期和登记依据，作为补充记录核查明细。 */ (n): Cell[] =>
-    [n.employee, n.date, n.type === '外出' ? '因公外出' : n.type === '休息日确认' ? '确认休息' : n.type, n.start, n.end, n.reason])])
+    [n.employee, n.date, attendanceLabel(n.type), n.start, n.end, n.reason])])
   add('补充记录修改历史', [['时间', '操作', '修改前', '修改后'], ...w.journal.map(/* 导出修改前后的补充登记，保留新增、修改和撤销轨迹。 */ (j): Cell[] =>
-    [j.at, j.action, JSON.stringify(j.before ?? null), JSON.stringify(j.after ?? null)])])
+    [j.at, j.action, journalSnapshot(j.before), journalSnapshot(j.after)])])
   const columns = hourRows.reduce(/* 按最宽数据行决定工时报表需要容纳的列数。 */ (n, row) => Math.max(n, row.length), 0)
   return [
     { name: '使用说明', rows: instructions, columnWidths: [25, 110],

@@ -7,6 +7,8 @@
     "node": "24.x"
   },
   "scripts": {
+    "account:serve": "node server/user-account/start.ts",
+    "account:trial": "node server/user-account/acceptance.ts dist account-trial-data ../../docs/account",
     "admin:serve": "node server/start.ts",
     "admin:init": "node server/start.ts --init-owner",
     "admin:test": "node --test tests/admin-*.test.ts",

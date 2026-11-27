@@ -320,6 +320,7 @@ export function bindVersion(project: Project, tool: Tool, id: string): Project {
                 (previous.inputId ? root(versionById(project, previous.inputId)) : undefined)
               return {
                 ...previous.workbench,
+                ...(!sameOrigin ? {roster:undefined} : {}),
                 supplements: sameOrigin ? previous.workbench.supplements : [],
                 journal: sameOrigin ? previous.workbench.journal : [],
                 ...(!sameOrigin && previous.workbench.punchOverrides ? { punchOverrides: [] } : {}),

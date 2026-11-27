@@ -8,8 +8,8 @@ import { exportTables } from '../src/domain/spreadsheet.ts'
 
 void test('export explanation preserves input, numbers and other sheets; includes nonzero exceptions and totals', /* 导出说明须覆盖非零异常及合计，并保留原输入、数值和其他工作表。 */ () => {
   const headers = ['工号', '姓名', '部门', ...dayCountHeaders, '待核对天数']
-  const row = ['001', '示例', '测试', 22, 25.5, 1, 0, 0, 1, 0, 0, 0, 5, 0, 4.5, 0, 0]
-  const exceptional = ['002', '示例乙', '测试', 22, 20, 2, 0, 1, 0, 1, 0, 0, 3, 1, 7, 2, 3]
+  const row = ['001', '示例', '测试', 22, 25.5, 1, 0, 1, 0, 0, 0, 5, 0, 4.5, 0, 0]
+  const exceptional = ['002', '示例乙', '测试', 22, 20, 2, 1, 0, 1, 0, 0, 3, 1, 7, 2, 3]
   const total = ['总计', '', '', ...row.slice(3).map(/* 逐列加总常规和异常员工数据，校验报表合计。 */ (n, i) => Number(n) + Number(exceptional[i + 3]))]
   const dayRows = [headers, row, exceptional, total], before = structuredClone(dayRows)
   const args = { metadata: [['状态', '', '核对稿']], month: '2026-10', source: { layout: 'mapped' as const, employees: [], punches: [], issues: [], occupiedCells: 0 }, w: defaultWorkspace(), monthlyRows: [['工号']], summaryRows: [['工号']], detailRows: [['工号']], dayRows }
@@ -23,6 +23,6 @@ void test('export explanation preserves input, numbers and other sheets; include
   const book = read(exportTables(tables), { type: 'array', cellStyles: true })
   const restored = utils.sheet_to_json(book.Sheets['天数统计'], { header: 1 }) as unknown[][]
   assert.equal(restored[3][4], days.rows[3][4])
-  assert.equal(book.Sheets['天数统计']['!ref'], 'A1:R6')
+  assert.equal(book.Sheets['天数统计']['!ref'], 'A1:Q6')
   assert.ok(book.Sheets['天数统计']['!rows']![4].hpt! >= 38)
 })

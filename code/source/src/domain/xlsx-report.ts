@@ -83,7 +83,7 @@ export function formatReports(bytes: Uint8Array, tables: Table[]): Uint8Array {
       let role = r === 1 ? 'title' : headerRows.has(r) ? 'header' : sectionRows.has(r) ? 'section' : table.rows[r - 1]?.[0] === '总计' ? 'total' : 'data'
       if (role === 'header' && layout.kind === 'days') {
         const heading = String(value ?? '')
-        if (/休假|请假|年假|调休|病假|事假|其他假/.test(heading)) role = 'header-leave'
+        if (/休假|年假|调休|病假|事假|其他假/.test(heading)) role = 'header-leave'
         if (/因公外出/.test(heading)) role = 'header-business'
       }
       const headerRole = layout.sections.find(/* 查找首个满足“headerRow等于r”的记录。 */ s => s.headerRow === r)?.headerRoles?.[c]
@@ -92,7 +92,7 @@ export function formatReports(bytes: Uint8Array, tables: Table[]): Uint8Array {
         const tokens = String(value ?? '').split('/').map(/* 拆分组合状态并去除待核对标记，以选择正确样式。 */ (s) => s.replace(/\*$/, ''))
         /** 检查单元格是否包含指定状态对应的显示符号。 */
         const contains = (keys: string[]) => keys.some(/* 检查是否存在满足“tokens包含layout.symbols![k]”的记录。 */ (k) => tokens.includes(layout.symbols![k]))
-        role = contains(['缺卡', '迟到', '早退', '待核对', '旷工']) ? 'warning' : contains(['年假', '请假', '病假', '调休', '事假', '其他假']) ? 'leave' : contains(['外出']) ? 'business' : contains(['休息']) ? 'rest' : 'normal'
+        role = contains(['缺卡', '迟到', '早退', '待核对', '旷工']) ? 'warning' : contains(['年假', '病假', '调休', '事假', '其他假']) ? 'leave' : contains(['外出']) ? 'business' : contains(['休息']) ? 'rest' : 'normal'
       }
       return '<c r="' + col + row + '"' + attrs.replace(/ s="\d+"/, '') + ' s="' + style(role, numeric, r % 2 === 0) + '">'
     })

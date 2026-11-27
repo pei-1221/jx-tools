@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadProject, saveProject } from './domain/local-project'
+import { loadProject, saveProject, type ProjectSpace } from './domain/local-project'
 import { upgradeAttendancePolicy } from './domain/attendance-project'
 import { dataTask } from './workers/client'
 import { upgradeReviewState } from './domain/review-state'
@@ -9,7 +9,7 @@ import type { Project, ProjectSnapshot } from './domain/project'
 async function validateSnapshot(project: ProjectSnapshot) { await dataTask('validate', { project }) }
 
 /** 统一管理本机项目的恢复、编辑与串行保存，向界面暴露任务和错误状态。 */
-export function useLocalProject() {
+export function useLocalProject(space: ProjectSpace) {
   const [project, setProject] = useState<Project>()
   const [ready, setReady] = useState(false)
   const [recent, setRecent] = useState<ProjectSnapshot>()
@@ -26,7 +26,7 @@ export function useLocalProject() {
 
   useEffect(/* 同步组件与外部状态，从浏览器存储恢复项目快照。 */ () => {
     let active = true
-    loadProject(validateSnapshot).then(
+    loadProject(validateSnapshot, space).then(
       /** 成功返回后，更新recent，更新ready为真。 */
       (snapshot) => {
         if (!active) return
@@ -43,7 +43,7 @@ export function useLocalProject() {
     return /* 卸载后撤销挂载标记，防止异步结果继续更新旧界面。 */ () => {
       active = false
     }
-  }, [])
+  }, [space])
 
   /** 分配新修订号并串行落盘。持久化失败时终止该批后续写入并恢复最后一次成功的快照。 */
   function commit(change: (project: Project) => Project): Promise<void> {
@@ -62,7 +62,7 @@ export function useLocalProject() {
       .then(/* 成功返回后，把项目快照持久化到浏览器，更新recent。 */ async () => {
         if (generation !== epoch.current) throw new Error('本次修改已取消，请恢复最近项目。')
         try {
-          await saveProject(next, durable.current, validateSnapshot)
+          await saveProject(next, durable.current, validateSnapshot, space)
           durable.current = next
           setRecent(next)
           setStatus('项目、配置与结果已保存在本设备。')
@@ -94,7 +94,7 @@ export function useLocalProject() {
   /** 校验并升级待打开的项目；按是否来自当前设备最近快照决定恢复流程。 */
   async function open(snapshot: ProjectSnapshot, restoringRecent: boolean) {
     const {project:prepared,changed:sumsUpdated} = await dataTask('prepare', { project: snapshot })
-    const base = await upgradeReviewState(prepared, restoringRecent)
+    const base = await upgradeReviewState(prepared, restoringRecent && space.owner === null)
     const migrated = upgradeAttendancePolicy(base)
     const policyChanged = migrated !== base
     if (restoringRecent) durable.current = snapshot
@@ -107,7 +107,7 @@ export function useLocalProject() {
       ...migrated,
       revision: needsWrite ? Math.max(migrated.revision, previousRevision) + 1 : migrated.revision,
     }
-    if (needsWrite) await saveProject(next, durable.current, validateSnapshot)
+    if (needsWrite) await saveProject(next, durable.current, validateSnapshot, space)
     durable.current = next
     current.current = next
     failed.current = false
@@ -128,7 +128,7 @@ export function useLocalProject() {
   /** 恢复已经校验的快照。 */
   async function restore() {
     await queue.current
-    const snapshot = await loadProject(validateSnapshot)
+    const snapshot = await loadProject(validateSnapshot, space)
     if (!snapshot) {
       durable.current = undefined
       current.current = undefined

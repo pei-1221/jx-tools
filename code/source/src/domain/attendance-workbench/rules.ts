@@ -1,5 +1,6 @@
+import { validateRoster } from './roster.ts'
 import { validatePunchOverrides } from './punch-validation.ts'
-import { absenceTypes, statusLabels } from './types.ts'
+import { absenceTypes, statusLabels, isLegacyLeaveType } from './types.ts'
 import type { AttendanceWorkspace, Rules, Supplement, Employee } from './types.ts'
 import { seconds, validDate } from './time.ts'
 
@@ -120,7 +121,7 @@ export function validateSupplements(
   }
 }
 /** 恢复工作区时验证规则草稿、补充记录、修改日志、选卡和状态符号；草稿中的临时时间字段允许留空。 */
-export function validateWorkspace(value: unknown): asserts value is AttendanceWorkspace {
+export function validateWorkspace(value: unknown, allowLegacyLeave = false): asserts value is AttendanceWorkspace {
   if (!value || typeof value !== 'object') throw Error('考勤工作区无效。')
   const w = value as AttendanceWorkspace
   if (
@@ -131,6 +132,10 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
     !w.symbols
   )
     throw Error('考勤工作区结构无效。')
+  if (w.roster!==undefined) {
+    if(!w.roster || typeof w.roster.name!=='string')throw Error('考勤复用规则名称无效。')
+    validateRoster(w.roster.plan)
+  }
   // Draft times can be temporarily blank while typing; calculation validates semantics.
   if (
     (w.rules.lunch !== undefined && (!w.rules.lunch ||
@@ -167,7 +172,9 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
         /** 检查每项是否满足“typeof s[k as keyof Supplement]等于“string””的记录。 */
         (k) => typeof s[k as keyof Supplement] === 'string'
       ) ||
-      ![...absenceTypes, '补卡', '加班', '休息日确认', '确认出勤'].includes(s.type) ||
+      (![...absenceTypes, '补卡', '加班', '休息日确认', '确认出勤'].includes(s.type) &&
+        !(allowLegacyLeave && isLegacyLeaveType(s.type))) ||
+      (s.originalType !== undefined && !isLegacyLeaveType(s.originalType)) ||
       (s.confirmSchedule !== undefined && s.confirmSchedule !== true)
     )
       throw Error('补充记录结构无效。')
@@ -186,6 +193,7 @@ export function validateWorkspace(value: unknown): asserts value is AttendanceWo
             (s) =>
               s &&
               (s.confirmSchedule === undefined || s.confirmSchedule === true) &&
+              (s.originalType === undefined || isLegacyLeaveType(s.originalType)) &&
               ['id', 'employee', 'date', 'type', 'start', 'end', 'reason'].every(
                 /** 检查每项是否满足“typeof s[k as keyof Supplement]等于“string””的记录。 */
                 (k) => typeof s[k as keyof Supplement] === 'string'

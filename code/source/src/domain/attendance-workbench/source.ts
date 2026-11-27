@@ -65,9 +65,22 @@ export function readAttendanceSource(
           ]
         : []
     )
+    // 只从当前月份的有效员工行读取姓名和部门，跨月调动不会污染本月匹配。
+    function labels(headers:string[]){
+      const columns=data.rows[0]?.flatMap((v,i)=>headers.includes(String(v).trim())?[i]:[])??[]
+      const values=new Map<string,string>()
+      if(columns.length!==1)return values
+      for(const m of n.members){
+        if(!m.date.startsWith(month+'-'))continue
+        const value=String(data.rows[m.row]?.[columns[0]]??'').trim()
+        if(value)values.set(m.employee,!values.has(m.employee)||values.get(m.employee)===value?value:'')
+      }
+      return values
+    }
+    const depts=labels(['部门','所属部门','部门名称']),names=labels(['姓名','员工姓名'])
     return {
       layout: 'mapped',
-      employees: members.map(/* 平铺映射未提供独立的姓名或部门时以员工标识展示。 */ (id) => ({ id, name: id, department: '' })),
+      employees: members.map(/* 平铺映射未提供独立的姓名或部门时以员工标识展示。 */ (id) => ({ id, name: names.get(id)||id, department: depts.get(id)??'' })),
       punches,
       occupiedCells: punches.length,
       issues: n.issues.map(/* 将字段格式错误关联回原表行。 */ (i) => ({ cell: `源表第${i.row}行`, message: i.message, raw: '' })),

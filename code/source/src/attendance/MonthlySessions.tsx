@@ -1,3 +1,4 @@
+import {transferMatrixRows,transferMatrixCell} from '../domain/attendance-workbench/shift-transfer'
 import { Fragment } from 'react'
 import { ReportScroll } from './ReportScroll'
 import { SessionBadge } from './SessionCards'
@@ -31,7 +32,6 @@ export function MonthlySessions({
   const byDay = new Map(
     results.map(/* 按员工和日期索引日结果，避免在月表每个格子重复全面查找。 */ (day) => [day.employee + '|' + day.date, day])
   )
-  const count = workspace.rules.mode === 'four' ? 2 : 1
   return (
     <ReportScroll className="monthly-scroll monthly-sessions">
       <table>
@@ -56,8 +56,9 @@ export function MonthlySessions({
           </tr>
         </thead>
         <tbody>
-          {employees.map(/* 转换 员工 中的每一项，生成一组页面元素。 */ (employee) => (
-            <Fragment key={employee.id}>
+          {employees.map(/* 转换 员工 中的每一项，生成一组页面元素。 */ (employee) => {
+            const bandRows=transferMatrixRows(byDay,employee.id,dates),count=bandRows.length
+            return <Fragment key={employee.id}>
               {Array.from({ length: count }, /* 为当前月份的每一天生成对应列。 */ (_, index) => (
                 <tr
                   key={index}
@@ -82,11 +83,12 @@ export function MonthlySessions({
                     </>
                   )}
                   <td className="identity session-label">
-                    {count === 1 ? '全天' : index === 0 ? '上午' : '下午'}
+                    {bandRows[index].label}
                   </td>
                   {dates.map(/* 把该员工当天的班段状态及异常映射到月报单元格。 */ (date) => {
                     const day = byDay.get(employee.id + '|' + date)!,
-                      session = day.sessions[index]
+                      {session,position,empty} = transferMatrixCell(day,bandRows[index],index)
+                    if(!session)return <td key={date}>{empty}</td>
                     return (
                       <td key={date}>
                         {readOnly ? (
@@ -110,7 +112,7 @@ export function MonthlySessions({
                             }
                             aria-label={`${employee.name} ${date} ${session.label} ${sessionStatusText(session)}`}
                             disabled={busy}
-                            onClick={/* 点击时，通知调用方执行 onSelect。 */ () => onSelect(day, index)}
+                            onClick={/* 点击时，通知调用方执行 onSelect。 */ () => onSelect(day, position)}
                           >
                             <SessionBadge
                               session={session}
@@ -125,7 +127,7 @@ export function MonthlySessions({
                 </tr>
               ))}
             </Fragment>
-          ))}
+          })}
         </tbody>
       </table>
     </ReportScroll>

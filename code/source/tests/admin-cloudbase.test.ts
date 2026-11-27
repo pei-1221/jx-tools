@@ -102,3 +102,19 @@ void test('CloudBase account index fence prevents snapshot write skew during uni
   assert.equal(outcomes.filter(/* 统计成功结束的申请事务。 */ r => r.status === 'fulfilled').length, 1)
   assert.equal((await first.list<{email:string}>('account')).filter(/* 核对同一邮箱最终只对应一个账号。 */ a => a.email === 'shared@example.test').length, 1)
 })
+
+void test('public account sweeper deletes only expired temporary records, including older documents',async()=>{
+  const fixture=database(),store=new CloudBaseStore(fixture.db,randomBytes(32).toString('hex'),'jx_public_accounts','user')
+  const now=Date.now()
+  await store.put('public-otp','old',{expires:now-1})
+  await store.put('public-otp','active',{expires:now+1000})
+  await store.put('public-rate','old',{until:now-1})
+  await store.put('public-session','old',{expires:now-1})
+  await store.put('public-user','person',{id:'person'})
+  for(const kind of ['public-otp','public-rate','public-session'] as const) {
+    await store.cleanAccountPage(kind,0,now)
+    assert.equal(await store.get(kind,'old'),undefined)
+  }
+  assert.ok(await store.get('public-otp','active'))
+  assert.ok(await store.get('public-user','person'))
+})

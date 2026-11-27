@@ -276,7 +276,7 @@ export function validateProject(value: unknown): asserts value is ProjectSnapsho
       }
     }
     if (tool === 'attendance') {
-      if (state.workbench !== undefined) validateWorkspace(state.workbench)
+      if (state.workbench !== undefined) validateWorkspace(state.workbench, true)
       const config = state.config
       const mapping = config.mapping
       if (

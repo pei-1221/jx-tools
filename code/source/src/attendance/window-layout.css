@@ -1,0 +1,35 @@
+.attendance-stage-2 .review-file-strip { position:sticky;top:var(--top-header-height,0px);z-index:25;background:#fff }
+.report-floating-header.monthly-pinned { z-index:24;pointer-events:auto }
+.monthly-pinned .pinned-day {position:absolute;top:0;height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid #dde5ef;border-bottom:1px solid #ccd8eb;white-space:nowrap;background:#edf3fc}
+.monthly-pinned .pinned-identity {z-index:2}
+.monthly-pinned .pinned-day small {color:inherit;font-size:inherit;line-height:inherit}
+@media(max-width:699px) {
+  .attendance-stage-2 .review-file-strip { height:auto;flex:0 0 auto;flex-wrap:wrap;gap:5px 9px;padding:6px 10px }
+  .attendance-stage-2 .review-file-actions { flex:1 0 100%;display:flex;justify-content:flex-end;margin:0 }
+}
+[data-attendance-window][data-attendance-moved] {
+  position:fixed!important;top:var(--attendance-y)!important;left:var(--attendance-x)!important;
+  right:auto!important;bottom:auto!important;margin:0!important;transform:none!important;
+  max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);
+}
+dialog[data-attendance-window]::backdrop { background:rgba(26,43,70,.16) }
+@media(min-width:700px) {
+  [data-attendance-window] header,[data-attendance-window] .attendance-help-zoom-toolbar,
+  [data-attendance-window] .jx-account-heading,[data-attendance-window] .attendance-tour-top,
+  .review-symbol-popup[data-attendance-window]>h3 {cursor:grab;user-select:none}
+  [data-attendance-dragging] header,[data-attendance-dragging] .attendance-tour-top,
+  [data-attendance-dragging] .jx-account-heading,[data-attendance-dragging] .attendance-help-zoom-toolbar,
+  .review-symbol-popup[data-attendance-dragging]>h3 {cursor:grabbing}
+  [data-attendance-window] header button {cursor:pointer}
+}
+.attendance-tour-layer:has(.attendance-tour-card[data-attendance-moved]) .attendance-tour-arrow {display:none}
+.attendance-project-heading {display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.attendance-project-heading h2,.attendance-action-confirm h2 {margin:0;font-size:18px}
+.attendance-project-heading .review-project-close {float:none;margin:0}
+.attendance-action-confirm {position:fixed;inset:0;margin:auto;width:min(430px,calc(100vw - 24px));box-sizing:border-box;padding:20px;border:1px solid #d7deea;border-radius:10px;background:white;color:#203149}
+.attendance-action-confirm p {line-height:1.65;white-space:pre-line;overflow-wrap:anywhere;margin:15px 0}
+.attendance-action-confirm .actions {display:flex;justify-content:flex-end;gap:8px}
+.ar-page dialog.roster-editor-dialog[data-attendance-window]>header {position:sticky;top:-1px;z-index:3;background:white}
+.ar-page dialog.roster-editor-dialog[data-attendance-window] .editor-fields>.actions {position:sticky;bottom:-1px;z-index:2;background:white}
+.hours-drawer[data-attendance-window] {height:100vh;height:100dvh}
+.hours-drawer[data-attendance-window]:not([data-attendance-moved]) {top:0;right:0;bottom:0;left:auto}

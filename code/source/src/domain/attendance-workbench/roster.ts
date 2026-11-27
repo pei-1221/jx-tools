@@ -1,0 +1,111 @@
+import { adjustedDay, validateTransfers, type ShiftTransfer } from './shift-transfer.ts'
+import { isRestDate, setCalendarDate } from './calendar.ts'
+import { validateRules } from './rules.ts'
+import { validDate, seconds, showTime } from './time.ts'
+import type { AttendanceWorkspace, Employee, Rules } from './types.ts'
+
+export type Scope = { by: 'all' | 'department' | 'employee'; value: string }
+export type ShiftGroup = Scope & { rules: Rules }
+export type Adjustment = Scope & { period: 'week' | 'date'; when: string; start?: string; end?: string; rest?: boolean }
+export type Roster = { transfers?: ShiftTransfer[]; groups: ShiftGroup[]; adjustments: Adjustment[] }
+export type Schedule = { rules: Rules; reason: string; rest: boolean; scheduledRest?: boolean; issue?: string; indices?: number[]; groupIssue?: boolean }
+export const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+export const priorityText = '指定日期 → 每周重复 → 常规工作日。同一层按员工 → 部门 → 全体。'
+
+/** 旧模板直接保存班次数组；单日调整只随当前考勤项目保存。 */
+export function templateRoster(input: Roster | ShiftGroup[]): Roster {
+  const data = Array.isArray(input) ? { groups: input, adjustments: [] } : input
+  validateRoster(data)
+  return { groups: data.groups.map(g => ({ ...g, rules: { ...g.rules, workDates: [], restDates: [] } })), adjustments: data.adjustments.filter(a => a.period === 'week') }
+}
+
+/** 校验从工作区备份或已保存模板读取的排班结构，具体取卡窗口在匹配日期后校验。 */
+export function validateRoster(data: Roster) {
+  if (!data || !Array.isArray(data.groups) || !Array.isArray(data.adjustments)) throw Error('排班规则格式无效。')
+  for (const x of [...data.groups, ...data.adjustments]) {
+    if (!x || !['all', 'department', 'employee'].includes(x.by) || typeof x.value !== 'string' || (x.by === 'all' ? x.value !== '' : !x.value.trim())) throw Error('排班适用范围无效。')
+  }
+  validateTransfers(data.transfers)
+  data.groups.forEach(g => validateRules(g.rules))
+  for (const a of data.adjustments) {
+    if (!(a.period === 'week' ? /^[0-6]$/.test(a.when) : a.period === 'date' && validDate(a.when)) || (a.rest !== undefined && typeof a.rest !== 'boolean')) throw Error('排班生效日期无效。')
+    for (const time of [a.start, a.end]) if (time !== undefined) seconds(time)
+  }
+}
+/** 找出同一日期类型中范围最具体的一组规则；保留同级候选供定位冲突。 */
+function matching<T extends Scope>(rows: T[], person: Employee, include: (x: T) => boolean) {
+  const matches = rows.map((item, index) => ({ item, index })).filter(({ item }) => include(item) && (item.by === 'all' || item.value === (item.by === 'employee' ? person.id : person.department)))
+  for (const by of ['employee', 'department', 'all']) {
+    const selected = matches.filter(({ item }) => item.by === by)
+    if (selected.length) return selected
+  }
+  return []
+}
+export function scopeText(scope: Scope) {
+  return scope.by === 'all' ? '全体员工' : (scope.by === 'department' ? '部门 ' : '员工 ') + scope.value
+}
+
+/** 按员工日期合并规则。逐个字段继承，低优先级不确定的时间只在仍会影响结果时阻止计算。 */
+export function resolveSchedule(w: AttendanceWorkspace, person: Employee, date: string): Schedule {
+  const day = resolveBaseSchedule(w, person, date)
+  return adjustedDay(day, w.roster?.plan.transfers, person.id, date)
+}
+function resolveBaseSchedule(w: AttendanceWorkspace, person: Employee, date: string): Schedule {
+  const plan = w.roster?.plan
+  const fallback = { rules: w.rules, reason: '常规工作日', rest: isRestDate(date, w.rules), scheduledRest: w.rules.restDates.includes(date) }
+  if (!plan) return fallback
+  const groups = matching(plan.groups, person, () => true)
+  if (!groups.length) return { ...fallback, issue: '没有匹配到常规班次', groupIssue: true, indices: [] }
+  const base = groups[0].item
+  if (groups.some(g => JSON.stringify(g.item.rules) !== JSON.stringify(base.rules))) return { ...fallback, issue: '同一范围有多个常规班次', groupIssue: true, indices: groups.map(g => g.index) }
+  let rules = { ...base.rules, workDates: w.rules.workDates, restDates: w.rules.restDates }
+  let rest = isRestDate(date, rules), reason = scopeText(base) + ' · 常规工作日'
+  const weekday = new Date(date + 'T00:00:00Z').getUTCDay()
+  const weekly = matching(plan.adjustments, person, a => a.period === 'week' && a.when === String(weekday))
+  const daily = matching(plan.adjustments, person, a => a.period === 'date' && a.when === date)
+  const explicitWork = daily.some(x => !x.item.rest)
+  const layers = [...(!rest || explicitWork ? [weekly] : []), daily].filter(rows => rows.length)
+  const fields: { start?: string; end?: string } = {}
+  const errors = new Map<string, number[]>()
+  let latest: number[] = []
+  for (const rows of layers) {
+    const first = rows[0].item
+    latest = rows.map(r => r.index)
+    reason = scopeText(first) + (first.period === 'date' ? ' · 指定日期' : ' · 每' + weekdays[weekday])
+    const kinds = new Set(rows.map(r => !!r.item.rest))
+    if (kinds.size > 1) errors.set('安排', latest)
+    else {
+      errors.delete('安排')
+      rest = !!first.rest
+    }
+    for (const field of ['start', 'end'] as const) {
+      const values = new Set(rows.map(r => r.item[field]).filter((v): v is string => v !== undefined).map(v => showTime(seconds(v)).replace(/^(\d\d:\d\d):00$/, '$1')))
+      if (values.size > 1) errors.set(field, latest)
+      else if (values.size === 1) {
+        errors.delete(field)
+        fields[field] = [...values][0]
+      }
+    }
+  }
+  const conflict = errors.get('安排') ?? (!rest ? [...errors.values()][0] : undefined)
+  if (conflict) return { rules, rest, reason, issue: '同级规则冲突', indices: conflict }
+  if (rest !== isRestDate(date, rules)) rules = setCalendarDate(rules, date, rest)
+  if (!rest && (fields.start || fields.end)) {
+    rules = { ...rules, points: rules.points.map((p, i) => ({ ...p, scheduled: (i === 0 ? fields.start : i === 3 ? fields.end : undefined) ?? p.scheduled })) as Rules['points'] }
+    try {
+      validateRules(rules)
+    } catch (e) {
+      return { rules, rest, reason, issue: e instanceof Error ? e.message : '班次时间无效', indices: latest }
+    }
+  }
+  return { rules, rest, scheduledRest: rest && (layers.length > 0 || rules.restDates.includes(date)), reason: rest && !layers.length ? '工作日历 · 休息日' : reason }
+}
+/** 人工核对时根据同一排班解析器选取当天实际规则。 */
+export function employeeWorkspace(w: AttendanceWorkspace, employees: Employee[], id: string, date: string) {
+  if (!w.roster) return w
+  const employee = employees.find(e => e.id === id)
+  if (!employee) throw Error('未匹配到当前员工。')
+  const resolved = resolveSchedule(w, employee, date)
+  if (resolved.issue) throw Error(employee.name + ' ' + date + ' · ' + resolved.issue)
+  return { ...w, rules: resolved.rules }
+}

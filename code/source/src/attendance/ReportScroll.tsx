@@ -1,3 +1,4 @@
+import { attachMonthlyTableHeader } from './monthlyHeader'
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 
@@ -17,6 +18,8 @@ export function ReportScroll({
     const table = node?.querySelector('table')
     const head = table?.querySelector('thead')
     if (!node || !table || !head) return
+    const strip = node.closest('.attendance-stage-2')?.querySelector<HTMLElement>('.review-file-strip')
+    if (strip && node.classList.contains('monthly-sessions')) return attachMonthlyTableHeader(node, head, strip)
     const floating = document.createElement('div')
     floating.className = 'report-floating-header'
     floating.setAttribute('aria-hidden', 'true')

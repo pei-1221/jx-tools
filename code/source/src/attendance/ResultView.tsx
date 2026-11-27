@@ -11,6 +11,7 @@ import type {
 import {
   attendanceLabel,
   defaultSymbols,
+  leaveTypes,
   statusLabels,
 } from '../domain/attendance-workbench/types'
 import { makeAttendanceReports } from '../domain/attendance-workbench/reports'
@@ -59,9 +60,7 @@ export function ResultView({
       ? d.pending
       : filter === 'late'
         ? d.statuses.some(/* 检查是否存在满足“s等于“迟到”或s等于“早退””的记录。 */ (s) => s === '迟到' || s === '早退')
-        : d.statuses.some(/* 检查是否存在满足“['请假', '年假', '调休', '病假', '事假', '其他假']包含s”的记录。 */ (s) =>
-            ['请假', '年假', '调休', '病假', '事假', '其他假'].includes(s)
-          ))
+        : leaveTypes.some(type => d.statuses.includes(type)))
   const employees = source.employees.filter(
     /** 筛出与当前显示条件或搜索内容相符的员工。 */
     (e) =>
@@ -127,7 +126,7 @@ export function ResultView({
       </div>
       <p className="review-table-guide">
         {tab === 'monthly'
-          ? workspace.rules.mode === 'four'
+          ? workspace.roster ? '按员工实际班次展示全天或上下午，点击状态可核对打卡依据。' : workspace.rules.mode === 'four'
             ? '每位员工分上午、下午两行。点击状态查看对应时段打卡依据；左右滚动查看整月。'
             : '两次打卡按全天班次展示，不拆分虚构的上下午工时。'
           : '每行是一位员工的月度工时，点击“查看明细”核对逐日工时与原始打卡。'}
@@ -179,7 +178,7 @@ export function ResultView({
             ['all', '全部'],
             ['pending', '待核对'],
             ['late', '迟到早退'],
-            ['leave', '请假'],
+            ['leave', '休假'],
           ].map(/* 显示筛选条件及当前选中状态。 */ ([key, label]) => (
             <button
               key={key}
@@ -317,7 +316,7 @@ export function ResultView({
             [
               '正常',
               '休息',
-              '请假',
+              '事假',
               '年假',
               '调休',
               '外出',
@@ -336,7 +335,7 @@ export function ResultView({
                         (tab === 'monthly' ? ' pending-review-badge' : '')
                       : s === '休息'
                         ? 'rest'
-                        : ['请假', '年假', '调休', '外出'].includes(s)
+                        : ['事假', '年假', '调休', '外出'].includes(s)
                           ? 'leave'
                           : 'normal'
                 }

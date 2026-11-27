@@ -31,7 +31,7 @@ void test('rest day, confirmed rest, duplicate, earliest/latest and manual repla
   const rest = setup(false, ['08:05', '18:00'], '2026-10-04')
   assert.match(rest.result().unused[0].reason, /规则休息日，尚未确认出勤/)
   rest.w.supplements = [{ id: 'r', employee: '1', date: rest.date, type: '休息日确认', start: '09:00', end: '18:00', reason: '确认休息', confirmSchedule: true }]
-  assert.match(rest.result().unused[0].reason, /当天已确认休息/)
+  assert.match(rest.result().unused[0].reason, /当天已登记排休/)
   const { w, source, result, date } = setup(false, ['08:05', '08:05', '09:00', '17:30', '18:00'])
   const day = result()
   assert.match(day.unused.find(/* 按源卡标识找到其未采用原因，避免混淆同日多张卡。 */ u => u.punch.id === 'p1')!.reason, /重复/)

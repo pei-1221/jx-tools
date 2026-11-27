@@ -25,8 +25,8 @@ export class CloudBaseStore implements RecordStore {
   private readonly db: CloudDatabase
   private readonly collection: string
   /** 限定后台集合命名空间并初始化加密器。 */
-  constructor(db: CloudDatabase, secret: string, collection = 'jx_admin_records') {
-    if (!/^jx_admin_[a-z0-9_]+$/.test(collection)) throw new Error('后台须使用独立的 jx_admin_ 集合')
+  constructor(db: CloudDatabase, secret: string, collection = 'jx_admin_records', purpose: 'admin' | 'user' = 'admin') {
+    if (purpose === 'user' ? collection !== 'jx_public_accounts' : !/^jx_admin_[a-z0-9_]+$/.test(collection)) throw new Error('账号与后台须使用各自独立的集合')
     this.vault = new Vault(secret)
     this.db = db
     this.collection = collection
@@ -85,6 +85,28 @@ export class CloudBaseStore implements RecordStore {
   }
   /** 读取这一种类的全部业务值，省去记录编号。 */
   async list<T>(kind: string) { return (await this.entries<T>(kind)).map(/* 从带编号的记录中提取已解密的值。 */ row => row.value) }
+  /** 每次只读一页过期候选；删除前重读，避免与续期或重发竞争。兼容没有 expiresAt 的旧文档。 */
+  async cleanAccountPage(kind: 'public-otp'|'public-rate'|'public-session', offset: number, now: number) {
+    if (this.collection !== 'jx_public_accounts') throw Error('只允许清理公共账号临时记录')
+    const size = 25
+    const result = await this.db.collection(this.collection).where({kind}).orderBy('_id','asc').skip(offset).limit(size).get()
+    if (!Array.isArray(result.data)) throw Error('账号临时记录分页无效')
+    const until = (data: {expires?:number;until?:number}) => (kind === 'public-rate' ? data.until : data.expires) ?? Infinity
+    let retained = result.data.length
+    for (const row of result.data as Envelope[]) {
+      if (row.kind!==kind || typeof row.id!=='string') throw Error('账号临时记录类型无效')
+      if (until(this.vault.open(row.cipher,kind+':'+row.id)) > now) continue
+      const removed = await this.transaction(async()=>{
+        const latest = await this.get<{expires?:number;until?:number}>(kind,row.id)
+        if (!latest) return true
+        if (until(latest)>now) return false
+        await this.delete(kind,row.id)
+        return true
+      })
+      if (removed) retained--
+    }
+    return result.data.length===size ? offset+retained : 0
+  }
   /** 维护索引版本并加密写入，限制索引容量与单条文档大小。 */
   private async write(kind: string, id: string, data: unknown) {
     const existing = await this.read<Envelope>(kind, id)
@@ -101,7 +123,7 @@ export class CloudBaseStore implements RecordStore {
     if (Buffer.byteLength(cipher) > 256 * 1024) throw new Error('后台单条记录超过安全预算')
     // TTL is only for unindexed transient guards; indexed records need transactional cleanup.
     const expiry = data && typeof data === 'object' ? data as { expires?: number; until?: number } : {}
-    const expires = kind === 'otp' ? expiry.expires : kind === 'rate-limit' ? expiry.until : undefined
+    const expires = ['otp','public-otp','public-session'].includes(kind) ? expiry.expires : ['rate-limit','public-rate'].includes(kind) ? expiry.until : undefined
     await this.doc(kind, id).set({ kind, id, cipher, created: existing?.created ?? Date.now(),
       ...(typeof expires === 'number' && Number.isFinite(expires) ? { expiresAt: new Date(expires) } : {}) })
   }
@@ -125,6 +147,7 @@ export class CloudBaseStore implements RecordStore {
         const index = await this.read<{ ids: string[] }>('_index', kind) ?? { ids: [] }
         await this.doc('_index', kind).set({ ids: index.ids.filter(/* 保留除目标编号以外的索引成员。 */ value => value !== id) })
       }
+      if (this.collection === 'jx_public_accounts' && !await this.read(kind,id)) return
       await this.doc(kind, id).remove()
     })
   }

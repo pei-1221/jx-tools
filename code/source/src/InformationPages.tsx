@@ -1,3 +1,4 @@
+import { MembershipPage } from './membership/MembershipPage'
 import { HelpCenter, SupportPage } from './HelpPages'
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -104,6 +105,7 @@ export function InformationPage({ path }: { path: string }) {
     case '/help':
       return <HelpCenter />
     case '/services':
+      if (import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1') return <MembershipPage />
       return (
         <section className="site-page" aria-labelledby="services-title">
           <h1 id="services-title">增值服务</h1>
@@ -142,7 +144,7 @@ export function InformationPage({ path }: { path: string }) {
           <dl className="site-card site-about">
             <div id="local-data">
               <dt>数据存放</dt>
-              <dd>导入文件在本设备处理。项目和结果保存在当前浏览器；清理浏览器数据或换设备前，请先下载备份。</dd>
+              <dd>导入文件在本设备处理。项目和结果保存在当前浏览器。请用保存时的身份继续最近项目。共用此浏览器的人可以查看游客项目。清理浏览器数据或换设备前，请先下载备份。</dd>
             </div>
             <div>
               <dt>项目备份</dt>

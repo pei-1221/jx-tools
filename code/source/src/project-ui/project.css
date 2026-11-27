@@ -34,7 +34,7 @@
   max-height: calc(100dvh - 40px);
   overflow: auto;
   margin: auto;
-  border: 1px solid #dbe4f4;
+  border: 1px solid var(--jx-border);
   border-radius: 12px;
   padding: 24px;
   color: #182b48;
@@ -85,15 +85,16 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  border: 1px solid #d5deec;
+  border: 1px solid var(--jx-border);
   padding: 16px;
   border-radius: 8px;
   margin: 12px 0;
   cursor: pointer;
 }
 .project-backup-dialog .backup-choice.selected {
-  background: #edf3ff;
-  border-color: #3264ee;
+  background: var(--jx-light);
+  border-color: var(--jx-border);
+  color: var(--jx-light-text);
 }
 .backup-choice input {
   width: 18px;
@@ -115,7 +116,7 @@
 }
 .restore-project-summary {
   padding: 16px;
-  border: 1px solid #dbe4f4;
+  border: 1px solid var(--jx-border);
   border-radius: 8px;
   background: #f8faff;
 }
@@ -208,7 +209,7 @@
 .site-home .home-guide {
   margin: 0 0 25px;
   padding: 16px 19px 19px;
-  border: 1px solid #dce5f4;
+  border: 1px solid var(--jx-border);
   border-radius: 10px;
   background: #f6f8fd;
 }
@@ -235,7 +236,8 @@ button.guide-close {
   line-height: 1.15;
 }
 button.guide-close:hover:not(:disabled) {
-  background: #eaf0f9;
+  background: var(--jx-light);
+  color: var(--jx-light-text);
 }
 .guide-steps,
 .site-card ol.guide-steps {
@@ -275,7 +277,7 @@ button.guide-close:hover:not(:disabled) {
 .project-entry-steps {
   grid-column: 1 / -1;
   padding: 12px 15px;
-  border: 1px solid #dce5f1;
+  border: 1px solid var(--jx-border);
   border-radius: 9px;
   background: white;
 }
@@ -349,7 +351,7 @@ button.guide-close:hover:not(:disabled) {
   height: 20px;
 }
 .project-actions {
-  border-top: 1px solid #e8edf5;
+  border-top: 1px solid var(--jx-border);
   padding-top: 11px;
   flex-wrap: wrap;
 }
@@ -399,7 +401,7 @@ button.guide-close:hover:not(:disabled) {
   gap: 8px;
   min-width: 0;
   max-width: 100%;
-  border-left: 1px solid #e4eaf1;
+  border-left: 1px solid var(--jx-border);
   padding-left: 15px;
   color: #566781;
   font-size: 13px;
@@ -418,7 +420,7 @@ button.guide-close:hover:not(:disabled) {
 }
 .project-tools-panel > summary {
   padding: 8px 10px;
-  border: 1px solid #dce4ef;
+  border: 1px solid var(--jx-border);
   border-radius: 6px;
   background: white;
   color: #435972;
@@ -432,7 +434,7 @@ button.guide-close:hover:not(:disabled) {
   right: 0;
   width: min(380px, calc(100vw - 42px));
   padding: 13px;
-  border: 1px solid #dce5f1;
+  border: 1px solid var(--jx-border);
   border-radius: 8px;
   background: white;
   box-shadow: 0 10px 25px #2939551f;
@@ -487,7 +489,7 @@ button.guide-close:hover:not(:disabled) {
 }
 .project-restore-dialog .project-file-card {
   padding: 12px;
-  border: 1px solid #dce5f1;
+  border: 1px solid var(--jx-border);
   border-radius: 8px;
 }
 .project-restore-dialog .project-file-card small {
@@ -563,7 +565,7 @@ button.guide-close:hover:not(:disabled) {
 .project-header-picker .jq-pop-trigger {background:white;height:34px;margin:0;white-space:nowrap}
 .project-header-picker .jq-pop-content {width:min(360px,81vw);max-height:280px;overflow:auto;padding:4px;z-index:20}
 .project-header-picker .jq-pop-content button {display:flex;align-items:center;gap:12px;width:100%;border:0;background:white;color:inherit;margin:0;padding:7px 9px;text-align:left}
-.project-header-picker .jq-pop-content button[aria-pressed=true],.project-header-picker .jq-pop-content button:hover:not(:disabled) {background:#e7efff}
+.project-header-picker .jq-pop-content button[aria-pressed=true],.project-header-picker .jq-pop-content button:hover:not(:disabled) {background:var(--jx-light);color: var(--jx-light-text)}
 .project-header-picker .jq-pop-content strong {white-space:nowrap}
 .project-header-picker .jq-pop-content button span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .project-header-picker .jq-pop-content input {box-sizing:border-box;width:100%;margin-bottom:4px}

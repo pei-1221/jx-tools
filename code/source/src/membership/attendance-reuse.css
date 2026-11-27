@@ -1,0 +1,80 @@
+.roster {min-width:0;margin-bottom:1rem}
+.roster fieldset,.roster-dialog form{border:0;padding:0;min-width:0;display:grid;gap:1rem}
+.roster h2,.roster h3,.roster p,.roster-dialog h2{margin:0}
+.roster h2{margin-bottom:.8rem}
+.roster label,.roster-dialog label{display:grid;gap:.3rem;justify-self:start;font-size:.9rem}
+.roster-tools,.roster-warn,.roster-dialog header,.roster-rules li{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.roster-tools{align-items:end}.roster-tools strong{align-self:center}
+.roster-grid{display:grid;grid-template-columns:minmax(11rem,1fr) minmax(0,3fr);gap:1rem}
+.roster-grid aside button{display:block;width:100%;text-align:left;margin-top:.35rem}
+.roster button[aria-pressed=true]{background:var(--jx-light);box-shadow:inset 3px 0 #535353}
+.roster-scroll{overflow:auto;max-height:58vh}.roster-scroll table{width:100%;border-collapse:collapse;white-space:nowrap}
+.roster-scroll td,.roster-scroll th{padding:.45rem .65rem;border-bottom:1px solid var(--jx-border);text-align:left}
+.roster-warn,.roster-located{background:#fff7e8;color:#714c19}.roster-warn{padding:.7rem;border-left:3px solid #ae813b;justify-content:space-between}
+.roster-dialog{width:min(42rem,94vw);max-height:84vh;padding:1rem;border:1px solid var(--jx-border);border-radius:10px;color:inherit}
+.roster-dialog::backdrop{background:#26314266}.roster-dialog header{justify-content:space-between;margin-bottom:1rem}
+.roster-rules{margin:0 0 1rem;padding:0;list-style:none}.roster-rules li{padding:.6rem 0;border-bottom:1px solid var(--jx-border)}.roster-rules li span{flex:1}
+.roster [role=alert],.roster-dialog [role=alert]{color:#78490d}
+@media(max-width:680px){.roster-grid{grid-template-columns:minmax(0,1fr)}.roster-grid aside button{width:auto;display:inline-block;margin-right:.25rem}.roster-warn{align-items:start}.roster-dialog input,.roster-dialog select{max-width:100%}}
+.roster-dialog[open]{position:fixed;inset:0;margin:auto}
+.roster-dialog form{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.roster-dialog form>label{justify-self:stretch}
+.roster-dialog form>label select,.roster-dialog form>label input{width:100%}
+.roster-dialog form>.roster-tools,.roster-dialog form>.roster-warn,.roster-dialog form>small,.roster-dialog form>[role=alert]{grid-column:1/-1}
+.roster-dialog form>.roster-tools:last-of-type{justify-content:flex-end}
+@media(max-width:430px){.roster-dialog form{gap:.65rem}}
+
+.jx-rule-actions{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.jx-rule-hours{overflow:auto;max-height:52vh}.jx-rule-hours table{width:100%;border-collapse:collapse}.jx-rule-hours td,.jx-rule-hours th{text-align:left;padding:7px;border-bottom:1px solid #e3e8ef}.jx-rule-hours th{white-space:nowrap}.jx-rule-hours caption{text-align:left;font-weight:650}
+
+.ar-page .editor-fields .shift-times{display:grid}
+/* 此样式仅作用于带有编辑表单的考勤弹窗。 */
+.ar-page dialog.roster-dialog:has(.editor-fields){
+  box-sizing:border-box;width:min(600px,calc(100vw - 28px));max-height:calc(100dvh - 32px);
+  padding:20px 22px;color:#23344c;overflow:auto;scrollbar-gutter:stable;
+}
+.ar-page dialog.roster-dialog:has(.editor-fields)>header{margin:0 0 14px;align-items:center}
+.ar-page .roster-dialog .editor-name{display:flex;align-items:baseline;gap:12px;margin:0 0 16px;color:#627186;font-size:13px}
+.ar-page .editor-name strong{color:#27394e;font-weight:600}
+.ar-page .roster-dialog .editor-fields .edit-grid{display:grid;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.ar-page .roster-dialog .editor-fields .edit-grid>*{min-width:0}
+.ar-page .roster-dialog .editor-fields .edit-grid>label,.ar-page .roster-dialog .editor-fields .jx-scope-field,.ar-page .roster-dialog .editor-fields .shift-times label,.ar-page .roster-dialog .editor-fields>label{
+  display:flex;flex-direction:column;align-items:stretch;justify-self:stretch;gap:5px;margin:0;line-height:20px;font-size:14px;color:#46586e;
+}
+.ar-page .roster-dialog .editor-fields .jx-scope-field>label{margin:0;line-height:20px;font-size:14px}
+.ar-page .roster-dialog .editor-fields select,.ar-page .roster-dialog .editor-fields input:not([type=radio],[type=checkbox]),.ar-page .roster-dialog .editor-fields button.jx-scope-trigger{
+  display:block;box-sizing:border-box;margin:0;min-width:0;width:100%;height:36px;min-height:36px;padding:0 10px;
+  border:1px solid #bdcbdc;border-radius:6px;color:#253850;background-color:#fff;font:inherit;
+}
+.ar-page .roster-dialog .editor-fields button.jx-scope-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;font-weight:400}
+.jx-scope-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jx-scope-trigger i{display:block;box-sizing:border-box;flex:none;width:7px;height:7px;border:solid #586c82;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg);margin-right:2px}
+.jx-scope-trigger[aria-expanded=true] i{transform:translateY(2px) rotate(225deg)}
+.ar-page .roster-dialog .editor-fields button.jx-scope-trigger[aria-expanded=true]{border-color:#7593c5}
+.ar-page .jx-scope-panel{grid-column:1/-1;min-width:0;padding:12px 0 0;border:1px solid #cbd7e6;border-radius:7px;background:#fff}
+.ar-page .roster-dialog .editor-fields .jx-scope-panel>input[type=search]{width:calc(100% - 24px);margin:0 12px 6px}
+.ar-page .jx-scope-options{max-height:168px;overflow-y:auto;overscroll-behavior:contain;padding:2px 12px 5px;scrollbar-gutter:stable;box-sizing:border-box}
+.ar-page .jx-scope-options small{display:block;padding:7px 0 2px;color:#607086;font-size:12px}
+.ar-page .roster-dialog .editor-fields .jx-scope-options label{display:flex;align-items:center;gap:9px;min-height:32px;margin:0;padding:4px 3px;font-size:14px;line-height:20px;font-weight:400;cursor:pointer;overflow-wrap:anywhere}
+.ar-page .jx-scope-options label:hover{background:#f0f5ff}
+.ar-page .roster-dialog .editor-fields .jx-scope-options input[type=checkbox]{position:static;inset:auto;flex:0 0 16px;box-sizing:border-box;height:16px;width:16px;min-width:16px;margin:0;padding:0;transform:none;accent-color:#3867d6}
+.ar-page .jx-scope-panel-footer{display:flex;justify-content:flex-end;padding:5px 12px;border-top:1px solid #e4eaf2}
+.ar-page .roster-dialog .editor-fields .edit-grid>.inline-control,.ar-page .roster-dialog .editor-fields .inline-control{display:flex;align-items:center;flex-direction:row;gap:8px;justify-content:flex-start;margin:0;min-height:28px}
+.ar-page .roster-dialog .editor-fields .inline-control>input{margin:0;flex:none}
+.ar-page .roster-dialog .editor-fields .edit-grid>.inline-control,.ar-page .roster-dialog .editor-fields .shift-times,.ar-page .roster-dialog .editor-fields .save-modes,.ar-page .roster-dialog .editor-fields .date-slot-grid{grid-column:1/-1}
+.ar-page .roster-dialog .editor-fields .shift-times{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;gap:12px;margin:12px 0 0}
+.ar-page .roster-dialog .editor-fields .save-modes{border-top:1px solid #e3e8f0;margin:18px 0 0;padding:8px 0 0}
+.ar-page .roster-dialog .editor-fields .save-modes legend{padding:0 10px 0 0;font-size:14px}
+.ar-page .roster-dialog .editor-fields .actions{display:flex;justify-content:flex-end;gap:8px;border-top:1px solid #e3e8f0;padding-top:14px;margin-top:16px}
+.ar-page .roster-dialog .editor-fields :focus-visible{outline:2px solid #535353;outline-offset:2px}
+@media(max-width:580px){
+ .ar-page dialog.roster-dialog:has(.editor-fields){width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:14px;scrollbar-gutter:auto}
+ .ar-page .roster-dialog .editor-fields .edit-grid,.ar-page .roster-dialog .editor-fields .shift-times{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);gap:10px}
+ .ar-page .jx-scope-options{max-height:140px}
+}
+
+@media(min-width:581px){
+ .ar-page .roster-dialog .editor-fields .edit-grid>.jx-day-arrangement{grid-column:2}
+}
+@media(max-width:580px){
+ .ar-page .roster-dialog .editor-fields .edit-grid{row-gap:14px}
+}

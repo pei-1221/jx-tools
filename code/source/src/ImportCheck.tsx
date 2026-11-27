@@ -1,5 +1,6 @@
+import { confirmAttendanceAction } from './attendance/attendanceWindows'
 import { formulaPolicy, sumPolicy } from './cleaning/restore-sums'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Attendance } from './Attendance'
 import { Statistics } from './Statistics'
@@ -14,6 +15,8 @@ import {
   restoreCleaningResult,
 } from './cleaning/project-actions'
 import { DataPreview } from './DataPreview'
+import { claimReuse } from './membership/claim-reuse'
+import { useAccount } from './account/context'
 import { useLocalProject } from './useLocalProject'
 import { attendanceExportName } from './domain/attendance-export'
 import { fileDownloads, saveDownload } from './project-ui/file-downloads'
@@ -63,7 +66,8 @@ export function ImportCheck({
   mode?: Tool | 'home'
   onContinue: (tool: Tool) => void
 }) {
-  const store = useLocalProject()
+  const { space } = useAccount()
+  const store = useLocalProject(space)
   const { task, processing, cancel } = useDataTask()
   const downloads = fileDownloads(task)
   const { project, busy, saving } = store
@@ -74,6 +78,14 @@ export function ImportCheck({
   const [cleaningSession, setCleaningSession] = useState(0)
   const [editingCleaning,setEditingCleaning]=useState(false)
   const [rollbackError, setRollbackError] = useState('')
+  useEffect(() => {
+    /** 正在读写或存在未应用预览时，先完成当前工具操作。 */
+    function beforeSwitch(event: Event) {
+      if (busy || saving || processing || editingCleaning || packageMode) event.preventDefault()
+    }
+    window.addEventListener('jx-before-account-switch', beforeSwitch)
+    return () => window.removeEventListener('jx-before-account-switch', beforeSwitch)
+  }, [busy, saving, processing, editingCleaning, packageMode])
   const onHome = mode === 'home'
   const tool = mode && mode !== 'home' ? mode : undefined
   const input =
@@ -81,6 +93,9 @@ export function ImportCheck({
       ? versionById(project, project.modules[tool].inputId)
       : undefined
   const inputSource = project && input ? sourceForVersion(project, input.id) : undefined
+  const activeAttendance=useRef<string | null>(null)
+  const claimIdentity=JSON.stringify([space.owner,tool,project?.id,project?.revision,input?.id])
+  useEffect(()=>{activeAttendance.current=claimIdentity;return ()=>{activeAttendance.current=null}},[claimIdentity])
   const inputFileName = inputSource?.fileName ?? ''
   const cleaningResult = project?.modules.cleaning.resultId
     ? versionById(project, project.modules.cleaning.resultId)
@@ -113,7 +128,7 @@ export function ImportCheck({
   const newer = project && input ? latestVersionUpdate(project, input) : undefined
 
   /** 将目标工具绑定到指定数据版本后切换页面。 */
-  function move(target: Tool, id: string) {
+  async function move(target: Tool, id: string) {
     if (!project) return
     const existing = project.modules[target]
     const cancelReplay = target === 'cleaning' && !!replayTarget && existing.inputId === id
@@ -121,12 +136,11 @@ export function ImportCheck({
       onContinue(target)
       return
     }
-    if (
-      !window.confirm(
-        '将所选数据版本用于' + toolNames[target] + '？原结果版本会保留，目标模块需重新配置或计算。'
-      )
-    )
-      return
+    const message = '将所选数据版本用于' + toolNames[target] + '？原结果版本会保留，目标模块需重新配置或计算。'
+    const approved = tool === 'attendance'
+      ? await confirmAttendanceAction(message, '使用数据版本', '继续')
+      : window.confirm(message)
+    if (!approved) return
     setRollbackError('')
     void store.run(/* 保存跨模块输入绑定和清洗上下文后，再导航到目标工具。 */ async () => {
       await store.commit(/* 提交状态，将工具绑定到选定输入版本。 */ (current) => {
@@ -166,16 +180,14 @@ export function ImportCheck({
     event.currentTarget.value = ''
     if (!file || !tool) return
     void store.run(/* 在任务内执行，兼容旧项目中已保存的核对状态，创建数据处理 Worker 并提交指定任务。 */ async () => {
-      const existing = project ?? (store.recent ? await upgradeReviewState((await dataTask('prepare', { project: store.recent })).project, true) : undefined)
-      if (
-        existing?.modules[tool].inputId &&
-        !window.confirm(
-          '仅更换' +
-            toolNames[tool] +
-            '模块的文件，并重置本模块设置与当前结果；其他模块保持不变，历史数据保留。是否继续？'
-        )
-      )
-        return
+      const existing = project ?? (store.recent ? await upgradeReviewState((await dataTask('prepare', { project: store.recent })).project, space.owner === null) : undefined)
+      if (existing?.modules[tool].inputId) {
+        const question = '仅更换' + toolNames[tool] + '模块的文件，并重置本模块设置与当前结果；其他模块保持不变，历史数据保留。是否继续？'
+        const approved = tool === 'attendance'
+          ? await confirmAttendanceAction(question, '更换考勤文件', '更换文件')
+          : window.confirm(question)
+        if (!approved) return
+      }
       const imported = await task('create', { file, tool })
       if (project)
         await store.commit(/* 提交状态，把导入结果接入已有项目。 */ (current) => attachImportedProject(current, imported, tool))
@@ -373,7 +385,7 @@ export function ImportCheck({
         onChange={/* 切换已保存的数据版本；返回已有结果的输入时先确认。 */ (event) => {
           const id = event.target.value
           if (id !== input.id || replayTarget) {
-            move('cleaning', id)
+            void move('cleaning', id)
             return
           }
           if (!cleaningResult || !window.confirm('切换到这个数据版本？已保存的结果可随时重新选择。')) return
@@ -469,9 +481,11 @@ export function ImportCheck({
         aria-label={attendanceProjectOpen ? '项目管理' : undefined}
       >
         {attendanceProjectOpen && (
+          <header className="attendance-project-heading"><h2>项目管理</h2>
           <button className="secondary review-project-close" onClick={/* 点击时，更新projectPanel为假。 */ () => setProjectPanel(false)}>
             关闭项目菜单 ×
           </button>
+          </header>
         )}
         {project && input ? (
           <div className="project-source-bar">
@@ -617,6 +631,7 @@ export function ImportCheck({
       {project && input && tool && (
         <div className="tool-content">
           {tool==='cleaning' && workInput && <QueryWorkbench key={[project.id,input.id,workInput.id,selectedResult?.id,replayTarget?.id,cleaningSession].join(':')}
+            reuseBatch={JSON.stringify([project.id,inputSource?.id,input.sheetName])}
             sourceSheetId={headerIndex(workInput)!==undefined?originalSheet?.id:undefined} onEditing={setEditingCleaning} input={workInput} result={editableResult} restored={restored}
             fileName={inputFileName} sourceBytes={inputSource?.bytes} mergeOwnerId={inputSource?.id} sheets={[...originalSheets,...project.versions.filter(/* 仅显示属于当前主表的外部数据源。 */ v=>v.kind==='source' && v.mergeOwnerId && v.mergeOwnerId===inputSource?.id)]} busy={busy || saving}
             recovery={fromAttendance && <button className="secondary" disabled={busy || saving}
@@ -656,7 +671,7 @@ export function ImportCheck({
           {tool === 'attendance' && (
             <Attendance
               projectId={project.id}
-              key={input.id}
+              key={JSON.stringify([input.id,project.modules.attendance.config.month])}
               input={input}
               fileName={inputFileName}
               saving={saving}
@@ -700,20 +715,20 @@ export function ImportCheck({
                   )
                 )
               }
-              onCalculate={/* 响应 onCalculate，将相关变更放到同一笔项目更新中。 */ () =>
-                store.transact(/* 一并提交项目变更，把考勤数据和设置写回项目。 */ (current) =>
-                  persistAttendance(current, {
-                    ...current.modules.attendance,
-                    workbench:
-                      current.modules.attendance.workbench ??
-                      defaultWorkspace(isBlockSheet(input.rows)),
-                    calculated: true,
-                    choices: {},
-                  })
-                )
-              }
+              onCalculate={updated=>store.transact(current=>{
+                const attendance=current.modules.attendance
+                if(current.id!==project.id||current.revision!==project.revision||attendance.inputId!==input.id||attendance.config.month!==project.modules.attendance.config.month)
+                  throw Error('项目或考勤设置已变更，请重新预览后再核对。')
+                return persistAttendance(current,{...attendance,workbench:updated??attendance.workbench??defaultWorkspace(isBlockSheet(input.rows)),calculated:true,choices:{}})
+              })}
               onExport={/* 汇集用户勾选的报表，并按确认的名称导出。 */ async (sheets, draft, name) => {
-                await downloads.tables(sheets, attendanceExportName(name, project.modules.attendance.config.month, draft))
+                const month=project.modules.attendance.config.month
+                const filename=attendanceExportName(name,month,draft)
+                if(project.modules.attendance.workbench?.roster){
+                  const batch=JSON.stringify([JSON.stringify([project.id,inputSource?.id,input.sheetName]),month])
+                  const {value}=await claimReuse('attendance',batch,'',inputSource?.bytes??project.bytes,space,()=>activeAttendance.current===claimIdentity,()=>dataTask('exportTables',{tables:sheets}))
+                  saveDownload(new Blob([Uint8Array.from(value)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename)
+                }else await downloads.tables(sheets,filename)
                 window.dispatchEvent(new Event('jx-exported'))
               }}
               onClean={/* 响应 onClean，将目标工具绑定到指定数据版本后切换页面。 */ () => move('cleaning', input.id)}

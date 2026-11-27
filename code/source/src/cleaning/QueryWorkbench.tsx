@@ -1,3 +1,7 @@
+import { ReusePanel } from '../membership/ReusePanel'
+import { cleaningTemplate, applyCleaningTemplate } from '../membership/reuse-data'
+import { accountsEnabled } from '../account/client'
+import { useAccount } from '../account/context'
 import { Fragment, useMemo, useEffect, useRef, useState } from 'react'
 import {dataTask} from '../workers/client'
 import {limits} from '../domain/resource-limits'
@@ -63,7 +67,7 @@ function stepTitle(q:Query){
 }
 
 type Props = {
-  sourceSheetId?:string; onEditing?:(value:boolean)=>void
+  reuseBatch:string; sourceSheetId?:string; onEditing?:(value:boolean)=>void
   mergeOwnerId?:string; fileName:string; sourceBytes?:Uint8Array; input: DataVersion; result?: DataVersion; sheets: DataVersion[]; busy: boolean
   onSave: (plan: Query[], output: Grid, file?:Project) => Promise<void>
   onExport: (rows: Cell[][], format: TableFormat, dates?:ExportDates) => void
@@ -71,7 +75,7 @@ type Props = {
 }
 
 /** 表头与工具栏共用同一草稿。确认前显示完整输出，确认后随项目保存。 */
-export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerId, sourceSheetId, onEditing, fileName, sourceBytes, busy, onSave, onExport, recovery, restored }: Props) {
+export function QueryWorkbench({ reuseBatch, input, result, sheets:storedSheets, mergeOwnerId, sourceSheetId, onEditing, fileName, sourceBytes, busy, onSave, onExport, recovery, restored }: Props) {
   const [stagedFile,setStagedFile]=useState<Project>()
   const [reading,setReading]=useState(false)
   const fileInput=useRef<HTMLInputElement>(null)
@@ -108,7 +112,8 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
   },[input,sheets,editor,plan])
   const inspectingDate=editor?.q.calendarGroup && active!==undefined && checking?.issues[active]
   const visible=(duplicate || inspectingDate) && checking?checking.before:preview??manualInput??current
-  const totalKey = 'jx-cleaning-totals:' + input.id
+  const { space } = useAccount()
+  const totalKey = space.owner === null ? 'jx-cleaning-totals:' + input.id : JSON.stringify(['jx-totals',space.owner,input.id])
   const [totalChoices,setTotalChoices] = useState<Map<string,boolean>>(/* 从会话恢复表底合计列的选择。 */ () => {
     try { return new Map(JSON.parse(sessionStorage.getItem(totalKey) ?? '[]')) }
     catch { return new Map() }
@@ -239,7 +244,7 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
     calculate({...editor.q,decisions})
   }
   /** 导出时保留原单元格的日期、时间数值及显示格式。 */
-  function exportResult(format:TableFormat){
+  function exportDatesFor(current:Grid){
     const cells:ExportDates['cells']=[...(current.dateCells??[])]
     const formatted = new Set(cells.map(/* 标记已明确指定日期格式的坐标。 */ ([r,c])=>r*limits.columns+c))
     if(display)current.rows.forEach(/* 逐行补充导出所需的原表格式。 */ (row,i)=>{
@@ -250,7 +255,10 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
         if(pattern)cells.push([i,c,pattern,display(src,original,cell)!])
       })
     })
-    onExport(current.rows,format,cells.length?{date1904:input.date1904,cells}:undefined)
+    return cells.length?{date1904:input.date1904,cells}:undefined
+  }
+  function exportResult(format:TableFormat){
+    onExport(current.rows,format,exportDatesFor(current))
   }
   /** 验证随后步骤后应用当前预览。 */
   function applyPreview(){
@@ -349,6 +357,11 @@ export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerI
         </WorkbenchPopover>
         <TableExport label="导出" disabled={locked || !!editor || loadingFormats || !!recoveryIssue} onExport={exportResult} /></div>
     </div>
+    {import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && <ReusePanel<Query[]> module="cleaning" sourceBytes={sourceBytes} batch={reuseBatch} relatedBatch={saved=>JSON.stringify(saved.filter(step=>step.action==='tables').map(step=>sheets.filter(sheet=>sheet.sheetName===step.sheet && sheet.id!==input.id).map(sheet=>sheet.id)))} disabled={locked || !!editor || loadingFormats || !!recoveryIssue}
+      capture={()=>cleaningTemplate(plan,sheets)} prepare={async saved=>{
+        const output=applyCleaningTemplate(saved,input,sheets)
+        return {bytes:await dataTask('export',{rows:output.rows,name:input.sheetName,format:'xlsx',dates:exportDatesFor(output)}),name:'清洗结果.xlsx'}
+      }}/>}
     {recovery}
     {recoveryIssue && <p className="jx-clean-error" role="alert">历史计算结果待核对：{recoveryIssue}。{parentReview?'请先核对上游版本。':'请在「步骤」中复核后应用。'}</p>}
     {editor && q && <fieldset className="jq-editor" disabled={locked} aria-labelledby="jq-editor-title">

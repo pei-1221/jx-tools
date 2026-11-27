@@ -1,3 +1,7 @@
+import { RosterDialog } from './membership/RosterDialog'
+import { AttendanceReuse } from './membership/AttendanceReuse'
+import { useAccount } from './account/context'
+import { accountsEnabled } from './account/client'
 import './attendance/overview.css'
 import { useMemo, useRef, useState } from 'react'
 import { ImportOverview } from './attendance/ImportOverview'
@@ -65,7 +69,7 @@ export function Attendance({
     w: AttendanceWorkspace,
     kind: AttendanceSaveKind
   ) => Promise<void>
-  onCalculate: () => Promise<void>
+  onCalculate: (workbench?:AttendanceWorkspace) => Promise<void>
   onExport: (
     sheets: ExportTable[],
     draft: boolean,
@@ -75,9 +79,18 @@ export function Attendance({
 }) {
   const blocks = isBlockSheet(input.rows)
   const workspace = state.workbench ?? defaultWorkspace(blocks)
+  const [showReuse, setShowReuse]=useState(!!workspace.roster)
   const monthField = useRef<HTMLInputElement>(null)
   const [requestedStep, setStep] = useState(state.calculated && state.workbench ? 2 : 0),
     [selectedKey, setSelectedKey] = useState('')
+  const [claimRequest,setClaimRequest]=useState<{sheets:ExportTable[];draft:boolean;name?:string;workspace:AttendanceWorkspace}>()
+  const exporting=useRef(false)
+  const [claimBusy,setClaimBusy]=useState(false)
+  /** 复用仅在领取结果时确认权益，普通考勤保留原导出入口。 */
+  async function exportSheets(sheets:ExportTable[],draft:boolean,name?:string){
+    if(workspace.roster){setExportError('');setClaimRequest({sheets,draft,name,workspace});return}
+    await onExport(sheets,draft,name)
+  }
   const [reportTab, setReportTab] = useState<'monthly' | 'days' | 'hours'>('monthly')
   const [selectedSession, setSelectedSession] = useState<number | undefined>()
   const [hoursOpen, setHoursOpen] = useState(false)
@@ -131,12 +144,15 @@ export function Attendance({
   const importReady = !!source && !source.issues.length && source.employees.length > 0
   const step = importReady ? requestedStep : 0
   /** 两个确认入口共用导入校验，已保存项目也须有可用数据源。 */
+  const {user: accountUser} = useAccount()
+  const [inspectRules,setInspectRules] = useState(false)
   function openRules() {
     if (!importReady) {
       monthField.current?.focus()
       return
     }
     if (!state.workbench) onWorkspace(workspace)
+    setShowReuse(!!workspace.roster)
     setStep(1)
   }
   const firstPending = results?.find(/* 查找首个满足“待处理”的记录。 */ (d) => d.pending)
@@ -258,7 +274,7 @@ export function Attendance({
             <button
               key={label}
               className={step === i ? 'selected' : 'secondary'}
-              disabled={busy || (i > 1 && !results)}
+              disabled={busy || (i > 1 && (!results || (step===1 && showReuse)))}
               aria-current={step === i ? 'step' : undefined}
               onClick={i === 1 ? openRules : /* 切换到选中的考勤步骤。 */ () => setStep(i)}
             >
@@ -352,10 +368,15 @@ export function Attendance({
           busy={busy || saving}
           onReplace={onReplace}
           onProject={onProject}
-          onRules={/* 响应 onRules，更新步骤为1。 */ () => setStep(1)}
+          onRules={step >= 2 && accountUser && accountsEnabled && import.meta.env.VITE_MEMBERSHIP_PREVIEW==='1' ? ()=>setInspectRules(true) : openRules}
         />
       )}
-      {step === 1 && (
+      {inspectRules && accountUser && step >= 2 && source && <AttendanceReuse inspect closeInspector={()=>setInspectRules(false)} source={source} workspace={workspace} month={state.config.month}
+        disabled={busy||saving} onPreview={()=>{}} onApply={onCalculate}/>}
+      {import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && source && step === 1 &&
+        <AttendanceReuse key={JSON.stringify([projectId,input.id,state.config.month])} source={source} workspace={workspace} month={state.config.month}
+          onPreview={setShowReuse} disabled={busy||saving||!importReady} onApply={async w=>{await onCalculate(w);setStep(2)}} />}
+      {step === 1 && !(import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && showReuse) && (
         <RuleEditor
           workspace={workspace}
           month={state.config.month}
@@ -364,7 +385,7 @@ export function Attendance({
           onChange={change}
           onBack={/* 返回时，更新步骤为0。 */ () => setStep(0)}
           onCalculate={/* 响应 onCalculate，执行操作并在成功、失败或取消时记录对应结果，记录已到达的流程步骤。 */ async () => {
-            await onCalculate()
+            await onCalculate(workspace.roster?{...workspace,roster:undefined}:undefined)
             setStep(2)
           }}
         />
@@ -492,7 +513,7 @@ export function Attendance({
                         disabled={busy || !reports || saving}
                         onClick={/* 点击时，通知调用方执行 onExport。 */ () => {
                           if (reports)
-                            void onExport(reports.reportSheets, reports.draft).catch(
+                            void exportSheets(reports.reportSheets, reports.draft).catch(
                               /** 发生异常时，更新exportError。 */
                               (c) =>
                                 setExportError(
@@ -555,10 +576,17 @@ export function Attendance({
           busy={busy}
           saving={saving}
           onBack={/* 返回时，更新步骤为2。 */ () => setStep(2)}
-          onExport={onExport}
+          onExport={exportSheets}
         />
       )}
-      {exportError && <p role="alert">{exportError}</p>}
+      {claimRequest&&claimRequest.workspace===workspace&&step>=2&&<RosterDialog title="领取本批考勤报表" close={()=>setClaimRequest(undefined)} busy={claimBusy}><p>优先使用有效会员，其次使用考勤试用或次包 1 次。原任务再次领取免费。</p><button disabled={claimBusy} onClick={async()=>{
+        if(exporting.current)return
+        exporting.current=true;setClaimBusy(true)
+        try{await onExport(claimRequest.sheets,claimRequest.draft,claimRequest.name);setClaimRequest(undefined);setExportError('')}
+        catch(e){setExportError(e instanceof Error?e.message:'领取失败，请重试。')}
+        finally{exporting.current=false;setClaimBusy(false)}
+      }}>领取 XLSX</button> <button disabled={claimBusy} className="secondary" onClick={()=>setClaimRequest(undefined)}>取消</button>{exportError&&<p role="alert">{exportError}</p>}</RosterDialog>}
+      {!claimRequest && exportError && <p role="alert">{exportError}</p>}
     </section>
   )
 }

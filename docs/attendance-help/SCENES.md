@@ -18,7 +18,7 @@ Windows 本机 Microsoft Edge 157.0.4341.60，1440×1000 CSS 像素，DPR 1、10
 |rules-shifts|rules 第2步「填写规定班次」；lunch 第2步「区分规则与登记」|[查看](../../code/source/src/attendance/help-shots/rules-shifts.png)|
 |rules-summary|rules 第3步「检查摘要」；calendar 第3步「核对影响范围」|[查看](../../code/source/src/attendance/help-shots/rules-summary.png)|
 |rules-lunch|lunch 第1步「设置午休」|[查看](../../code/source/src/attendance/help-shots/rules-lunch.png)|
-|records-time|lunch 第3步「按真实时段填写」；half-day 第1步「登记实际休息」；rest 第1步「核实属于休息还是假期」；rest 第2步「填写实际范围」|[查看](../../code/source/src/attendance/help-shots/records-time.png)|
+|records-time|lunch 第3步「按真实时段填写」；half-day 第1步「登记公司排休时段」；rest 第1步「按休息原因选类型」；rest 第2步「核对排班，再填时段」|[查看](../../code/source/src/attendance/help-shots/records-time.png)|
 |rules-week|calendar 第1步「选择每周工作日」|[查看](../../code/source/src/attendance/help-shots/rules-week.png)|
 |rules-calendar|calendar 第2步「调整具体日期」|[查看](../../code/source/src/attendance/help-shots/rules-calendar.png)|
 |rules-window|windows 第1步「展开取卡设置」|[查看](../../code/source/src/attendance/help-shots/rules-window.png)|
@@ -60,6 +60,6 @@ Windows 本机 Microsoft Edge 157.0.4341.60，1440×1000 CSS 像素，DPR 1、10
 
 - 通用的类型选择、报表入口和保存按钮可复用；补卡单时点与其他类型的起止范围不可混用。
 - `select-punch` 为11月3日下班节点选择11:00的预览；没有把预览截图当作已保存证据。
-- `records-time` 为确认休息时段；请假示例使用事假，并不代表所有假别均已逐项保存验收。
+- `records-time` 为补充登记排休时段；请假示例使用事假，并不代表所有假别均已逐项保存验收。
 - Excel/WPS 内填表和复开属于外部软件操作，正文保留说明；配图展示网页相关入口，不冒充办公软件截图。
 - 备份恢复图展示确认恢复前的真实预览；脚本另外实际下载、读取并确认恢复。

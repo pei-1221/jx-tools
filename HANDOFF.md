@@ -1,5 +1,9 @@
 # Work / Codex 代码交接
 
+## Windows 第 24 版整包验收 · 2026-11-27
+
+负责人已确认第 24 版 Windows 验收包整包通过。该版本包含账号、会员和考勤改动。事假统计已通过 361 项测试及 Excel 导出复核。Windows 验收包的 SHA-256 为 `a3c17e10252723af6efa5df5698a8b5018b79d69dd37318d30eeb656fbfd26d2`。
+
 ## 正式站客服邮箱验收通过 · 2026-11-25
 
 负责人已上传 `JX-正式站-客服邮箱更新.zip` 并确认「支持与反馈」显示 `jxtools1221@foxmail.com`。已复核 `jianxutools.cn` 首页及其实际加载的脚本，均返回 HTTP 200，脚本包含新地址，旧地址已移除。负责人已实测新邮箱可以收到邮件，本次客服邮箱变更验收通过。
@@ -16,6 +20,8 @@
 | 公共账号 | [账号工作分支交接](https://github.com/pei-1221/jx-tools/blob/work/cleaning-table-workbench-20261120/records/PROJECT-HANDOFF-2026-11-25.md)。[本次审核记录](https://github.com/pei-1221/jx-tools/blob/51a2597cab9b604b58205f0eb8a3cc5ba21c36bb/records/PROJECT-HANDOFF-2026-11-25.md)确认腾讯云中国香港的登录验证码模板 `237757` 已通过。本机项目隔离已验收，真实邮箱收码、登录与退出仍待预览联调，协议待定稿。正式站继续开放游客功能，收费关闭。 |
 
 已上线功能的回归样例见[清洗第 35 版](records/PROJECT-HANDOFF-2026-11-24.md)。统计停用和历史数据处理见[停用交接](records/ATTENDANCE-USAGE-RETIREMENT-2026-11-25.md)。
+
+11 月 25 日已验收游客和两个账号的本机项目隔离及标签页身份切换。腾讯云发信域名已验证，发件地址已创建。详见[11 月 25 日项目交接](records/PROJECT-HANDOFF-2026-11-25.md)。
 
 ## 考勤使用统计停用与账号协议 · 2026-11-25
 
