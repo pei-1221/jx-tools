@@ -49,7 +49,7 @@ export function ReusePanel<T>({module, batch, relatedBatch, sourceBytes, disable
       {selected && <><label>复用模板 <select value={selected} onChange={e=>{setChosen(e.target.value);setConfirm(false)}}>{Object.keys(templates).map(key=><option key={key}>{key}</option>)}</select></label>
         <button type="button" className="secondary" onClick={()=>void run(async()=>{setTemplates(await reuseTemplates<T>(space,module,{name:selected}));setConfirm(false)})}>删除模板</button>
         <button type="button" onClick={()=>setConfirm(true)}>复用并导出</button></>}
-      {confirm && selected && <div className="member-reuse-confirm"><span>{receipt ? '原任务再次领取免费。' : '本批新数据领取时优先用会员，其次用本模块试用或次包 1 次。原任务再次领取免费。'}</span>
+      {confirm && selected && <div className="member-reuse-confirm"><span>{receipt ? '原任务再次领取免费。' : '本模块月卡或全模块会员有效期内可不限次领取。其他情况先用本模块试用，再用历史次包，每批 1 次。原任务再次领取免费。'}</span>
         <button type="button" onClick={()=>void run(download)}>领取 XLSX</button><button type="button" className="secondary" onClick={()=>setConfirm(false)}>取消</button></div>}
     </fieldset> : <button type="button" className="secondary" onClick={login}>登录使用</button>}
     {message && <p role="status">{message} <Link to="/services">查看权益</Link></p>}
