@@ -1,5 +1,6 @@
 import { RosterDialog } from './membership/RosterDialog'
 import { AttendanceReuse } from './membership/AttendanceReuse'
+import { useAccount } from './account/context'
 import { accountsEnabled } from './account/client'
 import './attendance/overview.css'
 import { useMemo, useRef, useState } from 'react'
@@ -143,6 +144,8 @@ export function Attendance({
   const importReady = !!source && !source.issues.length && source.employees.length > 0
   const step = importReady ? requestedStep : 0
   /** 两个确认入口共用导入校验，已保存项目也须有可用数据源。 */
+  const {user: accountUser} = useAccount()
+  const [inspectRules,setInspectRules] = useState(false)
   function openRules() {
     if (!importReady) {
       monthField.current?.focus()
@@ -365,9 +368,11 @@ export function Attendance({
           busy={busy || saving}
           onReplace={onReplace}
           onProject={onProject}
-          onRules={openRules}
+          onRules={step >= 2 && accountUser && accountsEnabled && import.meta.env.VITE_MEMBERSHIP_PREVIEW==='1' ? ()=>setInspectRules(true) : openRules}
         />
       )}
+      {inspectRules && accountUser && step >= 2 && source && <AttendanceReuse inspect closeInspector={()=>setInspectRules(false)} source={source} workspace={workspace} month={state.config.month}
+        disabled={busy||saving} onPreview={()=>{}} onApply={onCalculate}/>}
       {import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && source && step === 1 &&
         <AttendanceReuse key={JSON.stringify([projectId,input.id,state.config.month])} source={source} workspace={workspace} month={state.config.month}
           onPreview={setShowReuse} disabled={busy||saving||!importReady} onApply={async w=>{await onCalculate(w);setStep(2)}} />}

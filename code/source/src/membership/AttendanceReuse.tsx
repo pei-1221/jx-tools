@@ -1,3 +1,5 @@
+import { RuleScopePicker, sameScope } from './RuleScopePicker'
+import { RuleHoursPreview, type RuleSlot } from './RuleHoursPreview'
 import { RosterDialog as Sheet } from './RosterDialog'
 import { openAttendanceHelp } from '../attendance/AttendanceHelp'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -6,26 +8,28 @@ import { reuseTemplates } from '../domain/local-project'
 import type { AttendanceSource, AttendanceWorkspace, Employee } from '../domain/attendance-workbench/types'
 import { monthDates } from '../domain/attendance-workbench/time'
 import { priorityText, resolveSchedule, scopeText, templateRoster, weekdays } from '../domain/attendance-workbench/roster'
-import type { Adjustment, Roster, Schedule, Scope, ShiftGroup } from '../domain/attendance-workbench/roster'
+import type { Roster, Schedule, Scope, ShiftGroup } from '../domain/attendance-workbench/roster'
 import './attendance-reuse.css'
 
 type Saved = Roster | ShiftGroup[]
 type Target = { employee: Employee; date: string; schedule: Schedule }
 type Edit = Scope & { period: 'regular' | 'week' | 'date'; when: string; start: string; end: string; rest: boolean; index?: number; replace?: number[] }
-type Props = { source: AttendanceSource; workspace: AttendanceWorkspace; month: string; disabled: boolean; onApply: (w: AttendanceWorkspace) => Promise<void>; onPreview: (v: boolean) => void }
+type Props = { inspect?: boolean; closeInspector?: () => void; source: AttendanceSource; workspace: AttendanceWorkspace; month: string; disabled: boolean; onApply: (w: AttendanceWorkspace) => Promise<void>; onPreview: (v: boolean) => void }
 const all: Scope = { by: 'all', value: '' }
 /** 显示员工当天的最终班次及生效依据。 */
 function scheduleTime(s: Schedule) {
   return s.issue ? '待修正' : s.rest ? '休息' : s.rules.points[0].scheduled + '–' + s.rules.points[3].scheduled
 }
 /** 现有项目草稿、可复用模板与单日排班分别保存，预览通过后进入原人工核对流程。 */
-export function AttendanceReuse({ source, workspace, month, disabled, onApply, onPreview }: Props) {
+export function AttendanceReuse({ inspect, closeInspector, source, workspace, month, disabled, onApply, onPreview }: Props) {
   const { user, space, login } = useAccount()
   const [saved, setSaved] = useState<Record<string, Saved>>({}), [name, setName] = useState(workspace.roster?.name ?? ''), [selection, select] = useState('')
   const [plan, setPlan] = useState<Roster | null>(() => workspace.roster ? { ...workspace.roster.plan, adjustments: workspace.roster.plan.adjustments.filter(a => a.period === 'week' || a.when.startsWith(month + '-')) } : null)
   const [preview, setPreview] = useState(!!workspace.roster), [dept, setDept] = useState<string | null>(null), [date, setDate] = useState(source.punches[0]?.date ?? month + '-01')
   const [detail, setDetail] = useState<Employee>(), [edit, setEdit] = useState<Edit>(), [located, setLocated] = useState<Target>()
   const [issuesOpen, setIssuesOpen] = useState(false), [manage, setManage] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false)
+  const [scopes,setScopes] = useState<Scope[]>([])
+  const [hoursRow,setHoursRow] = useState<{slot:RuleSlot;index:number}>()
   const lock = useRef(false)
   const current = useMemo(() => plan ?? { groups: [{ ...all, rules: workspace.rules }], adjustments: [] }, [plan, workspace.rules])
   const days = useMemo(() => monthDates(month), [month]), departments = [...new Set(source.employees.map(e => e.department))]
@@ -81,6 +85,7 @@ export function AttendanceReuse({ source, workspace, month, disabled, onApply, o
   }
   function startEdit(scope: Scope = all, period: Edit['period'] = 'week', when = '1') {
     setError('')
+    setScopes(scope.by === 'all' ? [] : [scope])
     setEdit({ ...scope, period, when, start: '', end: '', rest: false })
     setLocated(undefined)
   }
@@ -110,48 +115,58 @@ export function AttendanceReuse({ source, workspace, month, disabled, onApply, o
     const i = ids[0]
     openRow(t.schedule.groupIssue ? 'regular' : current.adjustments[i].period, i, ids)
   }
-  function applyEdit() {
+  async function applyEdit() {
     if (!edit) return
     const { by, value, period, when, start, end, rest, index, replace } = edit
     const next = { ...current }
-    if (by !== 'all' && !value) throw Error('请先选择部门或员工。')
+    const bulk = index === undefined && !located
+    const targets = bulk ? scopes : [{by,value}]
+    if (!targets.length) throw Error('请选择适用范围。')
+    const matches = (row:Scope) => targets.some(scope=>sameScope(scope,row))
+    const existing = period==='regular' ? current.groups.filter(matches) : current.adjustments.filter(a=>matches(a)&&a.period===period&&a.when===when)
+    if (bulk && existing.length && !window.confirm(existing.map(scopeText).join('、')+' 已有相同生效方式的安排。采用新安排？')) return
     if (period === 'regular') {
-      const base = index === undefined ? workspace.rules : current.groups[index].rules
-      const rules = { ...base, points: base.points.map((p, i) => ({ ...p, scheduled: (i === 0 ? start : i === 3 ? end : '') || p.scheduled })) as typeof base.points, workDates: [], restDates: [] }
       const removed = replace ?? (index === undefined ? [] : [index])
-      next.groups = [...current.groups.filter((_, i) => !removed.includes(i)), { by, value, rules }]
+      const groups = targets.map(scope=>{
+        const base=(index===undefined?current.groups.find(g=>sameScope(g,scope)):current.groups[index])?.rules ?? workspace.rules
+        return {...scope,rules:{...base, points:base.points.map((p,i)=>({...p,scheduled:(i===0?start:i===3?end:'')||p.scheduled})) as typeof base.points,workDates:[],restDates:[]}}
+      })
+      next.groups=[...current.groups.filter((row,i)=>!removed.includes(i)&&!(bulk&&matches(row))),...groups]
     } else {
-      if (!rest && !start && !end && period === 'week') throw Error('请填写要调整的时间。')
-      if (period === 'date' && !days.includes(when)) throw Error('请选择本月日期。')
-      const a: Adjustment = { by, value, period, when, ...(rest ? { rest: true } : { ...(start ? { start } : {}), ...(end ? { end } : {}) }) }
+      if (!rest && !start && !end && period==='week') throw Error('请填写要调整的时间。')
+      if (period==='date'&&!days.includes(when)) throw Error('请选择本月日期。')
       const removed = replace ?? (index === undefined ? [] : [index])
-      next.adjustments = [...current.adjustments.filter((_, i) => !removed.includes(i)), a]
+      next.adjustments = [...current.adjustments.filter((a,i)=>!removed.includes(i)&&!(bulk&&existing.some(row=>row===a))),...targets.map(scope=>({...scope,period,when,...(rest?{rest:true}:{...(start?{start}:{}),...(end?{end}:{})})}))]
     }
     templateRoster(next)
+    if(inspect) await onApply({...workspace,roster:{name:name || '当前考勤规则',plan:next}})
     setPlan(next)
     setEdit(undefined)
-    setManage(false)
+    setManage(true)
     setMessage('已更新本次排班。')
     if (period === 'date') setDate(when)
-    showPreview(true)
+    if(!inspect) showPreview(true)
   }
   function listRows() {
     return <ul className="roster-rules">{[...current.groups.map((g, i) => ({ label: scopeText(g) + ' · 常规工作日', time: g.rules.points[0].scheduled + '–' + g.rules.points[3].scheduled, i, period: 'regular' as const })), ...current.adjustments.map((a, i) => ({ label: scopeText(a) + ' · ' + (a.period === 'week' ? '每' + weekdays[Number(a.when)] : a.when), time: a.rest ? '休息' : (a.start || '沿用') + '–' + (a.end || '沿用'), i, period: a.period }))].map(row => <li key={row.period + row.i}>
       <span>{row.label} {row.time}</span>
       <button className="secondary" onClick={() => {
-        setManage(false)
+        const slot = row.period==='regular'?{...current.groups[row.i],period:row.period,when:''}:current.adjustments[row.i]
+        setHoursRow({slot,index:row.i})
+      }}>工时预览</button>
+      <button className="secondary" onClick={() => {
         setLocated(undefined)
         openRow(row.period, row.i)
-      }}>修改</button>
-      <button className="secondary" onClick={() => {
+      }}>编辑</button>
+      {!inspect && <button className="secondary" onClick={() => {
         setPlan(row.period === 'regular' ? { ...current, groups: current.groups.filter((_, i) => i !== row.i) } : { ...current, adjustments: current.adjustments.filter((_, i) => i !== row.i) })
         setLocated(undefined)
-      }}>移除</button>
+      }}>移除</button>}
     </li>)}</ul>
   }
   const patch = (v: Partial<Edit>) => setEdit(old => old && ({ ...old, ...v }))
   return <section className="card roster">
-    <h2>{preview ? '考勤规则复用预览' : '跨月复用考勤规则'}</h2>
+    <div hidden={inspect}><h2>{preview ? '考勤规则复用预览' : '跨月复用考勤规则'}</h2>
 
     {!user ? <button className="secondary" onClick={login}>登录使用</button> : <fieldset disabled={disabled || busy}>
       {!preview && <div className="roster-tools">
@@ -230,7 +245,7 @@ export function AttendanceReuse({ source, workspace, month, disabled, onApply, o
           <button className="secondary" onClick={() => showPreview(false)}>返回规则</button>
           <button disabled={!!issues.length} onClick={() => void perform(() => onApply({ ...workspace, roster: { name: name || '当前排班', plan: current } }))}>进入人工核对</button>
         </div>
-      </>}</fieldset>}
+      </>}</fieldset>}</div>
 
     {detail && <Sheet title={detail.name + ' · ' + detail.id} close={() => setDetail(undefined)}>
       <div className="roster-scroll">
@@ -278,9 +293,10 @@ export function AttendanceReuse({ source, workspace, month, disabled, onApply, o
       </li>)}</ul>
     </Sheet>}
 
-    {manage && <Sheet title="查看与编辑规则" close={() => setManage(false)}>
+    {(manage || inspect) && !edit && !hoursRow && <Sheet title={name || "当前考勤规则"} close={() => {setManage(false);closeInspector?.()}}>
       {listRows()}
-      <div className="roster-tools">
+      <div className="actions"><button className="primary" onClick={()=>startEdit(all,'regular','')}>＋ 增加</button><button onClick={()=>{setManage(false);closeInspector?.()}}>关闭</button></div>
+      {!inspect && <div className="roster-tools">
         <label>规则名称
           <input value={name} maxLength={60} onChange={e => setName(e.target.value)} />
         </label>
@@ -293,13 +309,14 @@ export function AttendanceReuse({ source, workspace, month, disabled, onApply, o
           setManage(false)
           setMessage('已删除本机模板。')
         })}>删除模板</button>}
-      </div>
+      </div>}
       <small>单日调整仅用于当前考勤。每周安排随模板保存。</small>
       {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
     </Sheet>}
 
-    {edit && <Sheet title={located ? '定位并修改' : '编辑排班'} close={() => setEdit(undefined)}>
+    {hoursRow && <RuleHoursPreview {...hoursRow} plan={current} workspace={workspace} employees={source.employees} dates={days} close={()=>setHoursRow(undefined)}/>}
+    {edit && <Sheet title={located ? '定位并修改' : edit.index === undefined ? '增加考勤规则' : '编辑排班'} close={() => setEdit(undefined)}>
       <form onSubmit={e => {
         e.preventDefault()
         void perform(async () => applyEdit())
@@ -314,21 +331,7 @@ export function AttendanceReuse({ source, workspace, month, disabled, onApply, o
           })}</select>
         </label>}
 
-        <label>适用范围
-          <select disabled={!!located} value={edit.by} onChange={e => {
-            const by = e.target.value as Scope['by']
-            patch({ by, value: by === 'employee' ? source.employees[0].id : by === 'department' ? departments.find(Boolean) ?? '' : '' })
-          }}>
-            <option value="all">全体员工</option>
-            <option value="department" disabled={!departments.some(Boolean)}>指定部门</option>
-            <option value="employee">指定员工</option>
-          </select>
-        </label>
-
-        {edit.by !== 'all' && <label>
-          {edit.by === 'employee' ? '员工' : '部门'}
-          <select aria-label={edit.by === 'employee' ? '员工' : '部门'} disabled={!!located} value={edit.value} onChange={e => patch({ value: e.target.value })}>{edit.by === 'employee' ? source.employees.map(e => <option key={e.id} value={e.id}>{e.name} · {e.id}</option>) : departments.filter(Boolean).map(d => <option key={d}>{d}</option>)}</select>
-        </label>}
+        {edit.index === undefined && !located ? <RuleScopePicker scopes={scopes} employees={source.employees} change={setScopes}/> : <p>适用范围 {scopeText(edit)}</p>}
 
         <label>生效方式
           <select disabled={edit.index !== undefined || !!located} value={edit.period} onChange={e => patch({ period: e.target.value as Edit['period'], when: e.target.value === 'date' ? date : '1', rest: false })}>
