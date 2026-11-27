@@ -267,8 +267,7 @@ export function exportWorksheet(
   rows: Cell[][],
   name: string,
   format: TableFormat = 'xlsx',
-  dates?: ExportDates,
-  widths?: number[]
+  dates?: ExportDates
 ): Uint8Array {
   const sheet=utils.aoa_to_sheet(rows)
   for (const [row,col,pattern,text] of dates?.cells??[]) {
@@ -291,7 +290,6 @@ export function exportWorksheet(
     return new TextEncoder().encode('\uFEFF' + utils.sheet_to_csv(sheet))
   }
   const workbook = utils.book_new()
-  if (widths) sheet['!cols'] = widths.map(wpx => ({ wpx }))
   if(dates?.date1904)workbook.Workbook={WBProps:{date1904:true}}
   utils.book_append_sheet(workbook, sheet, name)
   return new Uint8Array(write(workbook, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer)

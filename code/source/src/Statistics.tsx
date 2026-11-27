@@ -1,6 +1,5 @@
 import { TableExport } from './TableExport'
 import { BarChart } from './BarChart'
-import { orderedWidths, type WidthSettings } from './project-ui/table-column-widths'
 import { DataPreview } from './DataPreview'
 import type { Cell, TableFormat } from './domain/spreadsheet'
 import type { DataVersion, SummaryState } from './domain/project'
@@ -8,7 +7,6 @@ import type { DataVersion, SummaryState } from './domain/project'
 /** 呈现分组和汇总字段设置并显示统计结果。 */
 export function Statistics({
   view,
-  columnWidths,
   input,
   state,
   result,
@@ -18,7 +16,6 @@ export function Statistics({
   onExport,
   onChartDownload,
 }: {
-  columnWidths?: WidthSettings
   view: 'statistics' | 'chart'
   input: DataVersion
   state: SummaryState
@@ -26,12 +23,11 @@ export function Statistics({
   busy: boolean
   onConfig: (patch: Partial<SummaryState['config']>) => void
   onCalculate: () => void
-  onExport: (rows: Cell[][], format: TableFormat, widths?: number[]) => void
+  onExport: (rows: Cell[][], format: TableFormat) => void
   onChartDownload: (png: Blob) => void
 }) {
   const { group, amount } = state.config
   const rows = result?.rows
-  const keys = ['group:' + group, 'sum:' + amount, 'count']
   const groups = rows?.slice(1, -1)
   const canChart =
     groups && groups.length <= 20 && groups.every(/* 检查每项是否满足“长度不大于80”的记录。 */ ([label]) => Array.from(String(label)).length <= 80)
@@ -100,8 +96,8 @@ export function Statistics({
               </strong>
             </div>
           </div>
-          <DataPreview rows={rows} columns={columnWidths && {...columnWidths, keys}} />
-          <TableExport label="导出汇总为" disabled={busy} onExport={/* 确认导出时，通知调用方执行 onExport。 */ (format) => onExport(rows, format, orderedWidths(keys, columnWidths?.saved))} />
+          <DataPreview rows={rows} />
+          <TableExport label="导出汇总为" disabled={busy} onExport={/* 确认导出时，通知调用方执行 onExport。 */ (format) => onExport(rows, format)} />
         </>
       )}
       {rows &&

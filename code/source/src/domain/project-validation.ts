@@ -52,11 +52,6 @@ export function validateProject(value: unknown): asserts value is ProjectSnapsho
   ) {
     throw new Error('项目版本或数据结构无效。')
   }
-  if (value.tableColumnWidths !== undefined && (!record(value.tableColumnWidths) ||
-    Object.values(value.tableColumnWidths).some(table => !record(table) ||
-      Object.values(table).some(px => typeof px !== 'number' || !Number.isFinite(px) || px <= 0 || px > 10_000_000)))) {
-    throw new Error('项目列宽无效。')
-  }
   const sourceIds = new Set<string>()
   if (value.version === 3 || value.version === 4) {
     if (!Array.isArray(value.sources) || !value.sources.length)

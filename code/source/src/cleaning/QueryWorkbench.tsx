@@ -7,7 +7,6 @@ import {dataTask} from '../workers/client'
 import {limits} from '../domain/resource-limits'
 import type { DataVersion, Project } from '../domain/project'
 import type { Cell, TableFormat, ExportDates } from '../domain/spreadsheet'
-import { columnKeys, orderedWidths, type WidthSettings } from '../project-ui/table-column-widths'
 import { DataPreview } from '../DataPreview'
 import { TableExport } from '../TableExport'
 import { applyQuery, gridOf, queryHistory, replayQuery, queryLabels } from './table-query'
@@ -68,16 +67,15 @@ function stepTitle(q:Query){
 }
 
 type Props = {
-  columnWidths: WidthSettings
   reuseBatch:string; sourceSheetId?:string; onEditing?:(value:boolean)=>void
   mergeOwnerId?:string; fileName:string; sourceBytes?:Uint8Array; input: DataVersion; result?: DataVersion; sheets: DataVersion[]; busy: boolean
   onSave: (plan: Query[], output: Grid, file?:Project) => Promise<void>
-  onExport: (rows: Cell[][], format: TableFormat, dates?:ExportDates, widths?: number[]) => void
+  onExport: (rows: Cell[][], format: TableFormat, dates?:ExportDates) => void
   restored?: Query[]; recovery?: import('react').ReactNode
 }
 
 /** 表头与工具栏共用同一草稿。确认前显示完整输出，确认后随项目保存。 */
-export function QueryWorkbench({ columnWidths, reuseBatch, input, result, sheets:storedSheets, mergeOwnerId, sourceSheetId, onEditing, fileName, sourceBytes, busy, onSave, onExport, recovery, restored }: Props) {
+export function QueryWorkbench({ reuseBatch, input, result, sheets:storedSheets, mergeOwnerId, sourceSheetId, onEditing, fileName, sourceBytes, busy, onSave, onExport, recovery, restored }: Props) {
   const [stagedFile,setStagedFile]=useState<Project>()
   const [reading,setReading]=useState(false)
   const fileInput=useRef<HTMLInputElement>(null)
@@ -259,12 +257,8 @@ export function QueryWorkbench({ columnWidths, reuseBatch, input, result, sheets
     })
     return cells.length?{date1904:input.date1904,cells}:undefined
   }
-  /** 双击适应内容时沿用表格实际显示的日期和金额格式。 */
-  function displayedText(row: number, column: number, cell: Cell) {
-    return appendedText.get(row*limits.columns+column)??display?.(visible.sourceRows[row-1],visible.sourceColumns?.[column]??column,cell)??(visible.headers[column]===defaultTotal && (typeof cell==='number' || typeof cell==='string' && /^-?\d+(?:\.\d+)?$/.test(cell)) ? formatTotal(cell) : String(cell??''))
-  }
   function exportResult(format:TableFormat){
-    onExport(current.rows,format,exportDatesFor(current),orderedWidths(columnKeys(current.headers,current.sourceColumns),columnWidths.saved))
+    onExport(current.rows,format,exportDatesFor(current))
   }
   /** 验证随后步骤后应用当前预览。 */
   function applyPreview(){
@@ -495,8 +489,7 @@ export function QueryWorkbench({ columnWidths, reuseBatch, input, result, sheets
     {issue && q && <IssueEditor key={issue.id} issue={issue} location={(coordinate(issue.row,issue.column).startsWith('结果')?'':'原表 ')+coordinate(issue.row,issue.column)}
       serial={String(visible.rows[issue.row][visible.headers.indexOf('序号')]??'')} q={q} date1904={input.date1904}
       resolve={/* 保存当前异常的核对决定。 */ value=>resolveIssue(issue,value)} close={/* 结束当前异常核对。 */ ()=>setActive(undefined)}/>}
-    <DataPreview rows={visible.rows} columns={{...columnWidths, keys:columnKeys(visible.headers,visible.sourceColumns),
-      text:(row,column)=>displayedText(row,column,visible.rows[row][column]??null)}}
+    <DataPreview rows={visible.rows}
       footer={totals.size > 0 && <tr>{visible.headers.map(/* 将全表行数及各列合计放在相应列底部。 */ (name,i)=><td key={name}>
         {i === 0 && <strong>合计（{visible.rows.length-1} 行）</strong>}{totals.get(i)}
       </td>)}</tr>} pagination={{page,change:/* 切换分页时清除旧页的编辑位置。 */ n=>{setPage(n);setActive(undefined);setManual(undefined)}}}
@@ -516,7 +509,7 @@ export function QueryWorkbench({ columnWidths, reuseBatch, input, result, sheets
       }}
       renderCell={/* 按日期、金额或异常状态显示当前单元格。 */ (row,column,cell)=>{
         const item=issues.get(row)
-        const text=displayedText(row,column,cell)
+        const text=appendedText.get(row*limits.columns+column)??display?.(visible.sourceRows[row-1],visible.sourceColumns?.[column]??column,cell)??(visible.headers[column]===defaultTotal && (typeof cell==='number' || typeof cell==='string' && /^-?\d+(?:\.\d+)?$/.test(cell)) ? formatTotal(cell) : String(cell??''))
         if(q?.action==='manual' && visible.headers[column]===q.columns[0]){
           const original=(checking?.before??manualInput??current).rows[row]?.[column]??null
           return <button className="jq-editable" id={'jq-issue-'+row} onClick={/* 以当前行和原值打开修正面板。 */ ()=>setManual({row,column,id:rowKey(visible,row),original,reason:''})}>{text||'空白'}</button>

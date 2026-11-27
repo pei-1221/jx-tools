@@ -1,7 +1,5 @@
 import { useState } from 'react'
 import type { ComponentPropsWithRef, ReactNode } from 'react'
-import { ColumnWidthHandle } from './project-ui/ColumnWidthHandle'
-import { orderedWidths, type WidthSettings } from './project-ui/table-column-widths'
 import type { Cell } from './domain/spreadsheet'
 
 /** 按传入表头和数据行显示表格预览。 */
@@ -16,9 +14,7 @@ export function DataPreview({
   rowClass,
   cellProps,
   footer,
-  columns,
 }: {
-  columns?: WidthSettings & { keys: string[]; text?: (row: number, column: number) => string }
   footer?: ReactNode
   rows: Cell[][]
   pagination?: {page:number; change:(page:number)=>void}
@@ -31,9 +27,6 @@ export function DataPreview({
   pageSize?: number
 }) {
   const [page, setPage] = useState(0)
-  const [dragWidths, setDragWidths] = useState<number[]>()
-  const stored = columns && orderedWidths(columns.keys, columns.saved)
-  const widths = columns && (dragWidths ?? stored)
   const count = Math.max(0, rows.length - 1)
   const lastPage = Math.max(0, Math.ceil(count / pageSize) - 1)
   const currentPage = Math.min(pagination?.page??page, lastPage)
@@ -48,18 +41,12 @@ export function DataPreview({
         </p>
       )}
       <div className="table-scroll">
-        <table className={columns ? 'jx-column-table' : undefined}
-          style={widths ? { tableLayout: 'fixed', width: widths.reduce((sum, px) => sum + px, 0) } : undefined}>
-          {widths && <colgroup>{widths.map((px, i) => <col key={i} style={{width: px}} />)}</colgroup>}
+        <table>
           <thead>
             <tr>
               {rows[0]?.map(/* 转换 rows[0] 中的每一项，生成列标题。 */ (cell, column) => (
                 <th key={column} scope="col">
                   {renderHeader ? renderHeader(column, cell) : String(cell ?? '') || '无标题'}
-                  {columns && <ColumnWidthHandle key={columns.keys[column]} index={column}
-                    label={String(cell ?? '') || '第 ' + (column + 1) + ' 列'} rows={rows}
-                    text={columns.text} width={widths?.[column]} preview={setDragWidths}
-                    save={next => columns.save(Object.fromEntries(columns.keys.map((key, i) => [key, next[i]])))} />}
                 </th>
               ))}
             </tr>
