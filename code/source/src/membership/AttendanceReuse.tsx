@@ -15,12 +15,13 @@ import type { Roster, Schedule, Scope, ShiftGroup } from '../domain/attendance-w
 import './attendance-reuse.css'
 import './current-rule-actions.css'
 import { ScheduleSettings, scheduleRows } from './ScheduleSettings'
+import type { DraftEditor } from './single-arrangements'
 import './schedule-settings.css'
 
 type Saved = Roster | ShiftGroup[]
 type Target = { employee: Employee; date: string; schedule: Schedule }
 type Edit = Scope & { period: 'regular' | 'week' | 'date'; when: string; start: string; end: string; rest: boolean; index?: number; replace?: number[]; copyIndex?: number }
-type Props = { onSaveCurrent?: (w:AttendanceWorkspace)=>void; inspect?: boolean; closeInspector?: () => void; source: AttendanceSource; workspace: AttendanceWorkspace; month: string; disabled: boolean; onApply: (w: AttendanceWorkspace) => Promise<void>; onPreview: (v: boolean) => void }
+type Props = { draftEditor?:DraftEditor; onSaveCurrent?: (w:AttendanceWorkspace)=>void; inspect?: boolean; closeInspector?: () => void; source: AttendanceSource; workspace: AttendanceWorkspace; month: string; disabled: boolean; onApply: (w: AttendanceWorkspace) => Promise<void>; onPreview: (v: boolean) => void }
 const all: Scope = { by: 'all', value: '' }
 /** 显示员工当天的最终班次及生效依据。 */
 function scheduleTime(s: Schedule) {
@@ -29,22 +30,22 @@ function scheduleTime(s: Schedule) {
   return s.rules.points[0].scheduled + '–' + s.rules.points[3].scheduled
 }
 /** 现有项目草稿、可复用模板与单日排班分别保存，预览通过后进入原人工核对流程。 */
-export function AttendanceReuse({ onSaveCurrent, inspect, closeInspector, source, workspace, month, disabled, onApply, onPreview }: Props) {
+export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInspector, source, workspace, month, disabled, onApply, onPreview }: Props) {
   const { user, space, login } = useAccount()
   const [saved, setSaved] = useState<Record<string, Saved>>({}), [name, setName] = useState(workspace.roster?.name ?? ''), [selection, select] = useState('')
   const [plan, setPlan] = useState<Roster | null>(() => workspace.roster ? { ...workspace.roster.plan, adjustments: workspace.roster.plan.adjustments.filter(a => a.period === 'week' || a.when.startsWith(month + '-')) } : null)
   const [preview, setPreview] = useState(false), [dept, setDept] = useState<string | null>(null), [date, setDate] = useState(source.punches[0]?.date ?? month + '-01')
-  const [detail, setDetail] = useState<Employee>(), [edit, setEdit] = useState<Edit>(), [located, setLocated] = useState<Target>()
+  const [detail, setDetail] = useState<Employee>(), [edit, setEdit] = useState<Edit|undefined>(()=>draftEditor?{...draftEditor.slot,period:'date',start:draftEditor.slot.start??'',end:draftEditor.slot.end??'',rest:!!draftEditor.slot.rest}:undefined), [located, setLocated] = useState<Target>()
   const [issuesOpen, setIssuesOpen] = useState(false), [manage, setManage] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false)
-  const [transferDraft, setTransferDraft] = useState<{ original?: ShiftTransfer; copyFrom?: ShiftTransfer; initialDates: string[] }>()
-  const [transferActive, setTransferActive] = useState(false)
+  const [transferDraft, setTransferDraft] = useState<{ original?: ShiftTransfer; copyFrom?: ShiftTransfer; initialDates: string[] }>(()=>draftEditor?.original?{...(draftEditor.copy?{copyFrom:draftEditor.original}:{original:draftEditor.original}),initialDates:[]}:undefined)
+  const [transferActive, setTransferActive] = useState(!!draftEditor?.original)
   const transfer = transferActive ? transferDraft : undefined
   const transferSubmit = useRef<(() => Roster) | null>(null)
   const [transferReady, setTransferReady] = useState(false)
-  const [selectedDates, setSelectedDates] = useState<string[]>([])
+  const [selectedDates, setSelectedDates] = useState<string[]>(draftEditor?.dates.filter(Boolean)??[])
   const [datesOpen, setDatesOpen] = useState(false)
   const datePanelId = useId()
-  const [scopes,setScopes] = useState<Scope[]>([])
+  const [scopes,setScopes] = useState<Scope[]>(draftEditor?.scopes??[])
   const [scopeOpen, setScopeOpen] = useState(false)
   const scopePanelId = useId()
   const showPicker = !!edit && edit.index === undefined && !located
@@ -105,6 +106,7 @@ export function AttendanceReuse({ onSaveCurrent, inspect, closeInspector, source
     transferSubmit.current = null
   }
   function closeEditor() {
+    if(draftEditor){draftEditor.close();return}
     resetTransfer()
     setEdit(undefined)
     setScopeOpen(false)
@@ -191,6 +193,10 @@ export function AttendanceReuse({ onSaveCurrent, inspect, closeInspector, source
     if (period === 'date' && (!effectiveDates.length || effectiveDates.some(d => !days.includes(d)))) {
       throw Error('请选择本月日期。')
     }
+    if(draftEditor){
+      const entries=effectiveDates.flatMap(when=>targets.map(scope=>({...scope,period:'date' as const,when,...(rest?{rest:true}:{...(start?{start}:{}),...(end?{end}:{})})})))
+      draftEditor.save({...current,adjustments:entries});return
+    }
     const matches = (row: Scope) => targets.some(scope => sameScope(scope, row))
     const existing = period === 'regular' ? current.groups.filter(matches) : current.adjustments.filter(row =>
       matches(row) && row.period === period && effectiveDates.includes(row.when))
@@ -226,6 +232,7 @@ export function AttendanceReuse({ onSaveCurrent, inspect, closeInspector, source
 
   }
   async function saveTransfer(next:Roster) {
+    if(draftEditor){draftEditor.save(next);return}
     templateRoster(next)
     if(!inspect && onSaveCurrent) onSaveCurrent({...workspace,roster:{name:workspace.roster?.name || name || '当前考勤规则',plan:next}})
     if(inspect)await onApply({...workspace,roster:{name:name||'当前考勤规则',plan:next}})
@@ -301,9 +308,11 @@ export function AttendanceReuse({ onSaveCurrent, inspect, closeInspector, source
     onSaveCurrent?.(w)
     setPlan(next);setName(key);setError('')
   }
-  const conflict=useMemo(()=>!inspect&&!preview&&user&&workspace.roster&&source.employees.some(e=>days.some(d=>resolveSchedule(workspace,e,d).issue)),[inspect,preview,user,workspace,source.employees,days])
+  const conflict=useMemo(()=>!draftEditor&&!inspect&&!preview&&user&&workspace.roster&&source.employees.some(e=>days.some(d=>resolveSchedule(workspace,e,d).issue)),[draftEditor,inspect,preview,user,workspace,source.employees,days])
   return <section className={inspect||preview?'card roster ar-page':'ar-page'}>
-    {!inspect&&!preview&&<ScheduleSettings rows={cardRows(current)} plan={current} month={month} saved={saved}
+    {!draftEditor&&!inspect&&!preview&&<ScheduleSettings workspace={workspace} employees={source.employees}
+      confirmRemove={()=>confirmAttendanceAction('从本次应用清单移除这条安排？','删除本次安排','确认删除')}
+      renderEditor={(session,key)=><AttendanceReuse draftEditor={session} source={source} month={month} workspace={{...workspace,roster:{name:key,plan:session.plan}}} disabled={disabled} onApply={onApply} onPreview={()=>{}}/>} rows={cardRows(current)} plan={current} month={month} saved={saved}
       active={workspace.roster?.name??''} disabled={disabled||busy} login={user?undefined:login} add={()=>startEdit(all,'date','')}
       template={templateRoster} describe={cardRows} apply={applyPlan}
       store={async(key,value,previous)=>{
@@ -452,7 +461,7 @@ export function AttendanceReuse({ onSaveCurrent, inspect, closeInspector, source
 
     {hoursRow && <RuleHoursPreview {...hoursRow} plan={current} workspace={workspace} employees={source.employees} dates={days} close={()=>setHoursRow(undefined)}/>}
     {edit && <Sheet className={transfer ? 'roster-editor-dialog st-transfer-editor' : 'roster-editor-dialog'}
-      title={located ? '定位并修改' : edit.copyIndex !== undefined || transfer?.copyFrom ? '复制考勤规则' : transfer?.original || edit.index !== undefined ? '编辑考勤规则' : '增加考勤规则'}
+      title={draftEditor?(draftEditor.copy?'复制考勤规则':'编辑考勤规则'):located ? '定位并修改' : edit.copyIndex !== undefined || transfer?.copyFrom ? '复制考勤规则' : transfer?.original || edit.index !== undefined ? '编辑考勤规则' : '增加考勤规则'}
       busy={busy} close={closeEditor}>
       <p className="editor-name">规则名称 <strong>{name || '当前考勤规则'}</strong></p>
       <form className="editor-fields" onSubmit={e => {
@@ -476,7 +485,7 @@ export function AttendanceReuse({ onSaveCurrent, inspect, closeInspector, source
         {showPicker ? <RuleScopePicker {...scopeProps} /> : <label>适用范围<input readOnly value={scopeText(edit)} /></label>}
 
         <label>安排方式
-          <select disabled={edit.index !== undefined || edit.copyIndex !== undefined || !!located || !!transfer?.original || !!transfer?.copyFrom} value={transfer ? 'transfer' : edit.period}
+          <select disabled={!!draftEditor || edit.index !== undefined || edit.copyIndex !== undefined || !!located || !!transfer?.original || !!transfer?.copyFrom} value={transfer ? 'transfer' : edit.period}
             onChange={e => changeArrangement(e.target.value as Edit['period'] | 'transfer')}>
             <option value="regular">常规工作日</option>
             <option value="week">每周重复</option>
