@@ -13,6 +13,7 @@ import { AttendanceFileStrip } from './attendance/AttendanceFileStrip'
 import { AttendanceSummary } from './attendance/AttendanceSummary'
 import { AttendanceExport } from './attendance/AttendanceExport'
 import type { ExportTable } from './domain/spreadsheet'
+import { syncGlobalSchedule } from './domain/attendance-workbench/roster'
 import { RuleEditor } from './attendance/RuleEditor'
 import { RecordsPanel } from './attendance/RecordsPanel'
 import { ResultView } from './attendance/ResultView'
@@ -375,17 +376,17 @@ export function Attendance({
         disabled={busy||saving} onPreview={()=>{}} onApply={onCalculate}/>}
       {import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && source && step === 1 &&
         <AttendanceReuse key={JSON.stringify([projectId,input.id,state.config.month])} source={source} workspace={workspace} month={state.config.month}
-          onPreview={setShowReuse} disabled={busy||saving||!importReady} onApply={async w=>{await onCalculate(w);setStep(2)}} />}
+          onSaveCurrent={change} onPreview={setShowReuse} disabled={busy||saving||!importReady} onApply={async w=>{await onCalculate(w);setStep(2)}} />}
       {step === 1 && !(import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && showReuse) && (
         <RuleEditor
           workspace={workspace}
           month={state.config.month}
           disabled={busy || !source || !!source.issues.length}
           saving={saving}
-          onChange={change}
+          onChange={next => change(syncGlobalSchedule({...next,rules:workspace.rules}, next.rules))}
           onBack={/* 返回时，更新步骤为0。 */ () => setStep(0)}
           onCalculate={/* 响应 onCalculate，执行操作并在成功、失败或取消时记录对应结果，记录已到达的流程步骤。 */ async () => {
-            await onCalculate(workspace.roster?{...workspace,roster:undefined}:undefined)
+            await onCalculate(accountUser && workspace.roster ? workspace : workspace.roster ? {...workspace,roster:undefined} : undefined)
             setStep(2)
           }}
         />

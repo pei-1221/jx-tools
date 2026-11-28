@@ -14,11 +14,13 @@ import { priorityText, resolveSchedule, scopeText, templateRoster, weekdays } fr
 import type { Roster, Schedule, Scope, ShiftGroup } from '../domain/attendance-workbench/roster'
 import './attendance-reuse.css'
 import './current-rule-actions.css'
+import { ScheduleSettings, scheduleRows } from './ScheduleSettings'
+import './schedule-settings.css'
 
 type Saved = Roster | ShiftGroup[]
 type Target = { employee: Employee; date: string; schedule: Schedule }
 type Edit = Scope & { period: 'regular' | 'week' | 'date'; when: string; start: string; end: string; rest: boolean; index?: number; replace?: number[]; copyIndex?: number }
-type Props = { inspect?: boolean; closeInspector?: () => void; source: AttendanceSource; workspace: AttendanceWorkspace; month: string; disabled: boolean; onApply: (w: AttendanceWorkspace) => Promise<void>; onPreview: (v: boolean) => void }
+type Props = { onSaveCurrent?: (w:AttendanceWorkspace)=>void; inspect?: boolean; closeInspector?: () => void; source: AttendanceSource; workspace: AttendanceWorkspace; month: string; disabled: boolean; onApply: (w: AttendanceWorkspace) => Promise<void>; onPreview: (v: boolean) => void }
 const all: Scope = { by: 'all', value: '' }
 /** 显示员工当天的最终班次及生效依据。 */
 function scheduleTime(s: Schedule) {
@@ -27,11 +29,11 @@ function scheduleTime(s: Schedule) {
   return s.rules.points[0].scheduled + '–' + s.rules.points[3].scheduled
 }
 /** 现有项目草稿、可复用模板与单日排班分别保存，预览通过后进入原人工核对流程。 */
-export function AttendanceReuse({ inspect, closeInspector, source, workspace, month, disabled, onApply, onPreview }: Props) {
+export function AttendanceReuse({ onSaveCurrent, inspect, closeInspector, source, workspace, month, disabled, onApply, onPreview }: Props) {
   const { user, space, login } = useAccount()
   const [saved, setSaved] = useState<Record<string, Saved>>({}), [name, setName] = useState(workspace.roster?.name ?? ''), [selection, select] = useState('')
   const [plan, setPlan] = useState<Roster | null>(() => workspace.roster ? { ...workspace.roster.plan, adjustments: workspace.roster.plan.adjustments.filter(a => a.period === 'week' || a.when.startsWith(month + '-')) } : null)
-  const [preview, setPreview] = useState(!!workspace.roster), [dept, setDept] = useState<string | null>(null), [date, setDate] = useState(source.punches[0]?.date ?? month + '-01')
+  const [preview, setPreview] = useState(false), [dept, setDept] = useState<string | null>(null), [date, setDate] = useState(source.punches[0]?.date ?? month + '-01')
   const [detail, setDetail] = useState<Employee>(), [edit, setEdit] = useState<Edit>(), [located, setLocated] = useState<Target>()
   const [issuesOpen, setIssuesOpen] = useState(false), [manage, setManage] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false)
   const [transferDraft, setTransferDraft] = useState<{ original?: ShiftTransfer; copyFrom?: ShiftTransfer; initialDates: string[] }>()
@@ -52,7 +54,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
   } }
   const [hoursRow,setHoursRow] = useState<{slot:RuleSlot;index:number}>()
   const lock = useRef(false)
-  const current = useMemo(() => plan ?? { groups: [{ ...all, rules: workspace.rules }], adjustments: [] }, [plan, workspace.rules])
+  const current = useMemo(() => (preview ? plan : workspace.roster?.plan) ?? { groups: [{ ...all, rules: workspace.rules }], adjustments: [] }, [plan, preview, workspace.roster, workspace.rules])
   const days = useMemo(() => monthDates(month), [month]), departments = [...new Set(source.employees.map(e => e.department))]
   const rows = useMemo(() => !preview || !user ? [] : source.employees.flatMap(employee => days.map(date => ({ employee, date, schedule: resolveSchedule({ ...workspace, roster: { name, plan: current } }, employee, date) }))), [source, days, workspace, current, name, preview, user])
   const issues = rows.filter(r => r.schedule.issue), today = rows.filter(r => r.date === date && (dept === null || dept === r.employee.department))
@@ -86,14 +88,6 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
   function showPreview(v: boolean) {
     setPreview(v)
     onPreview(v)
-  }
-  function loadSelected() {
-    const base = templateRoster(saved[selected])
-    setPlan({ ...base, transfers:current.transfers, adjustments: [...base.adjustments, ...current.adjustments.filter(a => a.period === 'date')] })
-    setName(selected)
-    setMessage('')
-    setLocated(undefined)
-    showPreview(true)
   }
   async function saveTemplate(copy: boolean) {
     const key = (copy ? name : selected)?.trim()
@@ -222,24 +216,26 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
       next.adjustments = [...remaining, ...entries]
     }
     templateRoster(next)
+    if(!inspect && onSaveCurrent) onSaveCurrent({...workspace,roster:{name:workspace.roster?.name || name || '当前考勤规则',plan:next}})
     if(inspect) await onApply({...workspace,roster:{name:name || '当前考勤规则',plan:next}})
     setPlan(next)
     closeEditor()
-    setManage(true)
+    setManage(!!inspect || preview)
     setMessage('已更新本次排班。')
     if (period === 'date') setDate(effectiveDates[0])
-    if(!inspect) showPreview(true)
+
   }
   async function saveTransfer(next:Roster) {
     templateRoster(next)
+    if(!inspect && onSaveCurrent) onSaveCurrent({...workspace,roster:{name:workspace.roster?.name || name || '当前考勤规则',plan:next}})
     if(inspect)await onApply({...workspace,roster:{name:name||'当前考勤规则',plan:next}})
     setPlan(next)
-    setManage(true)
+    setManage(!!inspect || preview)
     closeEditor()
-    if(!inspect)showPreview(true)
+
   }
   async function undoTransfer(row:ShiftTransfer) {
-    if(await confirmAttendanceAction(inspect ? '删除后，调出日与调入日的排班一起恢复。' : '撤销后，两个日期的排班一起恢复。',inspect ? '删除临时调班' : '撤销临时调班',inspect ? '确认删除' : '确认撤销')){
+    if(await confirmAttendanceAction(inspect ? '删除后，调出日与调入日的排班一起恢复。' : '撤销后，两个日期的排班一起恢复。',(inspect || !preview) ? '删除临时调班' : '撤销临时调班',(inspect || !preview) ? '确认删除' : '确认撤销')){
       const next={...current,transfers:current.transfers?.filter(r=>r.id!==row.id)}
       const affectedIds = new Set(row.members.map(member => member.id))
       const project = { ...workspace, roster: { name, plan: next } }
@@ -287,19 +283,36 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
     if (edit.period !== arrangement) patch({ period: arrangement, when: arrangement === 'date' ? selectedDates[0] || '' : '1', rest: false })
   }
   const patch = (v: Partial<Edit>) => setEdit(old => old && ({ ...old, ...v }))
-  return <section className="card roster ar-page">
-    <div hidden={inspect}><h2>{preview ? '考勤规则复用预览' : '跨月复用考勤规则'}</h2>
-
+  function cardRows(data:Roster) {
+    const entries=[...data.groups.map((g,i)=>({slot:{...g,period:'regular' as const,when:''},scopes:[g],indices:[i]})),
+      ...data.adjustments.map((g,i)=>({slot:g,scopes:[g],indices:[i]})).filter(r=>r.slot.period==='week'||days.includes(r.slot.when))]
+    return scheduleRows(data,source.employees,entries, r=>{
+      const a=data.adjustments[r.indices[0]]
+      return {summary:a.rest?'全天排休':(a.start||'沿用')+'–'+(a.end||'沿用')}
+    },r=>{const index=r.indices[0], period=r.slot.period;return {
+      copy:()=>copyRule(period,index), edit:()=>{setLocated(undefined);openRow(period,index)},
+      remove:()=>void perform(()=>deleteRule(period,index))}},
+    r=>({copy:()=>openTransfer(r,true),edit:()=>openTransfer(r),remove:()=>void perform(()=>undoTransfer(r))}))
+  }
+  async function applyPlan(key:string,next:Roster){
+    const regular=next.groups.find(g=>g.by==='all')?.rules??workspace.rules
+    const w={...workspace,rules:{...regular,workDates:workspace.rules.workDates,restDates:workspace.rules.restDates},roster:{name:key,plan:next}}
+    for(const e of source.employees)for(const d of days){const issue=resolveSchedule(w,e,d).issue;if(issue)throw Error(e.name+' · '+d+' · '+issue)}
+    onSaveCurrent?.(w)
+    setPlan(next);setName(key);setError('')
+  }
+  const conflict=useMemo(()=>!inspect&&!preview&&user&&workspace.roster&&source.employees.some(e=>days.some(d=>resolveSchedule(workspace,e,d).issue)),[inspect,preview,user,workspace,source.employees,days])
+  return <section className={inspect||preview?'card roster ar-page':'ar-page'}>
+    {!inspect&&!preview&&<ScheduleSettings rows={cardRows(current)} plan={current} month={month} saved={saved}
+      active={workspace.roster?.name??''} disabled={disabled||busy} login={user?undefined:login} add={()=>startEdit(all,'date','')}
+      template={templateRoster} describe={cardRows} apply={applyPlan}
+      store={async(key,value,previous)=>{
+        setSaved(await reuseTemplates<Saved>(space,'attendance',{name:key,...value?{value}:{},expected:previous}))
+        if(value){onSaveCurrent?.({...workspace,roster:{name:key,plan:current}});setName(key)}
+      }} confirmDelete={key=>confirmAttendanceAction('删除已保存的方案「'+key+'」？','删除方案','确认删除')}/>}
+    {conflict&&<button className="secondary" onClick={()=>{setPlan(current);showPreview(true)}}>查看排班异常</button>}
+    <div hidden={inspect||!preview}><h2>考勤规则复用预览</h2>
     {!user ? <button className="secondary" onClick={login}>登录使用</button> : <fieldset disabled={disabled || busy}>
-      {!preview && <div className="roster-tools">
-        {selected && <><label>已保存的规则
-          <select value={selected} onChange={e => select(e.target.value)}>{keys.map(k => <option key={k}>{k}</option>)}</select>
-        </label><button onClick={() => void perform(async () => loadSelected())}>复用</button></>}
-        <button className="secondary" onClick={() => {
-          if (!plan) setPlan(current)
-          showPreview(true)
-        }}>预览当前排班</button>
-      </div>}
       {preview && <><div className="roster-tools">
         <strong>{name || '当前排班'}</strong>
         <button className="secondary" onClick={() => setManage(true)}>查看与编辑规则</button>
