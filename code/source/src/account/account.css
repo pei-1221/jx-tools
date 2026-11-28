@@ -69,6 +69,10 @@ dialog.jx-login-dialog{box-sizing:border-box;width:440px;max-width:calc(100vw - 
 .jx-login-dialog .jx-primary-login{width:100%;height:42px;padding:0 12px;border:1px solid transparent;border-radius:6px;background:#3867d6;color:white;font-weight:600;font-size:15px;box-shadow:none}
 .jx-login-dialog .jx-primary-login:disabled{background:#e6ecf6;color:#647792}
 .jx-login-dialog .jx-primary-login:not(:disabled):hover{background:#2d58be}
+/* 登录按钮沿用已确认的浅色悬停反馈。 */
+.jx-login-dialog button[data-action="login"]{background:#3867d6;color:#fff;border-color:transparent}
+.jx-login-dialog button[data-action="login"]:not(:disabled):hover{background:#edf3ff;color:#1e4ed8}
+.jx-login-dialog button[data-action="login"]:disabled{background:#eff1f4;color:#718099;border-color:#e0e4ea}
 .jx-login-dialog button.jx-guest-link{padding:7px 12px;color:#5c6f88;line-height:20px}
 .jx-login-dialog .jx-login-link:hover,.jx-login-dialog .jx-guest-link:hover,.jx-login-dialog .jx-account-consent a:hover{text-decoration:underline}
 .jx-login-dialog :focus-visible{outline:2px solid #3867d6;outline-offset:2px}
