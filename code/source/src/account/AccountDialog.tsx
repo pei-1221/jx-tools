@@ -54,7 +54,7 @@ export function AccountDialog({ mode, user, close, change }: Props) {
         {tab === 'code' && (recover || error.includes('三台')) && <label className="jx-option"><input type="checkbox" checked={recover} onChange={e => setRecover(e.target.checked)} />退出其他设备后登录</label>}
         {notice && <p role="status">{notice}</p>}
         <div className="jx-login-submit">
-          <button className="jx-primary-login" type="submit" disabled={!valid}>{tab === 'reset' ? '重置密码' : user ? '保存并切换' : '登录'}</button>
+          <button className="jx-primary-login" data-action={!user && tab !== 'reset' ? 'login' : undefined} type="submit" disabled={!valid}>{tab === 'reset' ? '重置密码' : user ? '保存并切换' : '登录'}</button>
           <button className="jx-guest-link" type="button" disabled={busy} onClick={() => tab === 'reset' ? choose('password') : close()}>{tab === 'reset' ? '返回登录' : user ? '取消' : '继续以游客使用'}</button>
         </div>
       </form>}
