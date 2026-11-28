@@ -19,6 +19,34 @@ export function templateRoster(input: Roster | ShiftGroup[]): Roster {
   return { groups: data.groups.map(g => ({ ...g, rules: { ...g.rules, workDates: [], restDates: [] } })), adjustments: data.adjustments.filter(a => a.period === 'week') }
 }
 
+/** 修改全局规则时，同步全体班次及其他班次中原本继承全局的字段。 */
+export function syncGlobalSchedule(workspace: AttendanceWorkspace, rules: Rules): AttendanceWorkspace {
+  if (!workspace.roster) return { ...workspace, rules }
+  const previous = workspace.rules
+  const defaultLunch = { enabled: false, start: '12:00', end: '14:00' }
+  const groups = workspace.roster.plan.groups.map(group => {
+    function inherit<T>(local: T, before: T, after: T): T {
+      const original = JSON.stringify(before)
+      return JSON.stringify(after) !== original && (group.by === 'all' || JSON.stringify(local) === original) ? after : local
+    }
+    const updated = { ...group.rules }
+    function updateField<K extends keyof Rules>(key: K) {
+      updated[key] = inherit(updated[key], previous[key], rules[key])
+    }
+    for (const key of ['mode','noonFrom','noonTo','gapMinutes','graceMinutes','lateMode','earlyMode','restWeekdays','workDates','restDates'] as const) updateField(key)
+    updated.points = updated.points.map((point, index) => {
+      const old = previous.points[index], next = rules.points[index]
+      return { scheduled: inherit(point.scheduled,old.scheduled,next.scheduled), from: inherit(point.from,old.from,next.from), to: inherit(point.to,old.to,next.to) }
+    }) as Rules['points']
+    if (JSON.stringify(previous.lunch) !== JSON.stringify(rules.lunch)) {
+      const old = previous.lunch ?? defaultLunch, local = updated.lunch ?? defaultLunch, next = rules.lunch ?? defaultLunch
+      updated.lunch = { enabled: inherit(local.enabled,old.enabled,next.enabled), start: inherit(local.start,old.start,next.start), end: inherit(local.end,old.end,next.end) }
+    }
+    return { ...group, rules: updated }
+  })
+  return { ...workspace, rules, roster: { ...workspace.roster, plan: { ...workspace.roster.plan, groups } } }
+}
+
 /** 校验从工作区备份或已保存模板读取的排班结构，具体取卡窗口在匹配日期后校验。 */
 export function validateRoster(data: Roster) {
   if (!data || !Array.isArray(data.groups) || !Array.isArray(data.adjustments)) throw Error('排班规则格式无效。')

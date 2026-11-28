@@ -301,7 +301,7 @@ export function AttendanceReuse({ onSaveCurrent, inspect, closeInspector, source
     onSaveCurrent?.(w)
     setPlan(next);setName(key);setError('')
   }
-  const conflict=!inspect&&!preview&&user&&workspace.roster&&source.employees.some(e=>days.some(d=>resolveSchedule(workspace,e,d).issue))
+  const conflict=useMemo(()=>!inspect&&!preview&&user&&workspace.roster&&source.employees.some(e=>days.some(d=>resolveSchedule(workspace,e,d).issue)),[inspect,preview,user,workspace,source.employees,days])
   return <section className={inspect||preview?'card roster ar-page':'ar-page'}>
     {!inspect&&!preview&&<ScheduleSettings rows={cardRows(current)} plan={current} month={month} saved={saved}
       active={workspace.roster?.name??''} disabled={disabled||busy} login={user?undefined:login} add={()=>startEdit(all,'date','')}
