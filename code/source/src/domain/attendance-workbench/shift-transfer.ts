@@ -210,15 +210,70 @@ export function rulesForParts(base:Rules,rawParts:TransferPart[],date:string):Ru
   }
   return {...r,mode:lunch?base.mode:'two',points,noonFrom,noonTo,gapMinutes:Math.min(r.gapMinutes,Math.max(1,Math.floor((seconds(noonTo)-seconds(noonFrom))/60))),lunch:lunch?{enabled:true,start:points[1].scheduled,end:points[2].scheduled}:undefined,transferParts:parts}
 }
-export function adjustedDay<T extends TransferSchedule>(day:T,list:ShiftTransfer[]|undefined,id:string,date:string):T{
-  if(day.issue||!list?.some(r=>(r.from===date||r.to===date)&&r.members.some(m=>m.id===id)))return day
-  try{
-    const parts=transferPartsOnDate(scheduledParts(day),list,id,date)
-    const originalBands=scheduledParts({...day,rest:false})
-    const rules=rulesForParts(day.rules,parts,date)
-    rules.transferRest=cut(originalBands,parts).map(p=>p.span)
-    return {...day,segments:undefined,rules,rest:!parts.length,scheduledRest:!parts.length,reason:'临时调班',basis:'临时调班'}
-  }catch(e){return {...day,issue:e instanceof Error?e.message:'调班冲突'}}
+/** 指定时段调班保留选定的时间范围及其出勤份额。 */
+function applyTimedMoves<T extends TransferSchedule>(day: T, moves: ShiftTransfer[], id: string, date: string): T {
+  const parts = transferPartsOnDate(scheduledParts(day), moves, id, date)
+  const rules = rulesForParts(day.rules, parts, date)
+  const originalBands = scheduledParts({ ...day, rest: false })
+  rules.transferRest = cut(originalBands, parts).map(p => p.span)
+  return { ...day, segments: undefined, rules, rest: !parts.length, scheduledRest: !parts.length, reason: '临时调班', basis: '临时调班' }
+}
+
+/** 整班记录只指定人员和日期。按保存顺序取调出日当时生效的完整班次，兼容历史记录。 */
+export function adjustedDay<T extends TransferSchedule>(
+  day: T, list: ShiftTransfer[] | undefined, id: string, date: string, baseOn: (date: string) => T,
+): T {
+  if (day.issue || !list?.length) return day
+  const relevantDates = new Set([date])
+  const moves: ShiftTransfer[] = []
+  for (let i = list.length - 1; i >= 0; i--) {
+    const move = list[i]
+    if (!relevantDates.has(move.from) && !relevantDates.has(move.to)) continue
+    if (!move.members.some(member => member.id === id)) continue
+    moves.push(move)
+    if (move.whole) {
+      relevantDates.add(move.from)
+      relevantDates.add(move.to)
+    }
+  }
+  if (!moves.length) return day
+  moves.reverse()
+  try {
+    if (moves.every(move => !move.whole)) return applyTimedMoves(day, moves, id, date)
+    const schedules = new Map<string, T>([[date, day]])
+    const pending = new Map<string, ShiftTransfer[]>()
+    // 整班以前的指定时段先一起结算，保留原有冲突检查及多时段规则。
+    function read(key: string): T {
+      let result = schedules.get(key) ?? baseOn(key)
+      if (result.issue) throw Error(result.issue)
+      const timed = pending.get(key)
+      if (timed?.length) {
+        result = applyTimedMoves(result, timed, id, key)
+        pending.delete(key)
+      }
+      schedules.set(key, result)
+      return result
+    }
+    for (const move of moves) {
+      if (!move.whole) {
+        for (const key of [move.from, move.to]) {
+          if (relevantDates.has(key)) pending.set(key, [...pending.get(key) ?? [], move])
+        }
+        continue
+      }
+      const source = read(move.from), target = read(move.to)
+      if (!scheduledParts(source).length) throw Error(move.from + ' 没有可调出的班次。')
+      if (scheduledParts(target).length) throw Error(move.to + ' 已有排班，请重新核对整班调入日期。')
+      schedules.set(move.from, { ...source, segments: undefined, rest: true, scheduledRest: true,
+        reason: '临时调班', basis: '临时调班',
+        rules: { ...setCalendarDate(source.rules, move.from, true), transferParts: undefined, transferRest: undefined } })
+      schedules.set(move.to, { ...source, rest: false, scheduledRest: false, reason: '临时调班', basis: '临时调班',
+        rules: setCalendarDate(source.rules, move.to, false) })
+    }
+    return read(date)
+  } catch (error) {
+    return { ...day, issue: error instanceof Error ? error.message : '调班冲突' }
+  }
 }
 
 /** 按原班段的天数份额汇总，以免两个半天各算成一个工作日。沿用核对、假别和缺卡分类。 */

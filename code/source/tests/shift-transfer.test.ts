@@ -145,3 +145,28 @@ void test('相邻调入时段合并取卡，不要求在连续出勤的中间重
   assert.equal(pair[1].pending,false);assert.equal(pair[1].workedSeconds,6*3600)
   assert.equal(reports.hourMetrics.rows[0].expected,182);assert.equal(reports.dayMetrics.rows[0].expected,26)
 })
+
+void test('恢复旧整班记录后按当前规则调动，明细、天数和工时沿用相同班次', () => {
+  const {w, source} = fixture({whole:true}, [9], [9,12,14,18])
+  const scenarios = [
+    {mode:'four', lunch:false, hours:7, labels:['上午','下午']},
+    {mode:'two', lunch:true, hours:8, labels:['全天']},
+    {mode:'two', lunch:false, hours:9, labels:['全天']},
+  ] as const
+  for (const scenario of scenarios) {
+    const restored: AttendanceWorkspace = JSON.parse(JSON.stringify(w))
+    const rules = {...restored.rules, mode:scenario.mode, lunch:{enabled:scenario.lunch,start:'12:00',end:'13:00'}}
+    restored.rules = rules
+    restored.roster!.plan.groups[0].rules = rules
+    const days = calculateWorkbench(source, '2026-10', restored)
+    const out = days.find(day => day.date === from)!
+    const incoming = days.find(day => day.date === to)!
+    assert.deepEqual([out.expectedSeconds,out.workedSeconds], [0,0])
+    assert.ok(out.pending)
+    assert.deepEqual([incoming.expectedSeconds,incoming.workedSeconds], [scenario.hours * 3600,scenario.hours * 3600])
+    const report = makeAttendanceReports(source,days,'2026-10',restored)
+    assert.deepEqual(report.monthlyRows.filter(row => row[0] === employee.id).map(row => row[3]), scenario.labels)
+    assert.equal(report.dayMetrics.rows[0].expected, 26)
+    assert.equal(report.hourMetrics.rows[0].expected, 26 * scenario.hours)
+  }
+})

@@ -17,6 +17,7 @@ type FieldsProps = {
   scopes: Scope[]
   initialDates?: string[]
   original?: ShiftTransfer
+  copyFrom?: ShiftTransfer
   submitRef: RefObject<(() => Roster) | null>
   onReady: (ready: boolean) => void
 }
@@ -57,16 +58,17 @@ function foldedTiming(group: TransferGroupForm) {
 }
 
 /** 一个保存单元对应一对日期，两个日期和多个时段同时更新。 */
-export function ShiftTransferFields({workspace, plan, days, employees, scopes, original, initialDates = [], submitRef, onReady}: FieldsProps) {
+export function ShiftTransferFields({workspace, plan, days, employees, scopes, original, copyFrom, initialDates = [], submitRef, onReady}: FieldsProps) {
   const fieldId = useId()
   const seq = useRef(1)
   const panel = useRef<HTMLDivElement>(null)
   const requestedFocus = useRef<string | null>(null)
   const [datePool] = useState(() => initialDates.filter(d => days.includes(d)))
   const [groups, setGroups] = useState<Draft[]>(() => {
-    if (!original) return [newGroup(0, datePool.length === 1 ? datePool[0] : '')]
-    const bands = getTransferBands(original)
-    return [{key: 0, from: original.from, to: original.to, whole: original.whole, bands: bands.length ? bands : [emptyBand()]}]
+    const seed = original ?? copyFrom
+    if (!seed) return [newGroup(0, datePool.length === 1 ? datePool[0] : '')]
+    const bands = getTransferBands(seed)
+    return [{key: 0, from: seed.from, to: seed.to, whole: seed.whole, bands: bands.length ? bands : [emptyBand()]}]
   })
   const [expanded, setExpanded] = useState(0)
   const selected = employees.filter(e => scopes.some(s =>
@@ -230,13 +232,13 @@ export function ShiftTransferFields({workspace, plan, days, employees, scopes, o
 }
 
 /** 保存后的每组可分别撤销或重开编辑，兼容旧项目仅有一个时段的记录。 */
-export function TransferRows({list, employees, edit, remove}: {list: ShiftTransfer[]; employees: Employee[]; edit: (r: ShiftTransfer) => void; remove: (r: ShiftTransfer) => void}) {
+export function TransferRows({list, employees, edit, remove, copy, disabled}: {copy?: (r: ShiftTransfer) => void; disabled?: boolean; list: ShiftTransfer[]; employees: Employee[]; edit: (r: ShiftTransfer) => void; remove: (r: ShiftTransfer) => void}) {
   return list.length ? <ul className="st-rule-list">{list.map(r => {
     const bands = getTransferBands(r)
     return <li key={r.id}>
       <span><b>{r.members.map(m => employees.find(e => e.id === m.id)?.name || m.id).join('、')}</b><small>临时调班</small></span>
       <span>{r.from} {r.whole ? '整班' : timesText(bands, false)}<br/>调至 {r.to} {r.whole ? '整班' : timesText(bands, true)}</span>
-      <span><button type="button" className="text" onClick={() => edit(r)}>编辑</button><button type="button" className="text" onClick={() => remove(r)}>撤销</button></span>
+      <span className={copy ? 'current-rule-actions' : undefined}>{copy && <button type="button" className="text" disabled={disabled} onClick={() => copy(r)}>复制</button>}<button type="button" className="text" disabled={disabled} onClick={() => edit(r)}>编辑</button><button type="button" className="text" disabled={disabled} onClick={() => remove(r)}>{copy ? '删除' : '撤销'}</button></span>
     </li>
   })}</ul> : null
 }
