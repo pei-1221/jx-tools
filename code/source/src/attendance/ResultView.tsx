@@ -131,7 +131,7 @@ export function ResultView({
             : '两次打卡按全天班次展示，不拆分虚构的上下午工时。'
           : '每行是一位员工的月度工时，点击“查看明细”核对逐日工时与原始打卡。'}
         筛选仅影响查看，导出包含本月全部员工。
-        {tab === 'monthly' && (
+        {tab === 'monthly' && results.some(day => day.pending) && (
           <span className="pending-review-guide">
             <PendingReviewIcon /> 需核对
           </span>

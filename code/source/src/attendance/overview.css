@@ -100,3 +100,10 @@
   .review-metrics > .review-metric-danger { flex-wrap: wrap; }
   .review-summary-actions { margin-inline-start: 0; }
 }
+
+.review-metrics > [data-review-cleared] > svg {
+  visibility: hidden;
+}
+.review-metrics > [data-review-cleared] strong {
+  color: inherit;
+}
