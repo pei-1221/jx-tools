@@ -43,7 +43,11 @@ export function AttendanceSummary({
   return (
     <div className="review-metrics">
       {items.map(/* 按摘要定义逐项显示当前考勤指标。 */ (item) => (
-        <div key={item.label} className={'tone' in item ? item.tone : ''}>
+        <div
+          key={item.label}
+          className={'tone' in item ? item.tone : ''}
+          data-review-cleared={item.label === '待核对' && item.value === 0 ? '' : undefined}
+        >
           <ReviewIcon name={item.icon} />
           <section>
             <span>{item.label}</span>
