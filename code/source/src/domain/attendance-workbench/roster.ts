@@ -48,7 +48,7 @@ export function scopeText(scope: Scope) {
 /** 按员工日期合并规则。逐个字段继承，低优先级不确定的时间只在仍会影响结果时阻止计算。 */
 export function resolveSchedule(w: AttendanceWorkspace, person: Employee, date: string): Schedule {
   const day = resolveBaseSchedule(w, person, date)
-  return adjustedDay(day, w.roster?.plan.transfers, person.id, date)
+  return adjustedDay(day, w.roster?.plan.transfers, person.id, date, other => resolveBaseSchedule(w, person, other))
 }
 function resolveBaseSchedule(w: AttendanceWorkspace, person: Employee, date: string): Schedule {
   const plan = w.roster?.plan

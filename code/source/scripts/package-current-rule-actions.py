@@ -1,6 +1,7 @@
 """在已确认的列宽验收包中更新“当前考勤规则”的操作列。"""
 import argparse
 import hashlib
+import subprocess
 from pathlib import Path
 from zipfile import ZipFile
 from copy import copy
@@ -69,7 +70,24 @@ def update(js):
     ]
     for before, after in edits:
         js = once(js, before, after)
-    return js
+    # 原验收包有独立编译入口；从仓库同一份 TypeScript 生成整班计算，避免两套口径。
+    source = Path(__file__).resolve().parents[1] / 'src/domain/attendance-workbench/shift-transfer.ts'
+    code = source.read_text(encoding='utf-8')
+    start = code.index('function applyTimedMoves')
+    stop = code.index('/** 按原班段', start)
+    logic = code[start:stop].replace('export function adjustedDay', 'function adjustedDay')
+    compiled = subprocess.run(
+        ['node', '--input-type=module', '-e',
+         'import {stripTypeScriptTypes} from "node:module";'
+         'import {readFileSync} from "node:fs";'
+         'process.stdout.write(stripTypeScriptTypes(readFileSync(0,"utf8")))'],
+        input=logic, text=True, capture_output=True, check=True,
+    ).stdout.replace('setCalendarDate(', 'calendar_ts_1.setCalendarDate(')
+    start = js.index('function adjustedDay(')
+    stop = js.index('function transferDayCounts(', start)
+    js = once(js, js[start:stop], compiled)
+    return once(js, 'jxBaseDay(e,t,n),e.roster?.plan?.transfers,t.id,n)',
+                'jxBaseDay(e,t,n),e.roster?.plan?.transfers,t.id,n,d=>jxBaseDay(e,t,d))')
 
 
 def build(base, output):
