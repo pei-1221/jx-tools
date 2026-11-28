@@ -1,5 +1,5 @@
-import { resolveSchedule, type Adjustment, type Roster, type Scope } from '../domain/attendance-workbench/roster'
-import { getTransferBands, previewTransferGroups, type ShiftTransfer, type TransferBand } from '../domain/attendance-workbench/shift-transfer'
+import { resolveSchedule, type Adjustment, type Roster, type Scope } from '../domain/attendance-workbench/roster.ts'
+import { getTransferBands, previewTransferGroups, type ShiftTransfer, type TransferBand } from '../domain/attendance-workbench/shift-transfer.ts'
 import type { AttendanceWorkspace, Employee } from '../domain/attendance-workbench/types'
 
 export type Single = { kind:'date'; rules:Adjustment[] } | {
@@ -33,10 +33,11 @@ export function prepareEditor(base:Roster,row:Draft,copy:boolean,month:string,cl
   const slot:Adjustment={...(item.kind==='date'?item.rules[0]:{}),...scopes[0],period:'date',when:sourceDates(item)[0]}
   const weekly=base.adjustments.filter(a=>a.period==='week')
   const seeds=item.kind==='date'?item.rules:[]
-  const plan:Roster={groups:base.groups,adjustments:[...weekly,...seeds],transfers:[]}
+  const context=item.kind==='transfer'?(base.transfers??[]):[]
+  const plan:Roster={groups:base.groups,adjustments:item.kind==='transfer'?[...base.adjustments]:[...weekly,...seeds],transfers:[...context]}
   const original:ShiftTransfer|undefined=item.kind==='transfer'?{id:'template-editor',from:dates[0],to:dates[1],whole:item.whole,bands:item.bands,
     start:'',end:'',newStart:'',newEnd:'',members:item.ids.map(id=>({id,out:[],add:[]}))}:undefined
-  if(original&&!copy)plan.transfers=[original]
+  if(original&&!copy)plan.transfers!.push(original)
   return {plan,scopes,slot,dates,original,copy,indices:seeds.map((_,i)=>weekly.length+i),close,
     save(next){
       const replacements:Draft[]=[]
@@ -47,6 +48,7 @@ export function prepareEditor(base:Roster,row:Draft,copy:boolean,month:string,cl
           replacements.push({item:{kind:'date',rules},dates:[date],selected:copy||row.selected})
         }
       }else for(const move of next.transfers??[]){
+        if(context.some(existing=>existing.id===move.id))continue
         const value=transferItem(move)
         if(value.kind==='transfer')replacements.push({item:{...value,from:item.from,to:item.to},dates:[move.from,move.to],selected:copy||row.selected})
       }
@@ -85,7 +87,7 @@ export function materializeSingles(base:Roster,rows:Draft[],month:string,workspa
     if(existing.some(m=>m.from===from&&m.to===to&&m.whole===form.whole&&m.members.length===people.length&&m.members.every(s=>item.ids.includes(s.id))&&JSON.stringify(getTransferBands(m))===JSON.stringify(form.bands)))continue
     const [preview]=previewTransferGroups([form],people,(emp,date)=>resolveSchedule(project,emp,date),month,existing).groups
     if(!preview?.transfer)throw Error(preview?.error||'请核对调班人员、日期和时段。')
-    existing.push({...preview.transfer,id:crypto.randomUUID()})
+    existing.push({...preview.transfer,id:Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16).padStart(8,'0')).join('')})
   }
   return plan
 }

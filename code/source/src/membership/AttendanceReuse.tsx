@@ -37,7 +37,7 @@ export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInsp
   const [preview, setPreview] = useState(false), [dept, setDept] = useState<string | null>(null), [date, setDate] = useState(source.punches[0]?.date ?? month + '-01')
   const [detail, setDetail] = useState<Employee>(), [edit, setEdit] = useState<Edit|undefined>(()=>draftEditor?{...draftEditor.slot,period:'date',start:draftEditor.slot.start??'',end:draftEditor.slot.end??'',rest:!!draftEditor.slot.rest}:undefined), [located, setLocated] = useState<Target>()
   const [issuesOpen, setIssuesOpen] = useState(false), [manage, setManage] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false)
-  const [transferDraft, setTransferDraft] = useState<{ original?: ShiftTransfer; copyFrom?: ShiftTransfer; initialDates: string[] }>(()=>draftEditor?.original?{...(draftEditor.copy?{copyFrom:draftEditor.original}:{original:draftEditor.original}),initialDates:[]}:undefined)
+  const [transferDraft, setTransferDraft] = useState<{ original?: ShiftTransfer; copyFrom?: ShiftTransfer; initialDates: string[] }|undefined>(()=>draftEditor?.original?{...(draftEditor.copy?{copyFrom:draftEditor.original}:{original:draftEditor.original}),initialDates:[]}:undefined)
   const [transferActive, setTransferActive] = useState(!!draftEditor?.original)
   const transfer = transferActive ? transferDraft : undefined
   const transferSubmit = useRef<(() => Roster) | null>(null)
@@ -62,7 +62,7 @@ export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInsp
   const keys = Object.keys(saved), selected = Object.hasOwn(saved, selection) ? selection : keys[0]
   useEffect(() => {
     let live = true
-    if (user) reuseTemplates<Saved>(space, 'attendance').then(v => {
+    if (user && !draftEditor) reuseTemplates<Saved>(space, 'attendance').then(v => {
       if (live) setSaved(v)
     }).catch(() => {
       if (live) setError('读取本机规则失败。')
@@ -70,7 +70,7 @@ export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInsp
     return () => {
       live = false
     }
-  }, [user, space])
+  }, [user, space, draftEditor])
   /** 避免重复保存或连续点击计算。 */
   async function perform(fn: () => Promise<void>) {
     if (lock.current) return
@@ -194,7 +194,10 @@ export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInsp
       throw Error('请选择本月日期。')
     }
     if(draftEditor){
-      const entries=effectiveDates.flatMap(when=>targets.map(scope=>({...scope,period:'date' as const,when,...(rest?{rest:true}:{...(start?{start}:{}),...(end?{end}:{})})})))
+      const seed=draftEditor.slot
+      const unchanged=!!seed.rest===rest && (seed.start??'')===start && (seed.end??'')===end
+      const setting=unchanged?seed:rest?{rest:true}:{...(start?{start}:{}),...(end?{end}:{})}
+      const entries=effectiveDates.flatMap(when=>targets.map(scope=>({...setting,...scope,period:'date' as const,when})))
       draftEditor.save({...current,adjustments:entries});return
     }
     const matches = (row: Scope) => targets.some(scope => sameScope(scope, row))

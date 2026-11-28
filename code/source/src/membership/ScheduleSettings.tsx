@@ -95,7 +95,13 @@ function PlanDialog(p:CardProps & {close:()=>void}){
   function openDraft(i:number,copy:boolean){
     if(!applying||!key)return
     setError('')
-    const session=prepareEditor(p.template(savedItem(key)),applying[i],copy,p.month,()=>setEditor(undefined),rows=>{
+    let base=applyScheduleTemplate(p.template(savedItem(key)),p.plan,p.month)
+    if(applying[i].item.kind==='transfer'){
+      const dates=applying.filter(row=>row.selected&&row.item.kind==='date'&&validDates(row))
+      try{base=materializeSingles(base,dates,p.month,p.workspace,p.employees)}
+      catch(err){setError(err instanceof Error?err.message:'请检查指定日期排班。');return}
+    }
+    const session=prepareEditor(base,applying[i],copy,p.month,()=>setEditor(undefined),rows=>{
       setApplying(old=>old?[...old.slice(0,i+(copy?1:0)),...rows,...old.slice(i+1)]:null)
       setEditor(undefined)
     })
@@ -136,11 +142,11 @@ function PlanDialog(p:CardProps & {close:()=>void}){
     {!!singleItems.length&&<small>含 {singleItems.length} 项单次安排</small>}<small>应用时保留本月的指定日期排班和临时调班。</small></div></div>:<p className="jx-sc-empty">暂无已保存方案，可将本月的常规班次和每周规则保存为方案。</p>}
     {error&&<p role="alert">{error}</p>}
     <div className="jx-sc-footer">{saving?<><button type="button" className="secondary" onClick={()=>{setSaving(false);setError('')}}>返回</button>
-    <button type="button" className="primary" disabled={(!update&&!draft.trim())||included?.length===0} onClick={()=>void run(async()=>{
+    <button type="button" className="primary" disabled={!update&&!draft.trim()} onClick={()=>void run(async()=>{
       const n=update?p.active:draft.trim()
       if(!n||!update&&Object.hasOwn(p.saved,n))throw Error('请填写尚未使用的方案名称。')
       const value:SavedPlan=p.template(p.plan)
-      if(included)value.singles=monthly.filter(r=>included.includes(r.key)).map(r=>r.single!)
+      if(included?.length)value.singles=monthly.filter(r=>included.includes(r.key)).map(r=>r.single!)
       await p.store(n,value,update?p.saved[n]:undefined);select(n);setSaving(false)
     })}>保存方案</button></>:applying?<><button type="button" className="secondary" onClick={()=>{setApplying(null);setError('')}}>返回</button>
     <button className="primary" type="button" disabled={applying.some(r=>r.selected&&!validDates(r))} onClick={()=>void run(async()=>{

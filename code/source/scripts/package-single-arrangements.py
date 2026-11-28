@@ -31,7 +31,7 @@ process.stdout.write(ts.transpileModule(fs.readFileSync(process.argv[1],'utf8'),
 
 def patch(js):
     start, end = js.index('const jxScheduleUI='),js.index('function qy({source:')
-    modules="""const jxSingles=(()=>{const exports={},require=k=>k.endsWith('/roster')?{resolveSchedule:Ms}:JxTransfers;
+    modules="""const jxSingles=(()=>{const exports={},require=k=>k.endsWith('/roster.ts')?{resolveSchedule:Ms}:JxTransfers;
 """+compile_module('single-arrangements.ts')+"""\nreturn exports})();
 const jxScheduleUI=(()=>{const exports={},require=k=>k==='react'?f:jxSingles;
 """+compile_module('ScheduleSettings.tsx')+'\nreturn exports})();\n'
@@ -48,7 +48,13 @@ const jxScheduleUI=(()=>{const exports={},require=k=>k==='react'?f:jxSingles;
         name,canUpdate:false,onSave:session.save,close:session.close})),
       """+anchor)
     old='点“排班方案”后选择“保存本月规则”，可另存为新方案，或更新正在使用的方案。方案只保存常规班次和每周规则。下个月选择已保存的方案并点“应用到本月”。指定日期排班、临时调班只在所属月份生效。核对无误后点“确认规则，开始核对”。'
-    js=once(js,old,'点“排班方案”→“保存本月规则”。要带上指定日期和调班，勾选“同时保存本月单次安排”，再取消不需要的项目。下月选择方案，点“应用到本月”，手动选择日期。可复制、编辑或删除本次安排，最后点“应用到本月”。')
+    articles = [('打开排班方案', '在“考勤排班设置”点“排班方案”。选择“保存本月规则”可另存方案，或更新当前使用的方案。', 'roster-group-plans'), ('保存本月单次安排', '勾选“同时保存本月单次安排”会选中全部指定日期排班和临时调班。逐条取消不需要的安排，再点“保存方案”。', 'roster-save-singles'), ('跨月选日期并应用', '在新月份选择方案，点“应用到本月”。为选中的指定日期排班选择生效日期，为调班选择调出和调入日期。可复制、编辑、删除本次安排，最后点“应用到本月”。', 'roster-apply-singles')]
+    anchor='"../attendance/help-shots/roster-preview.png":al'
+    for _, _, shot in articles[1:]:
+        data = base64.b64encode((ROOT/'src/attendance/help-shots'/(shot+'.png')).read_bytes()).decode()
+        js=once(js,anchor,'"../attendance/help-shots/'+shot+'.png":"data:image/png;base64,'+data+'",'+anchor)
+    steps=','.join('{title:`'+title+'`,text:`'+text+'`,shot:`'+shot+'`}' for title,text,shot in articles)
+    js=once(js,'{title:`保存规则并进入核对`,text:`'+old+'`,shot:`roster-group-plans`}',steps)
     return js
 
 
