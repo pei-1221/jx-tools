@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import {sourceForVersion} from '../domain/project'
 import {dataTask} from '../workers/client'
 import {activeGuest, partitionGuest} from './guest-project'
 import { continueGuest, clearClosedProject, currentSpace, initialGuest, sameSpace, switchSpace, type ProjectSpace } from '../domain/local-project'
@@ -167,8 +168,10 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
     })
   }
   if (!active) return <main className="jx-account-locked" role="status">{message || '正在打开工作台…'}{message && <button onClick={() => void enter(true)}>重新打开工作台</button>}</main>
+  const guest=intent.current
+  const continuingFile=guest ? sourceForVersion(guest.project,guest.project.modules[guest.tool].inputId).fileName : undefined
   return <AccountContext.Provider key={active.viewKey??active.space.generation} value={{ ...active,change,loginToContinue,login:openLogin,logout:() => setModal('logout') }}>
     {children}
-    {modal && <AccountDialog mode={modal} user={active.user} change={change} close={() => {finishLogin();setModal(null)}} />}
+    {modal && <AccountDialog continuingFile={continuingFile} mode={modal} user={active.user} change={change} close={() => {finishLogin();setModal(null)}} />}
   </AccountContext.Provider>
 }

@@ -23,9 +23,11 @@ def patch(js):
     data+='const jxGuest='+module('account/guest-project.ts',"""'../domain/project.ts':{defaultAttendance:Ca,sourceForVersion:Ta},'../domain/local-project.ts':{sameSpace:Js}""")+';'
     data+='const jxKept='+module('project-ui/KeptProjects.tsx',"""'react':f,'react/jsx-runtime':U,'../domain/local-project':jxContinuedStore""")+';'
     data+='const jxGuestSave='+module('membership/guest-save.ts',"""'../domain/local-project':{reuseTemplates:ic}""")+';'
-    boundary=module('account/AccountBoundary.tsx',"""'react':f,'react/jsx-runtime':U,'../workers/client':{dataTask:(op,args)=>kS(args.project)},'./guest-project':jxGuest,'../domain/local-project':{...jxContinuedStore,clearClosedProject:ec,currentSpace:Qs,sameSpace:Js,initialGuest:Ks,switchSpace:$s},'./client':{accountApi:Tn,accountsEnabled:wn,AccountRequestError:V},'./context':{AccountContext:Sn},'./AccountDialog':{AccountDialog:ac}""")
+    boundary=module('account/AccountBoundary.tsx',"""'react':f,'react/jsx-runtime':U,'../domain/project':{sourceForVersion:Ta},'../workers/client':{dataTask:(op,args)=>kS(args.project)},'./guest-project':jxGuest,'../domain/local-project':{...jxContinuedStore,clearClosedProject:ec,currentSpace:Qs,sameSpace:Js,initialGuest:Ks,switchSpace:$s},'./client':{accountApi:Tn,accountsEnabled:wn,AccountRequestError:V},'./context':{AccountContext:Sn},'./AccountDialog':{AccountDialog:ac}""")
     a,b=js.index('var oc=`jx-confirmed-closed-project`'),js.index('var lc=l(xn(),1);')
     js=js[:a]+data+'const cc='+boundary+'.AccountBoundary;\n'+js[b:]
+    js=once(js,'function ac({ mode, user, close, change })', 'function ac({ mode, user, close, change, continuingFile })')
+    js=once(js,'void run(submit); }, children: [tab', '''void run(submit); }, children: [continuingFile && tab!=='reset' && _jsx("small",{children:"登录后将在此账号的本机工作区继续处理「"+continuingFile+"」。"}),tab''')
     js=once(js,'i.delete(Xs(e)),i.delete([`reuse`,e.owner])','i.delete(jxContinuedStore.archiveRange(e.owner)),i.delete(Xs(e)),i.delete([`reuse`,e.owner])')
     js=once(js,'t.delete(Xs({owner:e,generation:``})),t.delete([`reuse`,e])','t.delete(jxContinuedStore.archiveRange(e)),t.delete(Xs({owner:e,generation:``})),t.delete([`reuse`,e])')
     js=once(js,'let t=!0;return rc(kS,e).then(e=>{t&&(_.current=e,o(e),i(!0))}', 'let t=!0,baseline=_.current;return rc(kS,e).then(e=>{if(t){if(_.current===baseline){_.current=e;o(e)}i(!0)}}')
