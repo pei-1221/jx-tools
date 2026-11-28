@@ -13,10 +13,11 @@ import { monthDates } from '../domain/attendance-workbench/time'
 import { priorityText, resolveSchedule, scopeText, templateRoster, weekdays } from '../domain/attendance-workbench/roster'
 import type { Roster, Schedule, Scope, ShiftGroup } from '../domain/attendance-workbench/roster'
 import './attendance-reuse.css'
+import './current-rule-actions.css'
 
 type Saved = Roster | ShiftGroup[]
 type Target = { employee: Employee; date: string; schedule: Schedule }
-type Edit = Scope & { period: 'regular' | 'week' | 'date'; when: string; start: string; end: string; rest: boolean; index?: number; replace?: number[] }
+type Edit = Scope & { period: 'regular' | 'week' | 'date'; when: string; start: string; end: string; rest: boolean; index?: number; replace?: number[]; copyIndex?: number }
 type Props = { inspect?: boolean; closeInspector?: () => void; source: AttendanceSource; workspace: AttendanceWorkspace; month: string; disabled: boolean; onApply: (w: AttendanceWorkspace) => Promise<void>; onPreview: (v: boolean) => void }
 const all: Scope = { by: 'all', value: '' }
 /** 显示员工当天的最终班次及生效依据。 */
@@ -33,7 +34,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
   const [preview, setPreview] = useState(!!workspace.roster), [dept, setDept] = useState<string | null>(null), [date, setDate] = useState(source.punches[0]?.date ?? month + '-01')
   const [detail, setDetail] = useState<Employee>(), [edit, setEdit] = useState<Edit>(), [located, setLocated] = useState<Target>()
   const [issuesOpen, setIssuesOpen] = useState(false), [manage, setManage] = useState(false), [error, setError] = useState(''), [message, setMessage] = useState(''), [busy, setBusy] = useState(false)
-  const [transferDraft, setTransferDraft] = useState<{ original?: ShiftTransfer; initialDates: string[] }>()
+  const [transferDraft, setTransferDraft] = useState<{ original?: ShiftTransfer; copyFrom?: ShiftTransfer; initialDates: string[] }>()
   const [transferActive, setTransferActive] = useState(false)
   const transfer = transferActive ? transferDraft : undefined
   const transferSubmit = useRef<(() => Roster) | null>(null)
@@ -143,11 +144,27 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
     setError('')
   }
   /** 已保存调班和新增调班使用相同的编辑器，恢复当时选中的员工。 */
-  function openTransfer(original: ShiftTransfer) {
+  function openTransfer(original: ShiftTransfer, copy = false) {
     startEdit(all, 'date', original.from)
     setScopes(original.members.map(member => ({ by: 'employee', value: member.id })))
-    setTransferDraft({ original, initialDates: [original.from] })
+    setTransferDraft({ ...(copy ? {copyFrom: original} : {original}), initialDates: [original.from] })
     setTransferActive(true)
+  }
+  /** 沿用既有编辑表单，只在用户保存后新增规则。 */
+  function copyRule(period: Edit['period'], index: number) {
+    const row = period === 'regular' ? current.groups[index] : current.adjustments[index]
+    startEdit(row, period, 'when' in row ? row.when : '')
+    setScopes([{by:row.by, value:row.value}])
+    setEdit({...row, period, when:'when' in row ? row.when : '', copyIndex:index,
+      start:'rules' in row ? row.rules.points[0].scheduled : row.start ?? '',
+      end:'rules' in row ? row.rules.points[3].scheduled : row.end ?? '',
+      rest:'rest' in row && !!row.rest})
+  }
+  async function deleteRule(period: Edit['period'], index: number) {
+    if (!await confirmAttendanceAction('确认删除这条规则？', '删除规则', '确认删除')) return
+    const next = period === 'regular' ? {...current, groups:current.groups.filter((_, i) => i !== index)}
+      : {...current, adjustments:current.adjustments.filter((_, i) => i !== index)}
+    await saveTransfer(next)
   }
   function locate(t: Target) {
     resetTransfer()
@@ -183,6 +200,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
     const matches = (row: Scope) => targets.some(scope => sameScope(scope, row))
     const existing = period === 'regular' ? current.groups.filter(matches) : current.adjustments.filter(row =>
       matches(row) && row.period === period && effectiveDates.includes(row.when))
+    if (edit.copyIndex !== undefined && existing.length) throw Error('这个范围和生效时间已有规则，请调整副本后再保存。')
     if (bulk && existing.length) {
       const labels = existing.map(row => scopeText(row) + ('period' in row && row.period === 'date' ? ' · '+row.when : ''))
       if (!await confirmAttendanceAction(labels.join('、')+' 已有安排。采用新安排？','替换已有安排','替换安排')) return
@@ -190,8 +208,9 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
     if (period === 'regular') {
       const removed = replace ?? (index === undefined ? [] : [index])
       const groups = targets.map(scope=>{
-        const base=(index===undefined?current.groups.find(g=>sameScope(g,scope)):current.groups[index])?.rules ?? workspace.rules
-        return {...scope,rules:{...base, points:base.points.map((p,i)=>({...p,scheduled:(i===0?start:i===3?end:'')||p.scheduled})) as typeof base.points,workDates:[],restDates:[]}}
+        const originalIndex = edit.copyIndex ?? index
+        const base=(originalIndex===undefined?current.groups.find(g=>sameScope(g,scope)):current.groups[originalIndex])?.rules ?? workspace.rules
+        return {...(originalIndex === undefined ? {} : current.groups[originalIndex]),...scope,rules:{...base, points:base.points.map((p,i)=>({...p,scheduled:(i===0?start:i===3?end:'')||p.scheduled})) as typeof base.points,workDates:[],restDates:[]}}
       })
       next.groups=[...current.groups.filter((row,i)=>!removed.includes(i)&&!(bulk&&matches(row))),...groups]
     } else {
@@ -220,7 +239,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
     if(!inspect)showPreview(true)
   }
   async function undoTransfer(row:ShiftTransfer) {
-    if(await confirmAttendanceAction('撤销后，两个日期的排班一起恢复。','撤销临时调班','确认撤销')){
+    if(await confirmAttendanceAction(inspect ? '删除后，调出日与调入日的排班一起恢复。' : '撤销后，两个日期的排班一起恢复。',inspect ? '删除临时调班' : '撤销临时调班',inspect ? '确认删除' : '确认撤销')){
       const next={...current,transfers:current.transfers?.filter(r=>r.id!==row.id)}
       const affectedIds = new Set(row.members.map(member => member.id))
       const project = { ...workspace, roster: { name, plan: next } }
@@ -236,19 +255,23 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
   function listRows() {
     return <><ul className="roster-rules">{[...current.groups.map((g, i) => ({ label: scopeText(g) + ' · 常规工作日', time: g.rules.points[0].scheduled + '–' + g.rules.points[3].scheduled, i, period: 'regular' as const })), ...current.adjustments.map((a, i) => ({ label: scopeText(a) + ' · ' + (a.period === 'week' ? '每' + weekdays[Number(a.when)] : a.when), time: a.rest ? '全天排休' : (a.start || '沿用') + '–' + (a.end || '沿用'), i, period: a.period }))].map(row => <li key={row.period + row.i}>
       <span>{row.label} {row.time}</span>
-      <button className="secondary" onClick={() => {
+      {inspect ? <span className="current-rule-actions">
+        <button type="button" className="text" disabled={busy || disabled} onClick={() => copyRule(row.period, row.i)}>复制</button>
+        <button type="button" className="text" disabled={busy || disabled} onClick={() => {setLocated(undefined); openRow(row.period, row.i)}}>编辑</button>
+        <button type="button" className="text" disabled={busy || disabled} onClick={() => void perform(() => deleteRule(row.period, row.i))}>删除</button>
+      </span> : <><button className="secondary" onClick={() => {
         const slot = row.period==='regular'?{...current.groups[row.i],period:row.period,when:''}:current.adjustments[row.i]
         setHoursRow({slot,index:row.i})
       }}>工时预览</button>
       <button className="secondary" onClick={() => {
         setLocated(undefined)
         openRow(row.period, row.i)
-      }}>编辑</button>
+      }}>编辑</button></>}
       {!inspect && <button className="secondary" onClick={() => {
         setPlan(row.period === 'regular' ? { ...current, groups: current.groups.filter((_, i) => i !== row.i) } : { ...current, adjustments: current.adjustments.filter((_, i) => i !== row.i) })
         setLocated(undefined)
       }}>移除</button>}
-    </li>)}</ul><TransferRows list={current.transfers||[]} employees={source.employees} edit={openTransfer} remove={r=>void perform(()=>undoTransfer(r))}/></>
+    </li>)}</ul><TransferRows list={current.transfers||[]} employees={source.employees} copy={inspect ? r => openTransfer(r,true) : undefined} disabled={inspect && (busy || disabled)} edit={openTransfer} remove={r=>void perform(()=>undoTransfer(r))}/></>
   }
   /** 切回常规排班时隐藏调班字段，结束本次编辑才释放多组草稿。 */
   function changeArrangement(arrangement: Edit['period'] | 'transfer') {
@@ -416,7 +439,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
 
     {hoursRow && <RuleHoursPreview {...hoursRow} plan={current} workspace={workspace} employees={source.employees} dates={days} close={()=>setHoursRow(undefined)}/>}
     {edit && <Sheet className={transfer ? 'roster-editor-dialog st-transfer-editor' : 'roster-editor-dialog'}
-      title={located ? '定位并修改' : transfer?.original || edit.index !== undefined ? '编辑考勤规则' : '增加考勤规则'}
+      title={located ? '定位并修改' : edit.copyIndex !== undefined || transfer?.copyFrom ? '复制考勤规则' : transfer?.original || edit.index !== undefined ? '编辑考勤规则' : '增加考勤规则'}
       busy={busy} close={closeEditor}>
       <p className="editor-name">规则名称 <strong>{name || '当前考勤规则'}</strong></p>
       <form className="editor-fields" onSubmit={e => {
@@ -440,7 +463,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
         {showPicker ? <RuleScopePicker {...scopeProps} /> : <label>适用范围<input readOnly value={scopeText(edit)} /></label>}
 
         <label>安排方式
-          <select disabled={edit.index !== undefined || !!located || !!transfer?.original} value={transfer ? 'transfer' : edit.period}
+          <select disabled={edit.index !== undefined || edit.copyIndex !== undefined || !!located || !!transfer?.original || !!transfer?.copyFrom} value={transfer ? 'transfer' : edit.period}
             onChange={e => changeArrangement(e.target.value as Edit['period'] | 'transfer')}>
             <option value="regular">常规工作日</option>
             <option value="week">每周重复</option>
@@ -487,7 +510,7 @@ export function AttendanceReuse({ inspect, closeInspector, source, workspace, mo
         </div>
         {transferDraft && <fieldset hidden={!transfer} disabled={!transfer || busy} style={{display: transfer ? 'contents' : 'none'}}>
           <ShiftTransferFields workspace={workspace} plan={current} days={days} employees={source.employees}
-            scopes={scopes} initialDates={transferDraft.initialDates} original={transferDraft.original} submitRef={transferSubmit} onReady={setTransferReady}/>
+            scopes={scopes} initialDates={transferDraft.initialDates} original={transferDraft.original} copyFrom={transferDraft.copyFrom} submitRef={transferSubmit} onReady={setTransferReady}/>
         </fieldset>}
         {!transfer && <>
         {!edit.rest && <div className="shift-times">

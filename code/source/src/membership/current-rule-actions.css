@@ -1,0 +1,20 @@
+/* 只对当前规则窗口中的三按钮操作列生效。 */
+.roster-list-dialog .current-rule-actions,
+.roster-list-dialog .rule-ops.current-rule-actions,
+.roster-list-dialog .st-rule-list li > .current-rule-actions {
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.roster-list-dialog .current-rule-actions > button.text {
+  flex: 0 0 auto;
+  padding: 4px 1px;
+  white-space: nowrap;
+}
+@media (max-width: 540px) {
+  .roster-list-dialog .current-rule-actions,
+  .roster-list-dialog .rule-ops.current-rule-actions,
+  .roster-list-dialog .st-rule-list li > .current-rule-actions { gap: 1px; }
+}
