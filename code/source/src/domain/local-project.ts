@@ -118,7 +118,7 @@ export async function loadProject(validate: (value: ProjectSnapshot) => void | P
 }
 
 /** 在已验证的账号空间读写本机复用配置，读取和合并写入使用同一 IndexedDB 事务。 */
-export function reuseTemplates<T>(space: ProjectSpace, module: 'attendance'|'cleaning'|'statistics', edit?: {name: string; value?: T; expected?: T}) {
+export function reuseTemplates<T>(space: ProjectSpace, module: 'attendance'|'cleaning', edit?: {name: string; value?: T; expected?: T}) {
   return inStore<Record<string,T>>(edit ? 'readwrite' : 'readonly', space, (store, _current, done, fail) => {
     checkExpiry(space)
     if (!space.owner) throw Error('请先登录。')

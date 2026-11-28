@@ -1,5 +1,3 @@
-import {makeReport,reportFormats,displayValue} from '../statistics/report.ts'
-import {bindTemplate} from '../statistics/template.ts'
 import { restoreCleaningSums } from '../cleaning/restore-sums.ts'
 import { createProject, migrateProject } from '../domain/project.ts'
 import type { Project, ProjectSnapshot, Tool } from '../domain/project.ts'
@@ -11,7 +9,6 @@ import { checkFileSize } from '../domain/resource-limits.ts'
 import { inspectBulk } from '../domain/attendance-bulk.ts'
 
 export type Inputs = {
-  statisticsFile: {sheet: import('../statistics/config.ts').Sheet;template: import('../statistics/template.ts').StatTemplate;remaining:number}
   create: { file: File; tool: Tool; mergeOwnerId?:string }
   prepare: { project: ProjectSnapshot }
   validate: { project: ProjectSnapshot }
@@ -24,7 +21,6 @@ export type Inputs = {
   bulk: { file: File; args: Parameters<typeof inspectBulk> extends [unknown, unknown, ...infer A] ? A : never }
 }
 export type Outputs = {
-  statisticsFile: {bytes:Uint8Array;cells:number;preview:Cell[][];count:number}
   create: Project
   prepare: ReturnType<typeof restoreCleaningSums>
   validate: boolean
@@ -41,15 +37,6 @@ export type Request = { [K in keyof Inputs]: { kind: K; input: Inputs[K] } }[key
 /** 按任务类型执行数据读取、处理或文件导出。 */
 export async function executeTask(job: Request): Promise<Outputs[keyof Outputs]> {
   switch (job.kind) {
-    case 'statisticsFile': {
-      const {sheet,template,remaining}=job.input
-      const report=makeReport(sheet,bindTemplate(template,sheet))
-      if(!report.visibleCount)throw Error('按模板筛选后没有数据。')
-      const cells=report.grid.length*report.columns.length
-      if(cells>remaining)throw Error('本批结果超过单元格预算，请减少文件或模板。')
-      const preview=[report.grid[0],...report.lines.slice(0,20).map(l=>l.values.map((v,i)=>displayValue(v,report.columns[i])))]
-      return {bytes:exportWorksheet(report.grid,'统计结果','xlsx',reportFormats(report)),cells,preview,count:report.lines.length}
-    }
     case 'create': {
       checkFileSize(job.input.file.size)
       return createProject(new Uint8Array(await job.input.file.arrayBuffer()), job.input.file.name, job.input.tool, job.input.mergeOwnerId)

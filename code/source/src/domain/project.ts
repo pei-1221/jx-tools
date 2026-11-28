@@ -54,7 +54,7 @@ export type CleaningState = {
 }
 export type SummaryState = {
   inputId: string
-  config: { group: string; amount: string; report?: import('../statistics/config.ts').Config }
+  config: { group: string; amount: string }
   resultId?: string
 }
 export type AttendanceMapping = {
