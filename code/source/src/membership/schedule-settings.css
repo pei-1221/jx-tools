@@ -1,0 +1,29 @@
+.jx-schedule-settings {padding:18px 20px;color:#203450}
+.jx-sc-head,.jx-sc-head>div,.jx-sc-footer,.jx-sc-ops {display:flex;align-items:center;gap:8px}
+.jx-sc-head {justify-content:space-between;margin-bottom:15px}
+.jx-sc-head h2 {margin:0;font-size:18px}
+.jx-sc-group + .jx-sc-group {margin-top:18px}
+.jx-sc-group summary {cursor:pointer;font-weight:650;padding:3px 0 8px}
+.jx-schedule-settings small,.jx-sc-dialog small {color:#566a82;font-size:12px;font-weight:400}
+.jx-sc-group summary small {margin-left:6px}
+.jx-sc-group table {border-collapse:collapse;width:100%;table-layout:fixed}
+.jx-sc-group :is(th,td) {padding:8px 10px;text-align:left;vertical-align:middle;border:0;background:white;white-space:normal;overflow-wrap:anywhere}
+.jx-sc-group th {font-size:12px;background:#f3f6fa;color:#526780;font-weight:550}
+.jx-sc-group th:first-child {width:14%}.jx-sc-group th:nth-child(2){width:16%}.jx-sc-group th:nth-child(3){width:20%}.jx-sc-group th:last-child{width:125px;text-align:right}
+.jx-sc-group td:first-child {font-weight:600}.jx-sc-group td small,.jx-sc-dialog small{display:block}
+.jx-sc-ops{gap:1px;justify-content:flex-end;white-space:nowrap}
+.jx-sc-group .jx-sc-ops button,.jx-sc-dialog .jx-sc-link{background:transparent;border:0;color:#2356b0;min-width:0;padding:5px;font-size:13px;box-shadow:none}
+.jx-sc-group .jx-sc-ops button:hover,.jx-sc-dialog .jx-sc-link:hover,.jx-sc-plans aside button:hover{background:#edf3ff;color:#1e4ed8}
+.jx-sc-dialog{width:620px;max-width:calc(100vw - 30px);max-height:88vh;overflow:auto;padding:20px;border:1px solid #d6dfeb;border-radius:10px;background:white;color:#203450;margin:auto}
+.jx-sc-dialog::backdrop{background:#253c5645}
+.jx-sc-dialog fieldset{margin:0;padding:0;border:0;min-width:0}
+.jx-sc-plans{display:grid;grid-template-columns:minmax(130px,31%) minmax(0,1fr);gap:16px}
+.jx-sc-plans h3{font-size:14px;margin:0 0 9px}.jx-sc-plans aside,.jx-sc-detail>div{background:#f5f7fb;border-radius:5px;padding:12px;overflow-wrap:anywhere}
+.jx-sc-plans aside button{width:100%;background:transparent;color:#334a65;border:0;text-align:left;padding:7px 9px;white-space:normal;overflow-wrap:anywhere}
+.jx-sc-plans aside button[aria-pressed=true]{background:#e6efff;color:#2357a6}
+.jx-sc-detail strong{display:block}.jx-sc-detail>div{margin-bottom:8px}.jx-sc-empty{font-size:13px;color:#596d85}
+.jx-sc-footer{justify-content:flex-end;flex-wrap:wrap;margin-top:20px}.jx-sc-footer .jx-sc-link:first-child{margin-right:auto}
+.jx-sc-save label{display:inline-block;margin:4px 12px 6px 0}.jx-sc-save>label,.jx-sc-save input[type=text]{display:block;width:100%}
+.jx-sc-save input[type=text]{margin-top:4px;padding:8px}.jx-sc-save input[type=radio]{width:auto;margin-right:5px}
+.jx-schedule-settings :focus-visible,.jx-sc-dialog :focus-visible{outline:2px solid #535353;outline-offset:2px}
+@media(max-width:680px){.jx-schedule-settings{padding:12px}.jx-sc-group thead{display:none}.jx-sc-group table,.jx-sc-group tbody{display:block}.jx-sc-group tr{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:8px 0;gap:2px 5px}.jx-sc-group td{display:block;padding:0}.jx-sc-group td:nth-child(3),.jx-sc-group td:nth-child(4){grid-column:1}.jx-sc-group td:last-child{grid-column:2;grid-row:3/span 2}.jx-sc-plans{grid-template-columns:1fr}.jx-sc-plans aside button{width:auto}.jx-sc-head{flex-wrap:wrap}}
