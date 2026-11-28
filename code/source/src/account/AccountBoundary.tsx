@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import {dataTask} from '../workers/client'
 import {activeGuest, partitionGuest} from './guest-project'
 import { continueGuest, clearClosedProject, currentSpace, initialGuest, sameSpace, switchSpace, type ProjectSpace } from '../domain/local-project'
 import { accountApi, accountsEnabled, AccountRequestError, type AccountUser } from './client'
@@ -16,15 +17,21 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
   const latest = useRef<Active | null>(null), channel = useRef<BroadcastChannel | null>(null)
   const sequence = useRef(0), pendingCleanup = useRef<string | null>(null)
   const changing = useRef(false)
+  const intent=useRef<ReturnType<typeof activeGuest>>(undefined)
+  function openLogin() {
+    intent.current=latest.current ? activeGuest(latest.current.space) : undefined
+    setModal('login')
+  }
   const waiting=useRef<(space?:ProjectSpace)=>void>(undefined)
   function finishLogin(space?:ProjectSpace) {
     const resolve=waiting.current
     waiting.current=undefined
+    intent.current=undefined
     resolve?.(space)
   }
   function loginToContinue():Promise<ProjectSpace|undefined> {
     if(!latest.current || latest.current.user || waiting.current)return Promise.resolve(undefined)
-    setModal('login')
+    openLogin()
     return new Promise(resolve=>{waiting.current=resolve})
   }
   const lock = useCallback((reason: string) => {
@@ -119,10 +126,16 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
     await navigator.locks.request(channelKey, async () => {
       if (latest.current !== before || !sameSpace(before.space, await currentSpace())) { lock('身份已切换，请重新打开工作台。'); return }
       const guest=modal==='login' && !before.user ? activeGuest(before.space) : undefined
+      if (modal==='login' && guest!==intent.current)throw Error('当前项目已变化，请关闭登录窗口后重试。')
       if (!window.dispatchEvent(new CustomEvent('jx-before-account-switch',{cancelable:true,detail:{continuing:!!guest}}))) throw Error('请先完成当前操作，应用或取消预览后再切换。')
       const parts=guest?partitionGuest(guest.project,guest.tool):undefined
       changing.current = true
       try {
+        if(parts){
+          await dataTask('validate',{project:parts.current})
+          if(parts.remaining)await dataTask('validate',{project:parts.remaining})
+          if(latest.current!==before || activeGuest(before.space)!==guest)throw Error('当前项目已变化，请重新登录。')
+        }
         let user: AccountUser | null
         try { user = await operation() }
         catch (error) {
@@ -154,7 +167,7 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
     })
   }
   if (!active) return <main className="jx-account-locked" role="status">{message || '正在打开工作台…'}{message && <button onClick={() => void enter(true)}>重新打开工作台</button>}</main>
-  return <AccountContext.Provider key={active.viewKey??active.space.generation} value={{ ...active,change,loginToContinue,login:() => setModal('login'),logout:() => setModal('logout') }}>
+  return <AccountContext.Provider key={active.viewKey??active.space.generation} value={{ ...active,change,loginToContinue,login:openLogin,logout:() => setModal('logout') }}>
     {children}
     {modal && <AccountDialog mode={modal} user={active.user} change={change} close={() => {finishLogin();setModal(null)}} />}
   </AccountContext.Provider>

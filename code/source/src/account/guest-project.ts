@@ -35,7 +35,7 @@ export function partitionGuest(project:Project,tool:Module) {
     let lastTool:Tool=take?tool:project.lastTool
     if(!modules[lastTool].inputId)lastTool=(Object.keys(modules) as Tool[]).find(k=>modules[k].inputId)||'cleaning'
     if(!modules[lastTool].inputId)modules.cleaning={inputId:first.id,config:{trimColumn:-1,deduplicate:true}}
-    return {...project,revision:project.revision+1,fileName:main.fileName,bytes:main.bytes,sources:files,versions,modules,lastTool,
+    return {version:project.version,id:take?project.id:crypto.randomUUID(),revision:project.revision+1,fileName:main.fileName,bytes:main.bytes,sources:files,versions,modules,lastTool,
       sheetName:versions.find(v=>v.id===modules[lastTool].inputId)?.sheetName??first.sheetName,
       cleaningReviews:project.cleaningReviews?.filter(r=>ids.has(r.sourceVersionId))}
   }
