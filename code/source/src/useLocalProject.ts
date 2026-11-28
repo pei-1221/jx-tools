@@ -173,7 +173,14 @@ export function useLocalProject(space: ProjectSpace) {
     }
   }
 
+  /** 事务已提交，保留下级编辑器，更新后续自动保存的修订基线。 */
+  function adopt(next:Project) {
+    epoch.current++
+    durable.current=next; current.current=next; failed.current=false
+    setProject(next);setRecent(next);setReady(true)
+  }
   return {
+    adopt,
     project,
     recent,
     ready,

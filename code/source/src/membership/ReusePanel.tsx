@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { PaidModule, Source } from '../../server/user-account/member-catalog'
 import { useAccount } from '../account/context'
+import {saveGuestTemplate} from './guest-save'
 import { claimReuse } from './claim-reuse'
 import { reuseTemplates } from '../domain/local-project'
 import { saveDownload } from '../project-ui/file-downloads'
@@ -11,7 +12,7 @@ type Receipt = { settled: boolean; source: Source }
 type Props<T> = { module: PaidModule; batch: string; relatedBatch?:(template:T)=>string; sourceBytes?: Uint8Array; disabled: boolean; capture: () => T; prepare: (saved: T) => Promise<FileResult>; children?: ReactNode }
 /** 账号侧只收到任务摘要。原始文件、本机模板和生成结果均留在本机。 */
 export function ReusePanel<T>({module, batch, relatedBatch, sourceBytes, disabled, capture, prepare, children}: Props<T>) {
-  const { user, space, login } = useAccount(), location = useLocation()
+  const { user, space, login,loginToContinue } = useAccount(), location = useLocation()
   const [templates, setTemplates] = useState<Record<string,T>>({}), [name, setName] = useState('')
   const [chosen, setChosen] = useState(''), [message, setMessage] = useState(''), [busy,setBusy] = useState(false)
   const [receipt, setReceipt] = useState<Receipt>(), [confirm, setConfirm] = useState(false)
@@ -51,7 +52,14 @@ export function ReusePanel<T>({module, batch, relatedBatch, sourceBytes, disable
         <button type="button" onClick={()=>setConfirm(true)}>复用并导出</button></>}
       {confirm && selected && <div className="member-reuse-confirm"><span>{receipt ? '原任务再次领取免费。' : '本模块月卡或全模块会员有效期内可不限次领取。其他情况先用本模块试用，再用历史次包，每批 1 次。原任务再次领取免费。'}</span>
         <button type="button" onClick={()=>void run(download)}>领取 XLSX</button><button type="button" className="secondary" onClick={()=>setConfirm(false)}>取消</button></div>}
-    </fieldset> : <button type="button" className="secondary" onClick={login}>登录使用</button>}
-    {message && <p role="status">{message} <Link to="/services">查看权益</Link></p>}
+    </fieldset> : <fieldset disabled={busy||disabled}><label>模板名称 <input value={name} maxLength={60} onChange={e=>setName(e.target.value)}/></label>
+      <button type="button" className="secondary" disabled={!name.trim()} onClick={()=>void run(async()=>{
+        const key=name.trim(),value=capture()
+        const target=await loginToContinue()
+        if(!target)return
+        const values=await saveGuestTemplate(target,module,key,value)
+        setTemplates(values);setChosen(key);setMessage('模板已保存到当前账号的本机工作区。')
+      })}>保存当前设置</button> <button type="button" className="secondary" onClick={login}>登录使用</button></fieldset>}
+    {message && <p role="status">{message} <Link to="/services" target="_blank" rel="noopener noreferrer">查看权益</Link></p>}
   </details>
 }

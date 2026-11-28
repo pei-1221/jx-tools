@@ -6,6 +6,7 @@ import { RuleHoursPreview, type RuleSlot } from './RuleHoursPreview'
 import { RosterDialog as Sheet } from './RosterDialog'
 import { openAttendanceHelp } from '../attendance/AttendanceHelp'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import {saveGuestTemplate} from './guest-save'
 import { useAccount } from '../account/context'
 import { reuseTemplates } from '../domain/local-project'
 import type { AttendanceSource, AttendanceWorkspace, Employee } from '../domain/attendance-workbench/types'
@@ -31,7 +32,7 @@ function scheduleTime(s: Schedule) {
 }
 /** 现有项目草稿、可复用模板与单日排班分别保存，预览通过后进入原人工核对流程。 */
 export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInspector, source, workspace, month, disabled, onApply, onPreview }: Props) {
-  const { user, space, login } = useAccount()
+  const { user, space, login,loginToContinue } = useAccount()
   const [saved, setSaved] = useState<Record<string, Saved>>({}), [name, setName] = useState(workspace.roster?.name ?? ''), [selection, select] = useState('')
   const [plan, setPlan] = useState<Roster | null>(() => workspace.roster ? { ...workspace.roster.plan, adjustments: workspace.roster.plan.adjustments.filter(a => a.period === 'week' || a.when.startsWith(month + '-')) } : null)
   const [preview, setPreview] = useState(false), [dept, setDept] = useState<string | null>(null), [date, setDate] = useState(source.punches[0]?.date ?? month + '-01')
@@ -316,9 +317,15 @@ export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInsp
     {!draftEditor&&!inspect&&!preview&&<ScheduleSettings workspace={workspace} employees={source.employees}
       confirmRemove={()=>confirmAttendanceAction('从本次应用清单移除这条安排？','删除本次安排','确认删除')}
       renderEditor={(session,key)=><AttendanceReuse draftEditor={session} source={source} month={month} workspace={{...workspace,roster:{name:key,plan:session.plan}}} disabled={disabled} onApply={onApply} onPreview={()=>{}}/>} rows={cardRows(current)} plan={current} month={month} saved={saved}
-      active={workspace.roster?.name??''} disabled={disabled||busy} login={user?undefined:login} add={()=>startEdit(all,'date','')}
+      active={workspace.roster?.name??''} disabled={disabled||busy} login={user?undefined:login} loginForPlans={loginToContinue} add={()=>startEdit(all,'date','')}
       template={templateRoster} describe={cardRows} apply={applyPlan}
       store={async(key,value,previous)=>{
+        if(!user && value){
+          const target=await loginToContinue()
+          if(!target)throw Error('方案尚未保存。')
+          setSaved(await saveGuestTemplate<Saved>(target,'attendance',key,value))
+          setName(key);return
+        }
         setSaved(await reuseTemplates<Saved>(space,'attendance',{name:key,...value?{value}:{},expected:previous}))
         if(value){onSaveCurrent?.({...workspace,roster:{name:key,plan:current}});setName(key)}
       }} confirmDelete={key=>confirmAttendanceAction('删除已保存的方案「'+key+'」？','删除方案','确认删除')}/>}

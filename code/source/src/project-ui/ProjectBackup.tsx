@@ -56,8 +56,9 @@ export function ProjectBackup({
   mode,
   project,
   onClose,
-  onRestore,
+  onRestore, kept,
 }: {
+  kept?:import('react').ReactNode
   mode: 'backup' | 'restore'
   project?: ProjectSnapshot
   onClose: () => void
@@ -209,6 +210,7 @@ export function ProjectBackup({
           </>
         ) : (
           <>
+            {kept}
             <input
               ref={picker}
               type="file"

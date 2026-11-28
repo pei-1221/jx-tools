@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { clearClosedProject, currentSpace, initialGuest, sameSpace, switchSpace, type ProjectSpace } from '../domain/local-project'
+import {activeGuest, partitionGuest} from './guest-project'
+import { continueGuest, clearClosedProject, currentSpace, initialGuest, sameSpace, switchSpace, type ProjectSpace } from '../domain/local-project'
 import { accountApi, accountsEnabled, AccountRequestError, type AccountUser } from './client'
 import { AccountContext } from './context'
 import { AccountDialog } from './AccountDialog'
@@ -7,7 +8,7 @@ import './account.css'
 
 const cleanupKey = 'jx-confirmed-closed-project'
 const channelKey = 'jx-workspace-change'
-type Active = { space: ProjectSpace; user: AccountUser | null }
+type Active = { viewKey?:string; space: ProjectSpace; user: AccountUser | null }
 /** 接到切换通知立即卸载旧项目；新窗口必须核验服务端会话才可读取账号空间。 */
 export function AccountBoundary({ children }: { children: ReactNode }) {
   const [active,setActive] = useState<Active | null>(null)
@@ -15,8 +16,19 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
   const latest = useRef<Active | null>(null), channel = useRef<BroadcastChannel | null>(null)
   const sequence = useRef(0), pendingCleanup = useRef<string | null>(null)
   const changing = useRef(false)
+  const waiting=useRef<(space?:ProjectSpace)=>void>(undefined)
+  function finishLogin(space?:ProjectSpace) {
+    const resolve=waiting.current
+    waiting.current=undefined
+    resolve?.(space)
+  }
+  function loginToContinue():Promise<ProjectSpace|undefined> {
+    if(!latest.current || latest.current.user || waiting.current)return Promise.resolve(undefined)
+    setModal('login')
+    return new Promise(resolve=>{waiting.current=resolve})
+  }
   const lock = useCallback((reason: string) => {
-    sequence.current++; latest.current = null; setActive(null); setModal(null); setMessage(reason)
+    finishLogin(); sequence.current++; latest.current = null; setActive(null); setModal(null); setMessage(reason)
   }, [])
   /** 广播非敏感代号；即使通知丢失，数据库仍会在每次事务时核验身份。 */
   const notify = useCallback((generation: string) => {
@@ -91,7 +103,7 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
     const invalidate = () => { sequence.current++ }
     return () => {
       window.clearInterval(interval); document.removeEventListener('visibilitychange',refresh)
-      invalidate(); channel.current = null; bc?.close()
+      finishLogin(); invalidate(); channel.current = null; bc?.close()
       window.removeEventListener('storage',storage); window.removeEventListener('focus',check); window.removeEventListener('pageshow',check); window.removeEventListener('pagehide',hide)
     }
   }, [enter,lock])
@@ -106,7 +118,9 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
     if (!before || !navigator.locks) throw Error('请使用支持安全切换的浏览器。')
     await navigator.locks.request(channelKey, async () => {
       if (latest.current !== before || !sameSpace(before.space, await currentSpace())) { lock('身份已切换，请重新打开工作台。'); return }
-      if (!window.dispatchEvent(new Event('jx-before-account-switch',{cancelable:true}))) throw Error('请先完成当前操作，应用或取消预览后再切换。')
+      const guest=modal==='login' && !before.user ? activeGuest(before.space) : undefined
+      if (!window.dispatchEvent(new CustomEvent('jx-before-account-switch',{cancelable:true,detail:{continuing:!!guest}}))) throw Error('请先完成当前操作，应用或取消预览后再切换。')
+      const parts=guest?partitionGuest(guest.project,guest.tool):undefined
       changing.current = true
       try {
         let user: AccountUser | null
@@ -122,20 +136,26 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
             pendingCleanup.current=before.space.owner
             try { sessionStorage.setItem(cleanupKey,before.space.owner) } catch { /* 保留内存中的恢复标记。 */ }
           }
-          const space = await switchSpace(before.space,user?.id ?? null,clearLocal)
+          if(guest && activeGuest(before.space)!==guest)throw Error('当前项目已变化。')
+          const carry=!!(guest && parts && user)
+          const space = carry
+            ? await continueGuest(before.space,user!.id,user!.expires,guest!.project,parts!.current,parts!.remaining)
+            : await switchSpace(before.space,user?.id ?? null,clearLocal)
+          if(carry)guest!.adopt(parts!.current)
           if (clearLocal) {
             pendingCleanup.current=null
             try { sessionStorage.removeItem(cleanupKey) } catch { /* 已完成的清理允许再次执行。 */ }
           }
           notify(space.generation)
-          latest.current = { space: { ...space, validUntil: user?.expires },user }; setModal(null); setActive(latest.current)
+          latest.current = { space: { ...space, validUntil: user?.expires },user,viewKey:carry?(before.viewKey??before.space.generation):undefined }
+          setModal(null); setActive(latest.current); finishLogin(carry?latest.current.space:undefined)
         } catch { notify(crypto.randomUUID()); lock(clearLocal ? '账号已注销，本机清理待重试。请重新打开工作台。' : '身份已变更，请重新打开工作台。') }
       } finally { changing.current = false }
     })
   }
   if (!active) return <main className="jx-account-locked" role="status">{message || '正在打开工作台…'}{message && <button onClick={() => void enter(true)}>重新打开工作台</button>}</main>
-  return <AccountContext.Provider key={active.space.generation} value={{ ...active,change,login:() => setModal('login'),logout:() => setModal('logout') }}>
+  return <AccountContext.Provider key={active.viewKey??active.space.generation} value={{ ...active,change,loginToContinue,login:() => setModal('login'),logout:() => setModal('logout') }}>
     {children}
-    {modal && <AccountDialog mode={modal} user={active.user} change={change} close={() => setModal(null)} />}
+    {modal && <AccountDialog mode={modal} user={active.user} change={change} close={() => {finishLogin();setModal(null)}} />}
   </AccountContext.Provider>
 }
