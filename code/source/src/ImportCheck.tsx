@@ -1,7 +1,6 @@
 import { confirmAttendanceAction } from './attendance/attendanceWindows'
 import { formulaPolicy, sumPolicy } from './cleaning/restore-sums'
 import { registerGuest } from './account/guest-project'
-import { KeptProjects } from './project-ui/KeptProjects'
 import { swapKeptProject } from './domain/local-project'
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
@@ -59,6 +58,7 @@ import { ToolPage } from './project-ui/ToolPage'
 import { ProjectBackup } from './project-ui/ProjectBackup'
 import { FileTaskStatus } from './project-ui/FileTaskStatus'
 import './project-ui/project.css'
+import './project-ui/project-dialogs.css'
 export type { Tool } from './domain/project'
 
 /** 协调文件导入、工具切换、版本恢复和导出任务。 */
@@ -309,11 +309,12 @@ export function ImportCheck({
   const projectDialog = packageMode && (
     <ProjectBackup
       key={packageMode}
-      kept={packageMode==='restore'&&space.owner&&<KeptProjects space={space} pick={async(id,name)=>{
+      space={space}
+      onPick={async(id,name)=>{
         await swapKeptProject(space,id,name,store.recent)
         const restored=await store.restore()
         setPackageMode(undefined);setTransferId('');setProjectPanel(false);setCleaningSession(s=>s+1);onContinue(restored.lastTool)
-      }}/>}
+      }}
       mode={packageMode}
       project={project}
       onClose={/* 窗口关闭后，更新packageMode。 */ () => setPackageMode(undefined)}
@@ -496,8 +497,8 @@ export function ImportCheck({
       >
         {attendanceProjectOpen && (
           <header className="attendance-project-heading"><h2>项目管理</h2>
-          <button className="secondary review-project-close" onClick={/* 点击时，更新projectPanel为假。 */ () => setProjectPanel(false)}>
-            关闭项目菜单 ×
+          <button aria-label="关闭项目管理" className="secondary review-project-close" onClick={/* 点击时，更新projectPanel为假。 */ () => setProjectPanel(false)}>
+            ×
           </button>
           </header>
         )}

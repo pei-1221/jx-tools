@@ -816,7 +816,7 @@ export const helpArticles: HelpArticle[] = [
       },
       {
         "title": "在新设备恢复",
-        "text": "把备份带到新设备，通过“恢复项目”选择备份文件；恢复后检查员工、规则、补充记录和结果。",
+        "text": "把备份带到新设备，打开“恢复项目”，点击“从备份文件恢复”选择项目包；恢复后检查员工、规则、补充记录和结果。",
         "shot": "restore"
       }
     ],
@@ -833,7 +833,7 @@ export const helpArticles: HelpArticle[] = [
     "steps": [
       {
         "title": "区分文件用途",
-        "text": "原始XLSX/XLS/CSV走“选择文件”；项目备份走“恢复项目”，不要混用。",
+        "text": "原始XLSX/XLS/CSV走“选择文件”；项目备份从“恢复项目”里的“从备份文件恢复”打开。本机保留的项目按文件名、月份核对后，点对应的“恢复此项目”。",
         "shot": "restore"
       },
       {

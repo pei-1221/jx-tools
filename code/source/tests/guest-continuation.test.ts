@@ -55,3 +55,19 @@ void test('游客接续、原项目恢复、退出与其他账号隔离，旧标
   assert.equal(Object.keys(await reuseTemplates(other,'cleaning')).length,0)
   await assert.rejects(reuseTemplates(account,'cleaning',{name:'撤销',value:1}),/身份/)
 })
+
+
+void test('恢复摘要按同名工作簿的考勤月份区分，旧版沿用工作表名称', async () => {
+  const { projectSummary } = await import('../src/domain/local-project.ts')
+  const january = createProject(bytes('工号,日期\n1,2026-01-01'), '试岗.csv', 'attendance')
+  const march = structuredClone(january)
+  january.modules.attendance.config.month = '2026-01'
+  march.modules.attendance.config.month = '2026-03'
+  for (const [project, detail] of [[january, '2026 年 1 月考勤'], [march, '2026 年 3 月考勤']] as const) {
+    assert.deepEqual(projectSummary(project), { title: '试岗.csv', detail })
+  }
+  march.modules.attendance.config.month = ''
+  assert.equal(projectSummary(march).detail, '考勤月份未选择')
+  assert.deepEqual(projectSummary({version:1, fileName:'旧表.csv', bytes:bytes(''), sheetName:'Sheet1'}),
+    {title:'旧表.csv', detail:'Sheet1'})
+})

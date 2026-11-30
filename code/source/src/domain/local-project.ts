@@ -1,4 +1,5 @@
 import type { Project, ProjectSnapshot } from './project.ts'
+import { sourceForVersion, toolNames } from './project.ts'
 import { validateProject } from './project-validation.ts'
 export type { ProjectSnapshot } from './project.ts'
 
@@ -145,12 +146,38 @@ function archiveRange(owner:string) {
 function archivePrevious(store:IDBObjectStore,owner:string,project?:ProjectSnapshot) {
   if(project)store.add(project,['continued',owner,crypto.randomUUID(),project.fileName])
 }
-export function keptProjects(space:ProjectSpace) {
-  return inStore<{id:string;name:string}[]>('readonly',space,(store,_,done)=>{
+/** 按实际工作簿及所选月份生成恢复摘要，旧版沿用工作表名称。 */
+export function projectSummary(project: ProjectSnapshot) {
+  if (project.version === 1) return { title: project.fileName, detail: project.sheetName }
+  const tool = project.lastTool
+  const inputId = project.modules[tool].inputId
+  const title = inputId ? sourceForVersion(project, inputId).fileName : project.fileName
+  const month = project.modules.attendance.config.month
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month)
+  const detail = tool === 'attendance'
+    ? match ? `${match[1]} 年 ${Number(match[2])} 月考勤` : '考勤月份未选择'
+    : [toolNames[tool], project.sheetName].filter(Boolean).join(' · ')
+  return { title, detail }
+}
+
+/** 单次只读取一份历史快照，向界面交付摘要和原有存储键。 */
+export function keptProjects(space: ProjectSpace) {
+  type Entry = { id: string; name: string; title: string; detail: string }
+  return inStore<Entry[]>('readonly', space, (store, _, done, fail) => {
     checkExpiry(space)
-    if(!space.owner)return done([])
-    const keys=store.getAllKeys(archiveRange(space.owner))
-    keys.onsuccess=()=>done((keys.result as string[][]).map(k=>({id:k[2],name:k[3]})))
+    if (!space.owner) return done([])
+    const items: Entry[] = []
+    const request = store.openCursor(archiveRange(space.owner))
+    request.onsuccess = () => {
+      try {
+        checkExpiry(space)
+        const cursor = request.result
+        if (!cursor) return done(items)
+        const [, , id, name] = cursor.key as string[]
+        items.push({ id, name, ...projectSummary(cursor.value) })
+        cursor.continue()
+      } catch { fail(new Error('无法读取本账号保留的项目。')) }
+    }
   })
 }
 

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ToolIcon } from '../ToolIcon'
 import type { ProjectSnapshot } from '../domain/project'
 import { useDataTask } from '../workers/useDataTask'
+import { KeptProjects } from './KeptProjects'
+import { projectSummary, type ProjectSpace } from '../domain/local-project'
 import { FileTaskStatus } from './FileTaskStatus'
 
 /** 收集项目备份或恢复所需的口令。 */
@@ -56,9 +58,10 @@ export function ProjectBackup({
   mode,
   project,
   onClose,
-  onRestore, kept,
+  onRestore, space, onPick,
 }: {
-  kept?:import('react').ReactNode
+  space: ProjectSpace
+  onPick: (id: string, name: string) => Promise<void>
   mode: 'backup' | 'restore'
   project?: ProjectSnapshot
   onClose: () => void
@@ -131,6 +134,7 @@ export function ProjectBackup({
       onClose()
     })
   }
+  const current = mode === 'restore' && project ? projectSummary(project) : undefined
   return (
     <dialog
       ref={dialog}
@@ -210,7 +214,11 @@ export function ProjectBackup({
           </>
         ) : (
           <>
-            {kept}
+            {current && <div className="restore-entry restore-current">
+              <div><span>当前打开</span><strong>{current.title}</strong><small>{current.detail}</small></div>
+            </div>}
+            {space.owner && <KeptProjects key={space.generation} space={space}
+              pick={(id, name) => void run(() => onPick(id, name))} />}
             <input
               ref={picker}
               type="file"
@@ -223,22 +231,13 @@ export function ProjectBackup({
                 if (f) void select(f)
               }}
             />
-            <div className="project-file-card">
+            <button type="button" className="restore-file-link" onClick={() => picker.current?.click()}>
+              {file ? '重新选择备份文件' : '从备份文件恢复'}
+            </button>
+            {file && <div className="project-file-card">
               <span className="project-restore-icon"><ToolIcon name="folder" /></span>
-              <div>
-                <strong>{file?.name ?? '选择项目包'}</strong>
-                <small>
-                  {file
-                    ? file.encrypted
-                      ? '加密项目包'
-                      : '普通项目包'
-                    : '支持普通和加密项目包'}
-                </small>
-              </div>
-              <button type="button" className="secondary" onClick={/* 点击时，触发控件操作。 */ () => picker.current?.click()}>
-                {file ? '重新选择' : '选择文件'}
-              </button>
-            </div>
+              <div><strong>{file.name}</strong><small>{file.encrypted ? '加密项目包' : '普通项目包'}</small></div>
+            </div>}
             {file?.encrypted && !snapshot && (
               <>
                 <p>此备份已加密，请输入备份时设置的密码。</p>
@@ -276,7 +275,7 @@ export function ProjectBackup({
         </p>
       )}
       {busy && <FileTaskStatus message="正在处理，请稍候…" onCancel={processing ? cancel : undefined} />}
-      <footer>
+      {(mode === 'backup' || file) && <footer>
         {(mode === 'backup' || file) && (
           <button type="button" className="secondary" disabled={busy} onClick={onClose}>
             取消
@@ -313,7 +312,7 @@ export function ProjectBackup({
         ) : (
           <button type="button" disabled>恢复此项目</button>
         )}
-      </footer>
+      </footer>}
     </dialog>
   )
 }

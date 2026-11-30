@@ -1,0 +1,59 @@
+/* 项目管理：文件和更换按钮同排，数据选择和其余操作逐行排列。 */
+.attendance-workspace:has(.attendance-review-surface) > .project-controls.review-project-open {
+  width: min(620px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  box-sizing: border-box;
+  background: #fff;
+  border-radius: 12px;
+  padding: clamp(16px, 3vw, 26px);
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.review-project-open .attendance-project-heading { margin: 0 0 20px; }
+.review-project-open .attendance-project-heading h2 { font-size: 20px; }
+.review-project-open .review-project-close {
+  border: 0; background: transparent; color: #566781; font-size: 21px;
+  padding: 0; width: 36px; height: 36px;
+}
+.review-project-open .project-source-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 18px 12px;
+}
+.review-project-open .project-file-card { grid-area: 1 / 1; }
+.review-project-open .project-file-card strong { font-size: 17px; }
+.review-project-open .project-source-actions { display: contents; }
+.review-project-open .project-source-actions > button { grid-area: 1 / 2; }
+.review-project-open .project-source-version {
+  grid-column: 1 / -1; display: flex; padding: 0; border: 0; gap: 16px;
+}
+.review-project-open .project-source-version select { flex: 1; width: 0; max-width: none; }
+.review-project-open .project-tools-panel { grid-column: 1 / -1; }
+.review-project-open .project-tools-panel > summary,
+.review-project-open .project-actions-label { display: none; }
+.review-project-open .project-tools-content { width: 100%; box-sizing: border-box; margin: 0; padding: 0; border: 0; }
+.review-project-open .project-actions { border: 0; padding-top: 14px; }
+.review-project-open .project-save-status { font-size: 12px; margin-top: 10px; }
+.review-project-open .project-source-note { grid-column: 1 / -1; }
+
+/* 项目恢复：当前项目使用浅底，已保留项目各自带恢复按钮。 */
+.project-restore-dialog { font-family: "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif; }
+.project-restore-dialog fieldset { display: grid; gap: 10px; margin: 12px 0 0; }
+.project-restore-dialog .restore-entry {
+  min-width: 0; display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 10px; padding: 13px 15px; border-radius: 7px;
+}
+.project-restore-dialog .restore-entry > div { min-width: 0; flex: 1 1 130px; overflow-wrap: anywhere; }
+.project-restore-dialog .restore-entry span,
+.project-restore-dialog .restore-entry small { display: block; color: #526175; font-size: 12px; line-height: 1.5; }
+.project-restore-dialog .restore-entry strong {
+  display: block; margin: 2px 0; color: #213149; font-size: 16px; font-weight: 600; line-height: 1.45;
+}
+.project-restore-dialog .restore-current { background: #f0f3f6; }
+.project-restore-dialog .restore-kept { border: 1px solid #dce1e7; }
+.project-restore-dialog .restore-kept button { margin-left: auto; }
+.project-restore-dialog .restore-file-link {
+  justify-self: start; background: transparent; border: 0; color: #2857b9;
+  font: inherit; font-size: 13px; padding: 7px 0; margin: 0; min-height: 32px;
+}
+.project-restore-dialog .restore-file-link:hover { color: #1e4ed8; text-decoration: underline; }

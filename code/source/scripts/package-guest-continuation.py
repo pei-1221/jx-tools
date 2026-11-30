@@ -16,12 +16,17 @@ def module(path,imports,source=None):
     code=subprocess.run(['node','-e',compiler],input=source if source is not None else (ROOT/'src'/path).read_text(),cwd=ROOT,text=True,capture_output=True,check=True).stdout
     return '(()=>{const exports={},require=k=>({'+imports+'})[k];\n'+code+'\nreturn exports})()'
 
+def frozen_source(path):
+    """旧包保留 7c323f7 的存储实现和显示组件，项目新弹窗使用独立的打包入口。"""
+    return subprocess.run(['git', 'show', '7c323f7bb81e6b1e5b9210846a369a462feaff37:code/source/src/' + path],
+                          cwd=ROOT, check=True, capture_output=True, text=True).stdout
+
 def patch(js):
-    store=(ROOT/'src/domain/local-project.ts').read_text()
+    store=frozen_source('domain/local-project.ts')
     extra=store[store.index('/** 仅枚举当前账号'):]+'\nexport {archiveRange}'
     data='const jxContinuedStore='+module('', '', 'const inStore=Zs,checkExpiry=Ys,projectKey=Xs,sameSnapshot=tc,identityKey=qs;\n'+extra)+';'
     data+='const jxGuest='+module('account/guest-project.ts',"""'../domain/project.ts':{defaultAttendance:Ca,sourceForVersion:Ta},'../domain/local-project.ts':{sameSpace:Js}""")+';'
-    data+='const jxKept='+module('project-ui/KeptProjects.tsx',"""'react':f,'react/jsx-runtime':U,'../domain/local-project':jxContinuedStore""")+';'
+    data+='const jxKept='+module('project-ui/KeptProjects.tsx',"""'react':f,'react/jsx-runtime':U,'../domain/local-project':jxContinuedStore""",frozen_source('project-ui/KeptProjects.tsx'))+';'
     data+='const jxGuestSave='+module('membership/guest-save.ts',"""'../domain/local-project':{reuseTemplates:ic}""")+';'
     boundary=module('account/AccountBoundary.tsx',"""'react':f,'react/jsx-runtime':U,'../domain/project':{sourceForVersion:Ta},'../workers/client':{dataTask:(op,args)=>kS(args.project)},'./guest-project':jxGuest,'../domain/local-project':{...jxContinuedStore,clearClosedProject:ec,currentSpace:Qs,sameSpace:Js,initialGuest:Ks,switchSpace:$s},'./client':{accountApi:Tn,accountsEnabled:wn,AccountRequestError:V},'./context':{AccountContext:Sn},'./AccountDialog':{AccountDialog:ac}""")
     a,b=js.index('var oc=`jx-confirmed-closed-project`'),js.index('var lc=l(xn(),1);')
