@@ -3,11 +3,11 @@ import { accountApi, type AccountUser } from './client'
 import type { ChangeAccount } from './context'
 import { AccountModal, CodeField, emptyProof, readyPassword, readyProof, useSubmit, validEmail } from './AccountFields'
 
-type Props = { mode: 'login' | 'logout'; user: AccountUser | null; close: () => void; change: ChangeAccount }
+type Props = { continuingFile?:string; mode: 'login' | 'logout'; user: AccountUser | null; close: () => void; change: ChangeAccount }
 type Mode = 'code' | 'password' | 'reset'
 
 /** 注册沿用首次邮箱验证；重置密码后须重新登录。 */
-export function AccountDialog({ mode, user, close, change }: Props) {
+export function AccountDialog({ mode, user, close, change, continuingFile }: Props) {
   const [tab, setTab] = useState<Mode>('code'), [email, setEmail] = useState(''), [password, setPassword] = useState('')
   const [proof, setProof] = useState(emptyProof), [agreed, setAgreed] = useState(false), [version, setVersion] = useState('')
   const [recover, setRecover] = useState(false), [notice, setNotice] = useState('')
@@ -35,6 +35,7 @@ export function AccountDialog({ mode, user, close, change }: Props) {
       <div className="jx-account-actions"><button className="secondary" onClick={close} disabled={busy}>取消</button>
         <button disabled={busy} onClick={() => void run(() => change(async () => { await accountApi.logout(); return null }))}>退出账号</button></div></> :
       <form onSubmit={e => { e.preventDefault(); void run(submit) }}>
+        {continuingFile && tab !== 'reset' && <small>登录后将在此账号的本机工作区继续处理「{continuingFile}」。</small>}
         {tab !== 'reset' && <div className="jx-login-tabs">{(['code', 'password'] as const).map(t => <button key={t} type="button" aria-pressed={t === tab} disabled={busy} onClick={() => { if (t !== tab) choose(t) }}>{t === 'code' ? '验证码登录' : '密码登录'}</button>)}</div>}
         <div className="jx-login-field"><label htmlFor="login-email">邮箱</label>
           <input id="login-email" type="email" autoComplete="username" maxLength={254} required placeholder="输入邮箱地址" value={email} disabled={busy}

@@ -12,7 +12,7 @@ type CardProps = {
   workspace:AttendanceWorkspace; employees:Employee[]; renderEditor:(s:DraftEditor,name:string)=>React.ReactNode
   confirmRemove:()=>Promise<boolean>
   rows:Row[]; saved:Record<string,Saved>; active:string; plan:Roster; month:string
-  disabled:boolean; login?:()=>void; add:()=>void
+  disabled:boolean; login?:()=>void; loginForPlans?:()=>Promise<unknown>; add:()=>void
   template:(v:Saved)=>Roster; describe:(v:Roster)=>Row[]
   apply:(name:string,plan:Roster)=>Promise<void>
   store:(name:string,value:SavedPlan|null,previous:Saved|undefined)=>Promise<void>
@@ -67,7 +67,8 @@ export function applyScheduleTemplate(base:Roster,current:Roster,month:string):R
 export function ScheduleSettings(props:CardProps){
   const [open,setOpen]=React.useState(false)
   return <section className="card jx-schedule-settings">
-    <div className="jx-sc-head"><h2>考勤排班设置</h2><div>{props.login?<button type="button" onClick={props.login}>登录使用</button>:<>
+    <div className="jx-sc-head"><h2>考勤排班设置</h2><div>{props.login?<><button type="button" disabled={props.disabled} onClick={()=>setOpen(true)}>保存本月规则</button>
+      <button type="button" disabled={props.disabled} onClick={()=>{if(props.loginForPlans)void props.loginForPlans().then(ok=>{if(ok)setOpen(true)});else props.login?.()}}>登录使用</button></>:<>
       <button className="secondary" type="button" disabled={props.disabled} onClick={()=>setOpen(true)}>排班方案</button>
       <button type="button" className="primary" disabled={props.disabled} onClick={props.add}>新增规则</button></>}</div></div>
     {!props.login && [false,true].map(monthly=>{
@@ -77,14 +78,14 @@ export function ScheduleSettings(props:CardProps){
           {rows.map(r=><tr key={r.key}><td>{r.kind}</td><td>{r.scope}</td><td>{r.when}</td><td>{r.summary}{r.detail&&<small>{r.detail}</small>}</td>
           <td><div className="jx-sc-ops">{r.actions&&(['copy','edit','remove'] as const).map((k,i)=><button type="button" key={k} disabled={props.disabled} onClick={r.actions?.[k]}>{['复制','编辑','删除'][i]}</button>)}</div></td></tr>)}
         </tbody></table>:<p className="jx-sc-empty">{monthly?'本月暂无单次安排':'暂无常规或每周规则'}</p>}</details>})}
-    {open&&!props.login&&<PlanDialog {...props} close={()=>setOpen(false)}/>}
+    {open&&<PlanDialog {...props} close={()=>setOpen(false)}/>}
   </section>
 }
 
 /** 浏览方案只改变选中状态，点击应用或保存才写入当前项目或账号。 */
 function PlanDialog(p:CardProps & {close:()=>void}){
   const dialog=React.useRef<HTMLDialogElement>(null), lock=React.useRef(false)
-  const [selected,select]=React.useState(p.active),[saving,setSaving]=React.useState(false),[update,setUpdate]=React.useState(false)
+  const [selected,select]=React.useState(p.active),[saving,setSaving]=React.useState(!!p.login),[update,setUpdate]=React.useState(false)
   const [draft,setDraft]=React.useState(''),[busy,setBusy]=React.useState(false),[error,setError]=React.useState('')
   const [included,setIncluded]=React.useState<string[]|null>(null)
   const [applying,setApplying]=React.useState<Draft[]|null>(null)
@@ -141,7 +142,7 @@ function PlanDialog(p:CardProps & {close:()=>void}){
     <div className="jx-sc-detail"><h3>{key}</h3>{problem?<p role="alert">{problem}</p>:preview.map(r=><div key={r.key}><strong>{r.kind} · {r.scope}</strong><small>{r.when}</small>{r.summary}<small>{r.detail}</small></div>)}
     {!!singleItems.length&&<small>含 {singleItems.length} 项单次安排</small>}<small>应用时保留本月的指定日期排班和临时调班。</small></div></div>:<p className="jx-sc-empty">暂无已保存方案，可将本月的常规班次和每周规则保存为方案。</p>}
     {error&&<p role="alert">{error}</p>}
-    <div className="jx-sc-footer">{saving?<><button type="button" className="secondary" onClick={()=>{setSaving(false);setError('')}}>返回</button>
+    <div className="jx-sc-footer">{saving?<><button type="button" className="secondary" onClick={()=>{if(p.login)p.close();else setSaving(false);setError('')}}>返回</button>
     <button type="button" className="primary" disabled={!update&&!draft.trim()} onClick={()=>void run(async()=>{
       const n=update?p.active:draft.trim()
       if(!n||!update&&Object.hasOwn(p.saved,n))throw Error('请填写尚未使用的方案名称。')

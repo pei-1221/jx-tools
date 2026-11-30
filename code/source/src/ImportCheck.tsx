@@ -1,6 +1,8 @@
 import { confirmAttendanceAction } from './attendance/attendanceWindows'
 import { formulaPolicy, sumPolicy } from './cleaning/restore-sums'
-import { useEffect, useRef, useState } from 'react'
+import { registerGuest } from './account/guest-project'
+import { swapKeptProject } from './domain/local-project'
+import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Attendance } from './Attendance'
 import { Statistics } from './Statistics'
@@ -56,6 +58,7 @@ import { ToolPage } from './project-ui/ToolPage'
 import { ProjectBackup } from './project-ui/ProjectBackup'
 import { FileTaskStatus } from './project-ui/FileTaskStatus'
 import './project-ui/project.css'
+import './project-ui/project-dialogs.css'
 export type { Tool } from './domain/project'
 
 /** 协调文件导入、工具切换、版本恢复和导出任务。 */
@@ -81,11 +84,17 @@ export function ImportCheck({
   useEffect(() => {
     /** 正在读写或存在未应用预览时，先完成当前工具操作。 */
     function beforeSwitch(event: Event) {
-      if (busy || saving || processing || editingCleaning || packageMode) event.preventDefault()
+      if (busy || saving || processing || (editingCleaning && !(event as CustomEvent<{continuing?:boolean}>).detail?.continuing) || packageMode) event.preventDefault()
     }
     window.addEventListener('jx-before-account-switch', beforeSwitch)
     return () => window.removeEventListener('jx-before-account-switch', beforeSwitch)
   }, [busy, saving, processing, editingCleaning, packageMode])
+  const adopt=useRef(store.adopt)
+  adopt.current=store.adopt
+  useLayoutEffect(()=>{
+    if(space.owner===null && project && (mode==='attendance'||mode==='cleaning') && project.modules[mode].inputId)
+      return registerGuest({space,project,tool:mode,adopt:next=>adopt.current(next)})
+  },[space,mode,project])
   const onHome = mode === 'home'
   const tool = mode && mode !== 'home' ? mode : undefined
   const input =
@@ -300,6 +309,12 @@ export function ImportCheck({
   const projectDialog = packageMode && (
     <ProjectBackup
       key={packageMode}
+      space={space}
+      onPick={async(id,name)=>{
+        await swapKeptProject(space,id,name,store.recent)
+        const restored=await store.restore()
+        setPackageMode(undefined);setTransferId('');setProjectPanel(false);setCleaningSession(s=>s+1);onContinue(restored.lastTool)
+      }}
       mode={packageMode}
       project={project}
       onClose={/* 窗口关闭后，更新packageMode。 */ () => setPackageMode(undefined)}
@@ -482,8 +497,8 @@ export function ImportCheck({
       >
         {attendanceProjectOpen && (
           <header className="attendance-project-heading"><h2>项目管理</h2>
-          <button className="secondary review-project-close" onClick={/* 点击时，更新projectPanel为假。 */ () => setProjectPanel(false)}>
-            关闭项目菜单 ×
+          <button aria-label="关闭项目管理" className="secondary review-project-close" onClick={/* 点击时，更新projectPanel为假。 */ () => setProjectPanel(false)}>
+            ×
           </button>
           </header>
         )}

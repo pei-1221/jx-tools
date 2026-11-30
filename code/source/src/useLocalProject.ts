@@ -26,12 +26,15 @@ export function useLocalProject(space: ProjectSpace) {
 
   useEffect(/* 同步组件与外部状态，从浏览器存储恢复项目快照。 */ () => {
     let active = true
+    const baseline = durable.current
     loadProject(validateSnapshot, space).then(
       /** 成功返回后，更新recent，更新ready为真。 */
       (snapshot) => {
         if (!active) return
-        durable.current = snapshot
-        setRecent(snapshot)
+        if (durable.current === baseline) {
+          durable.current = snapshot
+          setRecent(snapshot)
+        }
         setReady(true)
       },
       /** 本地项目读取失败时保留错误原因，供用户重新恢复。 */
@@ -173,7 +176,14 @@ export function useLocalProject(space: ProjectSpace) {
     }
   }
 
+  /** 事务已提交，保留下级编辑器，更新后续自动保存的修订基线。 */
+  function adopt(next:Project) {
+    epoch.current++
+    durable.current=next; current.current=next; failed.current=false
+    setProject(next);setRecent(next);setReady(true)
+  }
   return {
+    adopt,
     project,
     recent,
     ready,

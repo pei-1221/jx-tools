@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { IDBFactory } from 'fake-indexeddb'
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { createProject } from '../src/domain/project.ts'
 import { initialGuest, loadProject, saveProject, switchSpace } from '../src/domain/local-project.ts'
 import { EmailAccounts, type MailPurpose } from '../server/user-account/service.ts'
@@ -66,6 +66,7 @@ void test('only a fresh deletion proof closes the account and recreated accounts
     const next = await login()
     assert.notEqual(next.user.id, first.user.id)
     globalThis.indexedDB = new IDBFactory()
+    globalThis.IDBKeyRange = IDBKeyRange
     const sample = createProject(new TextEncoder().encode('key\n1'), 'sample.csv', 'cleaning')
     await saveProject(sample, undefined, undefined, initialGuest)
     const local = await switchSpace(initialGuest, first.user.id)

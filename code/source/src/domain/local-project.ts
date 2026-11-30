@@ -1,4 +1,5 @@
-import type { ProjectSnapshot } from './project.ts'
+import type { Project, ProjectSnapshot } from './project.ts'
+import { sourceForVersion, toolNames } from './project.ts'
 import { validateProject } from './project-validation.ts'
 export type { ProjectSnapshot } from './project.ts'
 
@@ -59,7 +60,7 @@ export function currentSpace() {
 export function switchSpace(expected: ProjectSpace, owner: string | null, clearPrevious = false) {
   const next: ProjectSpace = { owner, generation: crypto.randomUUID() }
   return inStore<ProjectSpace>('readwrite', expected, (store, _current, done) => {
-    if (clearPrevious && expected.owner !== null && owner === null) { store.delete(projectKey(expected)); store.delete(['reuse',expected.owner]) }
+    if (clearPrevious && expected.owner !== null && owner === null) { store.delete(archiveRange(expected.owner)); store.delete(projectKey(expected)); store.delete(['reuse',expected.owner]) }
     store.put(next, identityKey)
     done(next)
   })
@@ -69,6 +70,7 @@ export function switchSpace(expected: ProjectSpace, owner: string | null, clearP
 export function clearClosedProject(owner: string) {
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(owner)) throw Error('本机清理标识无效。')
   return inStore<void>('readwrite',null,(store,_current,done)=>{
+    store.delete(archiveRange(owner))
     store.delete(projectKey({owner,generation:''}))
     store.delete(['reuse',owner])
     done()
@@ -133,6 +135,81 @@ export function reuseTemplates<T>(space: ProjectSpace, module: 'attendance'|'cle
         store.put({...saved,[module]:values},key)
       }
       done(values)
+    }
+  })
+}
+
+/** 仅枚举当前账号的保留项目，文件内容不会随列表读取。 */
+function archiveRange(owner:string) {
+  return IDBKeyRange.bound(['continued',owner],['continued',owner,[]])
+}
+function archivePrevious(store:IDBObjectStore,owner:string,project?:ProjectSnapshot) {
+  if(project)store.add(project,['continued',owner,crypto.randomUUID(),project.fileName])
+}
+/** 按实际工作簿及所选月份生成恢复摘要，旧版沿用工作表名称。 */
+export function projectSummary(project: ProjectSnapshot) {
+  if (project.version === 1) return { title: project.fileName, detail: project.sheetName }
+  const tool = project.lastTool
+  const inputId = project.modules[tool].inputId
+  const title = inputId ? sourceForVersion(project, inputId).fileName : project.fileName
+  const month = project.modules.attendance.config.month
+  const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month)
+  const detail = tool === 'attendance'
+    ? match ? `${match[1]} 年 ${Number(match[2])} 月考勤` : '考勤月份未选择'
+    : [toolNames[tool], project.sheetName].filter(Boolean).join(' · ')
+  return { title, detail }
+}
+
+/** 单次只读取一份历史快照，向界面交付摘要和原有存储键。 */
+export function keptProjects(space: ProjectSpace) {
+  type Entry = { id: string; name: string; title: string; detail: string }
+  return inStore<Entry[]>('readonly', space, (store, _, done, fail) => {
+    checkExpiry(space)
+    if (!space.owner) return done([])
+    const items: Entry[] = []
+    const request = store.openCursor(archiveRange(space.owner))
+    request.onsuccess = () => {
+      try {
+        checkExpiry(space)
+        const cursor = request.result
+        if (!cursor) return done(items)
+        const [, , id, name] = cursor.key as string[]
+        items.push({ id, name, ...projectSummary(cursor.value) })
+        cursor.continue()
+      } catch { fail(new Error('无法读取本账号保留的项目。')) }
+    }
+  })
+}
+
+/** 登录成功后，在同一事务内转移指定修订、保留原账号项目并撤销旧标签页写权限。 */
+export function continueGuest(expected:ProjectSpace,owner:string,expires:number,source:Project,current:Project,remaining?:Project) {
+  if(expected.owner!==null||!owner)throw Error('仅支持继续本页游客项目。')
+  const next={owner,generation:crypto.randomUUID(),validUntil:expires}
+  return inStore<ProjectSpace>('readwrite',expected,(store,_,done,fail)=>{
+    const guest=store.get(projectKey(expected)),previous=store.get(projectKey(next))
+    previous.onsuccess=()=>{
+      if(expires<=Date.now()||!sameSnapshot(guest.result,source))return fail(Error('游客项目或登录状态已变化，请重新核对。'))
+      archivePrevious(store,owner,previous.result)
+      store.put(current,projectKey(next))
+      if(remaining)store.put(remaining,projectKey(expected))
+      else store.delete(projectKey(expected))
+      store.put({owner,generation:next.generation},identityKey)
+      done(next)
+    }
+  })
+}
+
+/** 取回保留项目时同步保留当前项目，其他页面更新过的版本不能覆盖。 */
+export function swapKeptProject(space:ProjectSpace,id:string,name:string,expected?:ProjectSnapshot) {
+  return inStore<void>('readwrite',space,(store,_,done,fail)=>{
+    checkExpiry(space)
+    if(!space.owner)throw Error('请先登录。')
+    const owner=space.owner,key=['continued',owner,id,name]
+    const current=store.get(projectKey(space)),saved=store.get(key)
+    saved.onsuccess=()=>{
+      if(!saved.result||!sameSnapshot(current.result,expected))return fail(Error('项目已变化，请重新打开。'))
+      archivePrevious(store,owner,current.result)
+      store.put(saved.result,projectKey(space));store.delete(key);done()
     }
   })
 }
