@@ -78,3 +78,56 @@ dialog.jx-login-dialog{box-sizing:border-box;width:440px;max-width:calc(100vw - 
 .jx-login-dialog :focus-visible{outline:2px solid #3867d6;outline-offset:2px}
 .jx-login-dialog input:not([type=checkbox]):focus{outline:0;border-color:#3867d6;box-shadow:0 0 0 2px rgba(56,103,214,.14)}
 @media(max-width:460px){dialog.jx-login-dialog{padding:21px 19px 15px}.jx-login-dialog .jx-code-row{grid-template-columns:minmax(0,1fr) 100px;gap:8px}}
+
+/* 游客登录窗口：验证码与密码两种表单共用，切换和找回密码仍使用原布局。 */
+dialog.jx-login-dialog.jx-guest-login {
+  width: 440px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 28px 30px 18px;
+  border-radius: 14px;
+}
+.jx-guest-login .jx-account-heading {
+  position: relative;
+  justify-content: center;
+  min-height: 33px;
+  margin: 0 0 20px;
+  padding: 0 32px;
+}
+.jx-guest-login .jx-account-heading h2 { margin: 0; text-align: center; }
+.jx-guest-login .jx-account-close { position: absolute; right: 0; top: 50%; transform: translateY(-50%); }
+.jx-guest-login .jx-login-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 20px;
+  border: 0;
+}
+.jx-guest-login .jx-login-tabs button {
+  min-height: 40px; margin: 0; padding: 7px 8px;
+  border: 0; border-radius: 0;
+  background: transparent; color: #52647d;
+  font-size: 16px; font-weight: 400;
+}
+.jx-guest-login .jx-login-tabs button[aria-pressed="true"] {
+  color: #2458c7; font-weight: 600;
+}
+.jx-guest-login .jx-login-tabs button[aria-pressed="true"]::after { content: none; }
+.jx-guest-login .jx-login-field { margin: 0 0 18px; }
+.jx-guest-login .jx-login-field-head { margin: 0; }
+.jx-guest-login .jx-code-row { gap: 8px; }
+.jx-guest-login .jx-login-link { display: block; line-height: 20px; margin: 6px 0 0 auto; }
+.jx-guest-login .jx-login-field:has(.jx-code-row) { padding-bottom: 26px; }
+.jx-guest-login .jx-code-row button:disabled { background: #e6edf9; color: #677891; border-color: #e6edf9; }
+.jx-guest-login button.jx-primary-login:disabled { color: #65748a; background: #e1e6ed; border-color: #e1e6ed; }
+.jx-guest-login .jx-login-submit { margin-top: 16px; gap: 8px; }
+.jx-guest-login button.jx-guest-link { color: #697586; font-size: 12px; font-weight: 400; }
+.jx-guest-login :is(button, a),
+.jx-login-dialog.jx-guest-login :is(.jx-guest-link, .jx-login-link, .jx-account-consent a):is(:hover, :focus, :active) { text-decoration: none; }
+.jx-guest-login #create-note {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+@media (max-width: 460px) {
+  dialog.jx-login-dialog.jx-guest-login { padding: 22px 18px 14px; }
+}
