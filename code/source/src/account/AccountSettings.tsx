@@ -26,7 +26,7 @@ export function AccountSettings() {
 }
 
 /** 密码、换绑和注销分别提交对应的凭据，云端变更确认后再切换本机分区。 */
-function SecurityDialog({ action, user, change, close }: { action: Action; user: AccountUser; change: AccountContextValue['change']; close: () => void }) {
+export function SecurityDialog({ action, user, change, close }: { action: Action; user: AccountUser; change: AccountContextValue['change']; close: () => void }) {
   const [version, setVersion] = useState(''), [email, setEmail] = useState(''), [current, setCurrent] = useState(''), [password, setPassword] = useState('')
   const [proof, setProof] = useState(emptyProof), [oldProof, setOldProof] = useState(emptyProof), [clear, setClear] = useState(false)
   const { busy, error, setError, run } = useSubmit()
