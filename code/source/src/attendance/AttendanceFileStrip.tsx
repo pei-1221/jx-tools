@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { ReviewIcon } from './ReviewIcon'
 /** 显示当前考勤文件及对应操作。 */
 export function AttendanceFileStrip({
@@ -7,7 +8,7 @@ export function AttendanceFileStrip({
   blocks,
   busy,
   onReplace,
-  onProject,
+  projectPanel,
   onRules,
 }: {
   fileName: string
@@ -16,7 +17,7 @@ export function AttendanceFileStrip({
   blocks: boolean
   busy: boolean
   onReplace: () => void
-  onProject: () => void
+  projectPanel: ReactNode
   onRules: () => void
 }) {
   return (
@@ -39,14 +40,7 @@ export function AttendanceFileStrip({
           <ReviewIcon name="settings" />
           查看规则
         </button>
-        <button
-          className="secondary project-menu-button"
-          disabled={busy}
-          onClick={onProject}
-          aria-label="项目管理"
-        >
-          ⋯
-        </button>
+        {projectPanel}
       </div>
     </div>
   )

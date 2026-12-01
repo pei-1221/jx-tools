@@ -1,0 +1,51 @@
+button.jx-data-project-trigger.jx-dropdown-button {
+  height: 34px; min-width: 0; width: auto; flex: none; padding: 0 25px 0 11px;
+  border: 1px solid #dce4ef; border-radius: 5px; font-size: 13px; font-weight: 600;
+  white-space: nowrap; text-decoration: none;
+}
+button.jx-data-project-trigger.jx-dropdown-button::after { inset-inline-end: 7px; }
+button.jx-data-project-trigger[aria-expanded="true"] { background: #eef4ff; color: #244e9a; border-color: #bccceb; }
+button.jx-data-project-trigger[aria-expanded="true"]::after { transform: translateY(-50%) rotate(180deg); }
+.jx-data-project-panel {
+  position: fixed; z-index: 39; box-sizing: border-box; width: min(356px, calc(100vw - 16px)); overflow: auto;
+  background: white; color: #243754; border: 1px solid #d7e0ed; border-radius: 9px;
+  padding: 16px; box-shadow: 0 7px 23px #23365020; text-align: left; white-space: normal;
+  font: 14px/1.4 "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+.jx-data-project-panel * { box-sizing: border-box; }
+.jx-data-project-panel strong { display: block; font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+.jx-data-project-panel .jx-data-project-version,
+.jx-data-project-panel .jx-data-project-actions > div { display: flex; align-items: center; gap: 8px; }
+.jx-data-project-panel :is(button.secondary, select) {
+  position: static; height: 35px; min-height: 35px; margin: 0; border: 1px solid #cbd5e2;
+  border-radius: 5px; background: white; color: #29405e; box-shadow: none; text-decoration: none;
+}
+.jx-data-project-panel select { padding-inline: 7px; font: inherit; }
+.jx-data-project-panel .jx-data-project-version select { flex: 1; min-width: 0; text-overflow: ellipsis; }
+.jx-data-project-panel .jx-data-project-version button {
+  width: 35px; min-width: 35px; flex: 0 0 35px; padding: 0; display: grid; place-items: center;
+}
+.jx-data-project-panel button:disabled { background: #f6f8fa; color: #a6b1c0; border-color: #dfe5ee; }
+.jx-data-project-panel button:not(:disabled):hover { background: #edf3ff; color: #1e4ed8; }
+.jx-data-project-panel .transfer-panel { margin: 0; padding: 0; border: 0; }
+.jx-data-project-panel .transfer-panel > summary {
+  display: flex; align-items: center; gap: 8px; height: 45px; padding: 0; list-style: none;
+  border: 0; background: transparent; color: inherit; font-size: 13px; text-decoration: none; cursor: pointer;
+}
+.jx-data-project-panel .transfer-panel > summary::-webkit-details-marker { display: none; }
+.jx-data-project-panel .transfer-panel > summary::before {
+  content: ""; width: 6px; height: 6px; border-top: 1.5px solid; border-right: 1.5px solid;
+  transform: rotate(45deg); margin-inline: 3px;
+}
+.jx-data-project-panel .transfer-panel[open] > summary::before { transform: rotate(135deg); }
+.jx-data-project-panel .transfer-panel .button-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+.jx-data-project-panel .jx-data-project-actions { border-top: 1px solid #e0e6ee; padding-top: 13px; }
+.jx-data-project-panel .jx-data-project-actions button {
+  flex: 1; width: auto; min-width: 0; display: flex; align-items: center; justify-content: center;
+  gap: 8px; padding: 0 5px; font-size: 13px; font-weight: 500;
+}
+.jx-data-project-panel svg { flex: none; }
+
+.jx-data-project-panel :is(.jx-data-project-version, .transfer-panel) select {
+  padding-block: 0;
+}

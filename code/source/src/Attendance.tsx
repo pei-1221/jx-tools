@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { RosterDialog } from './membership/RosterDialog'
 import { AttendanceReuse } from './membership/AttendanceReuse'
 import { useAccount } from './account/context'
@@ -46,7 +47,7 @@ export function Attendance({
   fileName,
   saving,
   onReplace,
-  onProject,
+  projectPanel,
   state,
   busy,
   onConfig,
@@ -61,7 +62,7 @@ export function Attendance({
   fileName: string
   saving: boolean
   onReplace: () => void
-  onProject: () => void
+  projectPanel: ReactNode
   state: AttendanceState
   busy: boolean
   onConfig: (patch: Partial<AttendanceConfig>) => void
@@ -368,7 +369,7 @@ export function Attendance({
           blocks={source.layout === 'blocks'}
           busy={busy || saving}
           onReplace={onReplace}
-          onProject={onProject}
+          projectPanel={projectPanel}
           onRules={step >= 2 && accountUser && accountsEnabled && import.meta.env.VITE_MEMBERSHIP_PREVIEW==='1' ? ()=>setInspectRules(true) : openRules}
         />
       )}
