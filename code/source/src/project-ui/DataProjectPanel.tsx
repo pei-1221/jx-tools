@@ -97,7 +97,7 @@ export function DataProjectPanel(props: PanelProps) {
         {props.history && (['undo', 'redo'] as const).map(action => {
           const label = action === 'undo' ? '撤销上次清洗结果' : '恢复上次清洗结果'
           return <button type="button" key={action} className="secondary" title={label} aria-label={label}
-            disabled={props.disabled || !props.history?.[action]} onClick={props.history[action]}><PanelIcon name={action} /></button>
+            disabled={props.disabled || !props.history?.[action]} onClick={props.history![action]}><PanelIcon name={action} /></button>
         })}
       </div>
       {props.versionActions}
