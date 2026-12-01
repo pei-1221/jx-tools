@@ -1,3 +1,4 @@
+import { DataProjectPanel } from './project-ui/DataProjectPanel'
 import { confirmAttendanceAction } from './attendance/attendanceWindows'
 import { formulaPolicy, sumPolicy } from './cleaning/restore-sums'
 import { registerGuest } from './account/guest-project'
@@ -76,7 +77,6 @@ export function ImportCheck({
   const { project, busy, saving } = store
   const [packageMode, setPackageMode] = useState<'backup' | 'restore'>()
   const importField = useRef<HTMLInputElement>(null)
-  const [projectPanel, setProjectPanel] = useState(false)
   const [transferId, setTransferId] = useState('')
   const [cleaningSession, setCleaningSession] = useState(0)
   const [editingCleaning,setEditingCleaning]=useState(false)
@@ -228,7 +228,6 @@ export function ImportCheck({
         const restored = await store.open(snapshot, false)
         restoredSuccessfully = true
         setTransferId('')
-        setProjectPanel(false)
         onContinue(restored.lastTool)
       } catch (error) {
         failure = error
@@ -313,7 +312,7 @@ export function ImportCheck({
       onPick={async(id,name)=>{
         await swapKeptProject(space,id,name,store.recent)
         const restored=await store.restore()
-        setPackageMode(undefined);setTransferId('');setProjectPanel(false);setCleaningSession(s=>s+1);onContinue(restored.lastTool)
+        setPackageMode(undefined);setTransferId('');setCleaningSession(s=>s+1);onContinue(restored.lastTool)
       }}
       mode={packageMode}
       project={project}
@@ -391,32 +390,28 @@ export function ImportCheck({
     }
   }
   const versionPicker = input && cleaningHistory.length > 0 && (
-    <label className="project-history-picker">
-      <span>数据版本</span>
-      <select
-        aria-label="当前工作表的数据版本"
-        value={selectedCleaningVersion?.id}
-        disabled={busy || saving || sheetVersions.length < 2}
-        onChange={/* 切换已保存的数据版本；返回已有结果的输入时先确认。 */ (event) => {
-          const id = event.target.value
-          if (id !== input.id || replayTarget) {
-            void move('cleaning', id)
-            return
-          }
-          if (!cleaningResult || !window.confirm('切换到这个数据版本？已保存的结果可随时重新选择。')) return
-          void store.run(/* 把用户选定的历史清洗结果恢复为当前工作版本。 */ async () => {
-            await store.commit(/* 提交状态，把选定结果恢复为项目当前使用的清洗版本。 */ (current) => restoreCleaningResult(current, id, 'undo'))
-          })
-        }}
-      >
-        {sheetVersions.map(/* 转换 sheetVersions 中的每一项，提取版本序号供界面展示。 */ (data) => {
-          const entry = cleaningHistory[versionNumber(data) - 1]
-          return <option key={data.id} value={data.id}>{entry ? 'V' + entry.number + ' · ' + entry.label : data.label}</option>
-        })}
-      </select>
-    </label>
+    <select
+      aria-label="当前工作表的数据版本"
+      value={selectedCleaningVersion?.id}
+      disabled={busy || saving || sheetVersions.length < 2}
+      onChange={/* 切换已保存的数据版本；返回已有结果的输入时先确认。 */ (event) => {
+        const id = event.target.value
+        if (id !== input.id || replayTarget) {
+          void move('cleaning', id)
+          return
+        }
+        if (!cleaningResult || !window.confirm('切换到这个数据版本？已保存的结果可随时重新选择。')) return
+        void store.run(/* 把用户选定的历史清洗结果恢复为当前工作版本。 */ async () => {
+          await store.commit(/* 提交状态，把选定结果恢复为项目当前使用的清洗版本。 */ (current) => restoreCleaningResult(current, id, 'undo'))
+        })
+      }}
+    >
+      {sheetVersions.map(/* 转换 sheetVersions 中的每一项，提取版本序号供界面展示。 */ (data) => {
+        const entry = cleaningHistory[versionNumber(data) - 1]
+        return <option key={data.id} value={data.id}>{entry ? 'V' + entry.number + ' · ' + entry.label : data.label}</option>
+      })}
+    </select>
   )
-  const attendanceProjectOpen = projectPanel && tool === 'attendance'
   const fromAttendance = tool === 'cleaning' && project?.modules.cleaning.context === 'attendance'
   const cleaningState = project?.modules.cleaning
   const selectedResult=cleaningResult ?? (input?.kind==='cleaning' && !cleaningState?.pipeline && !cleaningState?.draft?.edits.length && !replayTarget && !cleaningState?.redoId ? input : undefined)
@@ -476,6 +471,71 @@ export function ImportCheck({
     </div>
   )
 
+  /** 文件栏和工具页使用同一弹层，直接接回当前模块的操作。 */
+  function renderDataProjectPanel(inAttendanceStrip: boolean) {
+    if (!project || !input || !tool) return null
+    const changeResult = (direction: 'undo' | 'redo') => {
+      void store.run(async () => {
+        await store.commit(current => restoreCleaningResult(current, input.id, direction))
+      })
+    }
+    const version = tool === 'cleaning' && versionPicker ? versionPicker : (
+      <select aria-label="数据版本" value={input.id} disabled={busy || saving || availableVersions.length < 2}
+        onChange={event => void move(tool, event.target.value)}>
+        {availableVersions.map(data => <option key={data.id} value={data.id}>{versionLabel(data)}</option>)}
+      </select>
+    )
+    return <DataProjectPanel key={JSON.stringify([project.id, tool, input.id])}
+      version={version} initialOpen={fromAttendance && !cleaningResult} disabled={busy || saving}
+      history={tool === 'cleaning' ? {
+        undo: cleaningResult ? () => changeResult('undo') : undefined,
+        redo: cleaningState?.redoId ? () => changeResult('redo') : undefined,
+      } : undefined}
+      versionActions={<>
+        {tool === 'cleaning' && canRollback && <button type="button" className="secondary" onClick={() => void rollback()}>回退到此版本</button>}
+        {tool === 'cleaning' && rollbackError && <p role="alert">{rollbackError}</p>}
+        {inAttendanceStrip && newer && <button type="button" className="secondary" onClick={() => void move(tool, newer.id)}>使用新版数据</button>}
+      </>}
+      transfer={transfer && (
+        <details className="transfer-panel">
+          <summary>用于其他工具</summary>
+          <label>
+            选择要共享的数据
+            <select
+              aria-label="用于其他工具的数据"
+              value={transfer.id}
+              disabled={busy}
+              onChange={/* 输入或选择改变时，更新transferId。 */ (event) => setTransferId(event.target.value)}
+            >
+              {outputs.map(/* 转换 outputs 中的每一项，生成下拉选项。 */ (data) => (
+                <option key={data.id} value={data.id}>
+                  {data.id === input?.id ? '当前输入 · ' : '结果 · '}
+                  {data.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="button-row">
+            {(Object.keys(toolNames) as Tool[])
+              .filter(/* 保留满足“目标不等于tool”的记录。 */ (target) => target !== tool)
+              .map(/* 列出允许接收该数据版本的目标模块。 */ (target) => (
+                <button
+                  key={target}
+                  className="secondary"
+                  type="button"
+                  disabled={busy}
+                  onClick={/* 点击时，将目标工具绑定到指定数据版本后切换页面。 */ () => move(target, transfer.id)}
+                >
+                  {target === 'attendance' ? '进入考勤（校验数据）' : '用于' + toolNames[target]}
+                </button>
+              ))}
+          </div>
+        </details>
+      )}
+      backup={() => setPackageMode('backup')} restore={() => setPackageMode('restore')} restoreDisabled={!store.ready}
+    />
+  }
+
   const controls = (
     <>
       <input
@@ -487,21 +547,7 @@ export function ImportCheck({
         onChange={selectFile}
         disabled={busy || !store.ready}
       />
-      {attendanceProjectOpen && (
-        <div className="review-project-backdrop" onClick={/* 点击时，更新projectPanel为假。 */ () => setProjectPanel(false)} />
-      )}
-      <section
-        className={'project-controls card' + (attendanceProjectOpen ? ' review-project-open' : '')}
-        role={attendanceProjectOpen ? 'dialog' : undefined}
-        aria-label={attendanceProjectOpen ? '项目管理' : undefined}
-      >
-        {attendanceProjectOpen && (
-          <header className="attendance-project-heading"><h2>项目管理</h2>
-          <button aria-label="关闭项目管理" className="secondary review-project-close" onClick={/* 点击时，更新projectPanel为假。 */ () => setProjectPanel(false)}>
-            ×
-          </button>
-          </header>
-        )}
+      <section className="project-controls card">
         {project && input ? (
           <div className="project-source-bar">
             <div className="project-file-card">
@@ -543,61 +589,7 @@ export function ImportCheck({
               >
                 更换文件
               </button>
-              <details
-                className="project-tools-panel"
-                open={attendanceProjectOpen || (fromAttendance && !cleaningResult) || undefined}
-              >
-                <summary>数据与项目</summary>
-                <div className="project-tools-content">
-                  {tool==='cleaning' && <>{versionPicker}
-                    {canRollback && <button className="secondary" onClick={/* 回退到选定的数据版本。 */ ()=>void rollback()}>回退到此版本</button>}
-                    {rollbackError && <p role="alert">{rollbackError}</p>}
-                    {cleaningResult && <button className="secondary" onClick={/* 撤销最近一次清洗结果。 */ ()=>void store.run(/* 将撤销操作写入本地项目。 */ async()=>{
-                      await store.commit(/* 恢复撤销前的数据版本。 */ current=>restoreCleaningResult(current,input.id,'undo'))
-                    })}>撤销上次结果</button>}
-                    {cleaningState?.redoId && <button className="secondary" onClick={/* 重做最近撤销的清洗。 */ ()=>void store.run(/* 将重做操作写入本地项目。 */ async()=>{
-                      await store.commit(/* 重新选中上次撤销的结果。 */ current=>restoreCleaningResult(current,input.id,'redo'))
-                    })}>恢复上次结果</button>}
-                  </>}
-                  {transfer && project && tool && (
-                    <details className="transfer-panel">
-                      <summary>用于其他工具</summary>
-                      <label>
-                        选择要共享的数据
-                        <select
-                          aria-label="用于其他工具的数据"
-                          value={transfer.id}
-                          disabled={busy}
-                          onChange={/* 输入或选择改变时，更新transferId。 */ (event) => setTransferId(event.target.value)}
-                        >
-                          {outputs.map(/* 转换 outputs 中的每一项，生成下拉选项。 */ (data) => (
-                            <option key={data.id} value={data.id}>
-                              {data.id === input?.id ? '当前输入 · ' : '结果 · '}
-                              {data.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <div className="button-row">
-                        {(Object.keys(toolNames) as Tool[])
-                          .filter(/* 保留满足“目标不等于tool”的记录。 */ (target) => target !== tool)
-                          .map(/* 列出允许接收该数据版本的目标模块。 */ (target) => (
-                            <button
-                              key={target}
-                              className="secondary"
-                              type="button"
-                              disabled={busy}
-                              onClick={/* 点击时，将目标工具绑定到指定数据版本后切换页面。 */ () => move(target, transfer.id)}
-                            >
-                              {target === 'attendance' ? '进入考勤（校验数据）' : '用于' + toolNames[target]}
-                            </button>
-                          ))}
-                      </div>
-                    </details>
-                  )}
-                  {projectActions}
-                </div>
-              </details>
+              {renderDataProjectPanel(false)}
             </div>
             {input.footerRows && (
               <p className="project-source-note">跨模块处理时自动排除末尾合计。</p>
@@ -690,11 +682,8 @@ export function ImportCheck({
               input={input}
               fileName={inputFileName}
               saving={saving}
-              onReplace={/* 响应 onReplace，更新projectPanel为假，触发控件操作。 */ () => {
-                setProjectPanel(false)
-                importField.current?.click()
-              }}
-              onProject={/* 响应 onProject，更新projectPanel为真。 */ () => setProjectPanel(true)}
+              onReplace={() => importField.current?.click()}
+              projectPanel={renderDataProjectPanel(true)}
               state={project.modules.attendance}
               busy={busy}
               onConfig={attendanceConfig}

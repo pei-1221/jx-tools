@@ -15,6 +15,7 @@
     "dev": "vite --host 127.0.0.1 --strictPort",
     "lint": "eslint . --max-warnings=0",
     "build": "tsc --noEmit && vite build && node scripts/complete-licenses.mjs",
+    "build:windows": "npm run build && node scripts/embed-accepted-attendance-help.mjs",
     "preview": "vite preview --host 127.0.0.1 --strictPort",
     "ci": "node scripts/harden-glob.mjs --check && npm run lint && npm run typecheck && npm test && npm run build && npm run build:admin && npm run build:help-function && node scripts/check-help-function.mjs && node scripts/build-usage.mjs",
     "build:help-function": "node scripts/build-help-function.mjs",
