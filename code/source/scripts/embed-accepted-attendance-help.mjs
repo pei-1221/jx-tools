@@ -1,3 +1,4 @@
+import { TextDecoder } from 'node:util'
 import { readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { argv } from 'node:process'
