@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './cleaning/dropdown-buttons.css';
 
 :root {
   --jx-light: #edf3ff;
