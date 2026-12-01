@@ -1,0 +1,41 @@
+/* 清洗自定义选择器保留原字符占位宽度，避免文字和相邻控件移动。 */
+:is(.project-header-picker, .jq-picker) button.jq-pop-trigger:has(> span[aria-hidden="true"]:last-child),
+.jx-dropdown-button {
+  position: relative;
+}
+
+:is(.project-header-picker, .jq-picker) button.jq-pop-trigger > span[aria-hidden="true"]:last-child {
+  visibility: hidden;
+}
+
+/* 新下拉按钮使用此类预留右侧图标空间。原生 select 沿用浏览器箭头。 */
+.jx-dropdown-button {
+  padding-inline-end: 22px;
+}
+
+:is(.project-header-picker, .jq-picker) button.jq-pop-trigger:has(> span[aria-hidden="true"]:last-child)::after,
+.jx-dropdown-button::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: 2px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  transform: translateY(-50%);
+  background-color: #33415a;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4.2L6 8.3L10 4.2' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E") center / contain no-repeat;
+  pointer-events: none;
+}
+
+:is(.project-header-picker, .jq-picker) button.jq-pop-trigger:disabled::after,
+.jx-dropdown-button:disabled::after {
+  background-color: currentColor;
+}
+
+@media (forced-colors: active) {
+  :is(.project-header-picker, .jq-picker) button.jq-pop-trigger::after,
+  .jx-dropdown-button::after {
+    background-color: currentColor;
+    forced-color-adjust: none;
+  }
+}
