@@ -1,5 +1,4 @@
-import { ReusePanel } from '../membership/ReusePanel'
-import { cleaningTemplate, applyCleaningTemplate } from '../membership/reuse-data'
+import { CleaningPlans } from './CleaningPlans'
 import { accountsEnabled } from '../account/client'
 import { useAccount } from '../account/context'
 import { Fragment, useMemo, useEffect, useRef, useState } from 'react'
@@ -361,13 +360,9 @@ export function QueryWorkbench({ reuseBatch, input, result, sheets:storedSheets,
             </li>)}</ol>
           </>}
         </WorkbenchPopover>
+        {import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && <CleaningPlans input={input} current={current} steps={plan} sheets={sheets} batch={reuseBatch} fileName={fileName} bytes={sourceBytes} display={display} disabled={locked || !!editor || loadingFormats || !!recoveryIssue} commit={(next,output)=>onSave(next,output,stagedFile)} />}
         <TableExport label="导出" disabled={locked || !!editor || loadingFormats || !!recoveryIssue} onExport={exportResult} /></div>
     </div>
-    {import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && <ReusePanel<Query[]> module="cleaning" sourceBytes={sourceBytes} batch={reuseBatch} relatedBatch={saved=>JSON.stringify(saved.filter(step=>step.action==='tables').map(step=>sheets.filter(sheet=>sheet.sheetName===step.sheet && sheet.id!==input.id).map(sheet=>sheet.id)))} disabled={locked || !!editor || loadingFormats || !!recoveryIssue}
-      capture={()=>cleaningTemplate(plan,sheets)} prepare={async saved=>{
-        const output=applyCleaningTemplate(saved,input,sheets)
-        return {bytes:await dataTask('export',{rows:output.rows,name:input.sheetName,format:'xlsx',dates:exportDatesFor(output)}),name:'清洗结果.xlsx'}
-      }}/>}
     {recovery}
     {recoveryIssue && <p className="jx-clean-error" role="alert">历史计算结果待核对：{recoveryIssue}。{parentReview?'请先核对上游版本。':'请在「步骤」中复核后应用。'}</p>}
     {editor && q && <fieldset className="jq-editor" disabled={locked} aria-labelledby="jq-editor-title">
