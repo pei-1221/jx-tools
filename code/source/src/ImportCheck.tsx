@@ -314,6 +314,9 @@ export function ImportCheck({
         const restored=await store.restore()
         setPackageMode(undefined);setTransferId('');setCleaningSession(s=>s+1);onContinue(restored.lastTool)
       }}
+      currentSourceId={inputSource?.id ?? (project && project.modules[project.lastTool].inputId
+        ? sourceForVersion(project, project.modules[project.lastTool].inputId).id : undefined)}
+      tool={tool}
       mode={packageMode}
       project={project}
       onClose={/* 窗口关闭后，更新packageMode。 */ () => setPackageMode(undefined)}
