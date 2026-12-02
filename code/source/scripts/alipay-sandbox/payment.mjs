@@ -10,10 +10,10 @@ function canonical(fields) {
     .map(key => key + '=' + fields[key]).join('&')
 }
 
-export async function checkout(accounts, token, product, config) {
+export function signedSandboxCheckout(order, product, config) {
+  if (!/^JXSB[a-f0-9]{32}$/.test(order)) throw Error('需要沙箱测试订单号')
   if (!['cleaning-month', 'attendance-month'].includes(product)) throw Error('请选择单模块月卡')
   const item = products[product]
-  const order = 'JXSB' + randomUUID().replaceAll('-', '')
   const timestamp = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 19).replace('T', ' ')
   const fields = {
     app_id: config.appId, method: 'alipay.trade.page.pay', charset: 'utf-8',
@@ -22,9 +22,15 @@ export async function checkout(accounts, token, product, config) {
       subject: item.name, product_code: 'FAST_INSTANT_TRADE_PAY'}),
   }
   const signature = sign('RSA-SHA256', Buffer.from(canonical(fields)), config.privateKey)
+  return gateway + '?' + new URLSearchParams({...fields, sign: signature.toString('base64')})
+}
+
+export async function checkout(accounts, token, product, config) {
+  const order = 'JXSB' + randomUUID().replaceAll('-', '')
+  const url = signedSandboxCheckout(order, product, config)
   await accounts.withMember(token, (store, owner) =>
-    store.put(orders, order, {owner, product, cents: item.cents}))
-  return { order, url: gateway + '?' + new URLSearchParams({...fields, sign: signature.toString('base64')}) }
+    store.put(orders, order, {owner, product, cents: products[product].cents}))
+  return { order, url }
 }
 
 function parseNotification(body, config) {
