@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import './backup-files.css'
 import { ToolIcon } from '../ToolIcon'
-import type { ProjectSnapshot } from '../domain/project'
+import { backupFileLabels, backupHistory, backupSelection } from '../domain/backup-selection'
+import type { ProjectSnapshot, Tool } from '../domain/project'
 import { useDataTask } from '../workers/useDataTask'
 import { KeptProjects } from './KeptProjects'
 import { projectSummary, type ProjectSpace } from '../domain/local-project'
@@ -58,8 +60,10 @@ export function ProjectBackup({
   mode,
   project,
   onClose,
-  onRestore, space, onPick,
+  onRestore, space, onPick, currentSourceId, tool,
 }: {
+  currentSourceId?: string
+  tool?: Tool
   space: ProjectSpace
   onPick: (id: string, name: string) => Promise<void>
   mode: 'backup' | 'restore'
@@ -71,6 +75,13 @@ export function ProjectBackup({
   const dialog = useRef<HTMLDialogElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const lock = useRef(false)
+  const files = project && project.version !== 1 && project.sources?.length ? project.sources :
+    project ? [{id: 'legacy', fileName: project.fileName}] : []
+  const currentId = files.find(file => file.id === currentSourceId)?.id ?? files[0]?.id ?? ''
+  const [selected, setSelected] = useState<string[]>(() => currentId ? [currentId] : [])
+  const omitted = useMemo(() => mode === 'backup' && project ? backupHistory(project, selected).omitted : [], [project, selected, mode])
+  const labels = useMemo(() => mode === 'backup' ? backupFileLabels(project) : new Map<string, string>(), [project, mode])
+  const ordered = [...files].sort((a, b) => Number(b.id === currentId) - Number(a.id === currentId))
   const [encrypted, setEncrypted] = useState(false)
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -124,7 +135,7 @@ export function ProjectBackup({
       if (!project) throw new Error('请先打开项目。')
       if (encrypted && (!password || password !== confirmation))
         throw new Error('请输入密码，并确保两次输入一致。')
-      const payload = await task('pack', { project, password: encrypted ? password : undefined })
+      const payload = await task('pack', { project: backupSelection(project, selected, currentId, tool), password: encrypted ? password : undefined })
       const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }))
       const a = document.createElement('a')
       a.href = url
@@ -160,12 +171,17 @@ export function ProjectBackup({
       <fieldset disabled={busy}>
         {mode === 'backup' ? (
           <>
-            <p>将当前项目及核对记录下载到本机，方便恢复或迁移。V4 备份需使用 V41 或更新版本恢复。</p>
-            <div className="project-file-card">
-              <span className="project-file-icon">XLS</span>
-              <strong>{project?.fileName}</strong>
-            </div>
-            <SourceSummary project={project} />
+            <div className="backup-file-heading"><h3>选择文件</h3><small aria-live="polite">已选 {selected.length} 个</small></div>
+            <div className="backup-file-list">{ordered.map(file => <label key={file.id}>
+              <input type="checkbox" checked={selected.includes(file.id)} onChange={event => {
+                const checked = event.target.checked
+                setSelected(previous => checked ? [...previous, file.id] : previous.filter(id => id !== file.id))
+                setError('')
+              }}/>
+              <strong>{file.fileName}</strong><small>{file.id === currentId ? '当前文件' : labels.get(file.id) ?? '项目文件'}</small>
+            </label>)}</div>
+            {omitted.length > 0 && <div role="status"><p>{omitted.join('；')}。</p><p>按当前选择下载会略过这些结果和后续版本。勾选引用文件可一并备份。</p></div>}
+            <h3>备份方式</h3>
             <label className={`backup-choice ${!encrypted ? 'selected' : ''}`}>
               <input
                 type="radio"
@@ -282,7 +298,7 @@ export function ProjectBackup({
           </button>
         )}
         {mode === 'backup' ? (
-          <button disabled={busy} onClick={download}>
+          <button disabled={busy || !selected.length} onClick={download}>
             {encrypted ? '下载加密备份' : '下载普通备份'}
           </button>
         ) : snapshot ? (
