@@ -6,7 +6,7 @@ import type { PublishedHelp } from './model'
 
 // 快照仅属于单文件离线预览；网站仍通过原来的公开读取接口取得帮助。
 const cached: Record<Guide, PublishedHelp | null> = {
-  attendance: embeddedGuide('attendance'), cleaning: embeddedGuide('cleaning'),
+  statistics:null, statisticsTour:null, attendance: embeddedGuide('attendance'), cleaning: embeddedGuide('cleaning'),
 }
 const pending: Partial<Record<Guide, Promise<void>>> = {}
 const listeners = new Set<() => void>()

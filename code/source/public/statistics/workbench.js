@@ -40,7 +40,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('scroll',()=>closeStatMenu(),true);window.addEventListener('resize',()=>closeStatMenu());
 function columnActions(button,col){
  const actions=[];
- if(col.field)actions.push(col.field===state.date?['选择显示月份',()=>$('periodBtn').click()]:['筛选'+names[col.field],()=>setFilters(col.field)]);
+ if(col.field)actions.push(col.field===state.date?['选择显示月份',()=>$('periodBtn').click()]:['筛选'+names[col.field],()=>{closePanel();setFilters(col.field)}]);
  function sort(direction){state.sort=direction?{key:col.key,direction}:null;render()}
  actions.push([col.field?'升序排列':'从大到小',()=>sort(col.field?1:-1)],[col.field?'降序排列':'从小到大',()=>sort(col.field?-1:1)]);
  if(state.sort?.key===col.key)actions.push(['恢复默认顺序',()=>sort(0)]);
@@ -54,10 +54,12 @@ const displayDates=new Map();
 for(const [line,col,,text] of input.dateCells||[]){
  if(fields[col]){fields[col].date=true;fields[col].number=false;displayDates.set(line+','+col,text)}
 }
+const fieldsByKey=new Map(fields.map(f=>[f.key,f]));
 const names=Object.fromEntries(fields.map(f=>[f.key,f.label]));
 const numbers=Object.fromEntries(fields.filter(f=>f.number).map(f=>[f.key,f.label]));
 const dates=Object.fromEntries(fields.filter(f=>f.date).map(f=>[f.key,f.label]));
 const rows=recordsOf(matrix.slice(1),fields,Object.fromEntries(fields.map(f=>[f.key,f.i])),input.date1904,input.sourceRows);
+
 const fresh=defaults(fields,rows);
 if(host.legacy && host.legacy.group!=='' && host.legacy.amount!==''){
  const group=fields[Number(host.legacy.group)],amount=fields[Number(host.legacy.amount)];
@@ -68,6 +70,7 @@ let state=saved?.state || fresh, savedWidths=saved?.widths || {}, lastSaved=JSON
 let latestReport, statusTimer;
 function publish(report){
  latestReport=report;
+ if(editing)return;
  const settings={input:input.id,state,widths:savedWidths}, text=JSON.stringify(settings);
  if(text===lastSaved)return;
  lastSaved=text;
@@ -82,11 +85,11 @@ function updateSummary(r){
  $('visiblePeriod').textContent=state.date?'显示期间　'+(state.shown?.join('、') || '全部'):'';
  $('filterSummary').textContent=Object.entries(state.filters).map(([k,v])=>names[k]+' '+v.join('、')).join(' / ');
  const cards=[];
- if(state.amount)cards.push([names[state.amount]+'合计',num(r.visible.reduce((s,x)=>s+(x['n'+state.amount]??0),0)),/金额|预算|收入|支出|成本/.test(names[state.amount])?'元':'']);
+ if(state.amount)cards.push([names[state.amount]+'合计',num(sumField(r.visible,state.amount)),/金额|预算|收入|支出|成本/.test(names[state.amount])?'元':'']);
  cards.push(['记录条数',r.visible.length,'条']);
  const people=fields.find(f=>/报销人|员工姓名|员工号/.test(f.name));
  const u=people?.key||state.unique;
- if(u)cards.push([people?'人数':names[u]+'去重数',unique(r.visible,u).filter(Boolean).length,people?'人':'']);
+ if(u)cards.push([people?'人数':names[u]+'去重数',distinctCount(r.visible,u),people?'人':'']);
  $('summary').innerHTML=cards.map(([label,n,u])=>'<div class="measure"><span>'+xmlEscape(label)+'</span><strong>'+xmlEscape(n)+'<small>'+u+'</small></strong></div>').join('');
 }
 function setFilters(only){
@@ -98,38 +101,150 @@ function setFilters(only){
   state.filters=next;
  });
 }
-function showPeriods(){
- const months=values(state.date).filter(m=>m && (!state.filters[state.date]||state.filters[state.date].includes(m)));
- showModal('显示期间','<fieldset><legend>页面与导出展示的月份</legend>'+listChoices('shown',months,new Set(state.shown??months),v=>v)+'</fieldset><p id="issue" class="feedback"></p>',()=>{
-  const selected=checked('shown');if(!selected.length)return error('请选择展示月份。');state.shown=selected;
+const panel=$('statPanel');
+const panelChecked=name=>Array.from(panel.querySelectorAll('input[name="'+name+'"]:checked'),input=>input.value);
+let editing=null;
+function closePanel(apply=false){
+ if(!editing)return;
+ const previous=editing;
+ if(!apply){state=previous.state;savedWidths=previous.widths}
+ editing=null;
+ panel.hidden=true;
+ panel.replaceChildren();
+ previous.button.setAttribute('aria-expanded','false');
+ $('previewStatus').hidden=true;
+ render();
+}
+function openPanel(button,html,read,prepare){
+ editing={button,state,widths:savedWidths};
+ state=structuredClone(state);
+ savedWidths=structuredClone(savedWidths);
+ button.setAttribute('aria-expanded','true');
+ panel.setAttribute('aria-labelledby',button.id);
+ panel.innerHTML=html;
+ panel.hidden=false;
+ const issue=$('panelIssue'),apply=$('panelApply');
+ function preview(){
+  const message=read()||'';
+  issue.textContent=message;
+  apply.disabled=Boolean(message);
+  if(message)return;
+  render();
+ }
+ if(prepare)prepare();
+ panel.onchange=preview;
+ apply.onclick=()=>{preview();if(!apply.disabled){closePanel(true);button.focus({preventScroll:true})}};
+ $('panelCancel').onclick=()=>{closePanel();button.focus({preventScroll:true})};
+ panel.onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();closePanel();button.focus({preventScroll:true})}};
+}
+const panelActions='<div class="panel-actions"><button id="panelCancel">取消</button><button class="primary" id="panelApply">应用</button></div>';
+const panelIssue='<p id="panelIssue" role="status"></p>';
+function groupedPanel(title,body){
+ return '<div class="panel-top"><h3>'+title+'</h3>'+panelActions+'</div>'+body+panelIssue;
+}
+function inlineFilters(){
+ const sets=fields.map(({key,label})=>{
+  const items=values(key);
+  return '<fieldset><legend>'+xmlEscape(label)+'</legend>'+listChoices('pick'+key,items,new Set(state.filters[key]||items),v=>fieldLabel(key,v))+'</fieldset>';
+ });
+ openPanel($('filterBtn'),groupedPanel('数据筛选','<div class="filter-sets">'+sets.join('')+'</div>'),()=>{
+  const filters={};
+  for(const {key,label} of fields){
+   const picks=panelChecked('pick'+key);
+   if(!picks.length&&rows.length)return '请至少选择一个'+label+'。';
+   if(picks.length<values(key).length)filters[key]=picks;
+  }
+  state.filters=filters;
  });
 }
-function editFields(){
- const metricKeys=Object.keys(metric).filter(k=>(Object.keys(numbers).length||['count','uniq'].includes(k))&&(Object.keys(dates).length||!['mom','yoy'].includes(k)));
- showModal('字段设置','<fieldset><legend>行字段</legend>'+listChoices('row',Object.keys(names),new Set(state.row),k=>names[k])+'</fieldset>'+
- '<fieldset><legend>列字段</legend><select id="colSelect" class="cfg-select"></select></fieldset>'+
- '<div class="cfg-more">'+(Object.keys(numbers).length?'<label>数值字段<select id="amountField">'+options(numbers,state.amount)+'</select></label>':'')+
- (Object.keys(dates).length?'<label>期间字段<select id="dateField">'+options({'':'无',...dates},state.date)+'</select></label>':'')+'</div>'+
- '<fieldset><legend>统计指标</legend>'+listChoices('met',metricKeys,new Set(state.met),k=>metric[k])+'</fieldset>'+
- '<div class="ratio-box" id="ratioConfig"><div class="ratio-grid"><label>分子（求和）<select id="numField">'+options(numbers,state.numerator)+'</select></label><span>÷</span><label>分母（求和）<select id="denField">'+options(numbers,state.denominator)+'</select></label></div><p id="ratioMath"></p></div>'+
- '<div class="cfg-more"><label id="uniqConfig">去重字段<select id="uniqSelect">'+options(names,state.unique)+'</select></label><label id="basisConfig">占比<select id="basisSelect">'+options({col:'占列合计',row:'占行合计',all:'占总计'},state.basis)+'</select></label></div><p id="issue" class="feedback"></p>',()=>{
-  const row=checked('row'),met=checked('met'),date=$('dateField')?.value||'';
-  if(!row.length||!met.length)return error('请至少选择一个行字段和一个统计指标。');
-  if(!date&&met.some(k=>k==='mom'||k==='yoy'))return error('请选择用于对比的期间字段。');
-  if(date!==state.date)state.shown=date?values(date).filter(Boolean).slice(-2):null;
-  Object.assign(state,{row,met,date,col:$('colSelect').value,amount:$('amountField')?.value||'',unique:$('uniqSelect').value,basis:$('basisSelect').value,numerator:$('numField').value,denominator:$('denField').value,sort:null});
-  if(!state.col)state.view='group';
+function inlinePeriods(){
+ const months=values(state.date).filter(m=>m&&(!state.filters[state.date]||state.filters[state.date].includes(m)));
+ openPanel($('periodBtn'),groupedPanel('显示期间','<fieldset><legend>页面与导出展示的月份</legend>'+listChoices('shown',months,new Set(state.shown??months),v=>v)+'</fieldset>'),()=>{
+  const picks=panelChecked('shown');
+  if(!picks.length)return '请选择展示月份。';
+  state.shown=picks;
  });
- function cols(selected){const allowed={'':'无列字段',...Object.fromEntries(Object.entries(names).filter(([k])=>!checked('row').includes(k)))};$('colSelect').innerHTML=options(allowed,allowed[selected]?selected:'')}
- function extras(){const met=checked('met');$('ratioConfig').hidden=!met.includes('ratio');$('uniqConfig').hidden=!met.includes('uniq');$('basisConfig').hidden=!met.includes('share');
-  if(met.includes('ratio')){const sum=k=>latestReport.visible.reduce((n,r)=>n+(r['n'+k]??0),0),a=sum($('numField').value),b=sum($('denField').value);$('ratioMath').textContent='当前显示期间　'+num(a)+' ÷ '+num(b)+' = '+(b?pct(a/b):'分母为 0')}}
- cols(state.col);extras();document.querySelectorAll('[name=row]').forEach(el=>el.onchange=()=>cols($('colSelect').value));document.querySelectorAll('[name=met],#numField,#denField').forEach(el=>el.onchange=extras);
 }
+function inlineFields(){
+ const fieldOptions=(items,value)=>options(Object.fromEntries(Object.entries(items).map(([key,label])=>[key,xmlEscape(label)])),value);
+ const groups=[['常用',['sum','count','avg','max','min','uniq','valid']],['占比与比值',['share','ratio']],['期间比较',['yoy','mom','yearDiff','monthDiff']],['累计与排名',['ytd','rank']]];
+ const hasNumbers=Object.keys(numbers).length>0,hasDates=Object.keys(dates).length>0;
+ const metricGroups=groups.map(([label,items])=>{
+  const keys=items.filter(k=>(hasNumbers||['count','uniq'].includes(k))&&(hasDates||!calendarMetrics.has(k)));
+  return keys.length?'<div class="metric-group"><span>'+label+'</span>'+listChoices('met',keys,new Set(state.met),k=>metric[k])+'</div>':'';
+ }).join('');
+ const selector=(label,id,opts,value)=>'<label>'+label+'<select id="'+id+'">'+fieldOptions(opts,value)+'</select></label>';
+ const layout='<div class="layout-side"><div class="panel-top"><h3>字段布局</h3></div><div class="row-fields"><span>行字段</span>'+listChoices('row',Object.keys(names),new Set(state.row),k=>names[k])+'</div><div class="panel-selects">'+selector('列字段','colSelect',{},'')+(hasNumbers?selector('数值字段','amountField',numbers,state.amount):'')+(hasDates?selector('期间字段','dateField',{'':'无',...dates},state.date):'')+'</div></div>';
+ const extraOptions='<div id="extraRankAndYtd" class="panel-selects" hidden>'+selector('累计范围','ytdRange',{year:'本年累计'},'year')+selector('排名依据','rankBasis',{sum:'合计',avg:'平均值',valid:'有效数值个数'},state.rankBasis||'sum')+selector('排名顺序','rankOrder',{desc:'从高到低',asc:'从低到高'},state.rankOrder||'desc')+'</div>';
+ const extra=extraOptions+'<div id="ratioConfig" hidden><div class="panel-selects">'+selector('分子（求和）','numField',numbers,state.numerator)+selector('分母（求和）','denField',numbers,state.denominator)+'</div><p id="ratioMath"></p></div><div class="panel-selects"><div id="uniqConfig" hidden>'+selector('去重字段','uniqSelect',names,state.unique)+'</div><div id="basisConfig" hidden>'+selector('占比','basisSelect',{col:'占列合计',row:'占行合计',all:'占总计'},state.basis)+'</div></div>';
+ const body='<div class="field-columns">'+layout+'<div class="metric-side"><div class="panel-top"><h3>统计指标</h3>'+panelActions+'</div>'+metricGroups+extra+'</div></div>'+panelIssue;
+ function choices(previous){
+  const row=panelChecked('row');
+  const allowed={'':'无列字段',...Object.fromEntries(Object.entries(names).filter(([k])=>!row.includes(k)))};
+  $('colSelect').innerHTML=fieldOptions(allowed,Object.hasOwn(allowed,previous)?previous:'');
+ }
+ function extras(){
+  const met=panelChecked('met');
+  $('ratioConfig').hidden=!met.includes('ratio');
+  $('uniqConfig').hidden=!met.includes('uniq');
+  $('basisConfig').hidden=!met.includes('share');
+  $('extraRankAndYtd').hidden=!met.includes('ytd')&&!met.includes('rank');
+  $('ytdRange').parentElement.hidden=!met.includes('ytd');
+  $('rankOrder').parentElement.hidden=$('rankBasis').parentElement.hidden=!met.includes('rank');
+  for(const o of $('rankBasis').options)o.text=($('amountField')?.selectedOptions[0]?.text||'')+metric[o.value];
+ }
+ openPanel($('fieldsBtn'),body,()=>{
+  extras();
+  const selected=new Set(panelChecked('met'));
+  const met=Object.keys(metric).filter(key=>selected.has(key));
+  const row=panelChecked('row'),date=$('dateField')?.value||'';
+  if(!row.length||!met.length)return '请至少选择一个行字段和一个统计指标。';
+  if(!date&&met.some(k=>calendarMetrics.has(k)))return '请选择用于对比的期间字段。';
+  const base=editing.state;
+  const shown=date===base.date?base.shown:date?values(date).filter(Boolean).slice(-2):null;
+  Object.assign(state,{row,met,date,shown,col:$('colSelect').value,amount:$('amountField')?.value||'',unique:$('uniqSelect').value,basis:$('basisSelect').value,numerator:$('numField').value,denominator:$('denField').value});
+  if(met.includes('rank')){state.rankBasis=$('rankBasis').value;state.rankOrder=$('rankOrder').value}
+  state.view=state.col?base.view:'group';
+  state.sort=JSON.stringify({...state,sort:base.sort})===JSON.stringify(base)?base.sort:null;
+ },()=>{
+  choices(state.col);extras();
+  panel.querySelectorAll('[name=row]').forEach(el=>{el.onchange=()=>choices($('colSelect').value)});
+  updateRatio();
+ });
+}
+function updateRatio(){
+ if(!$('ratioConfig')||$('ratioConfig').hidden||!latestReport)return;
+ const sum=k=>sumField(latestReport.visible,k);
+ const a=sum($('numField').value),b=sum($('denField').value);
+ $('ratioMath').textContent='当前显示期间　'+num(a)+' ÷ '+num(b)+' = '+(b?pct(a/b):'分母为 0');
+}
+
 function drill(d){
  function panel(other){
   const list=other?d.other:d.a;
   const head=['源行',...fields.map(f=>f.label)],title=[...Object.values(d.keys),metricLong(d.k,state,names),d.text].join(' / ');
-  showModal('核对明细','<div class="formula"><strong>'+xmlEscape(title)+'</strong><br>'+xmlEscape(d.rule)+'</div><div class="tabs"><button id="detailA" aria-pressed="'+!other+'">本期明细（'+d.a.length+'）</button>'+(d.ref?'<button id="detailB" aria-pressed="'+other+'">'+d.ref+'（'+d.other.length+'）</button>':'')+'</div><div class="detail-table"><table><thead><tr>'+head.map(v=>'<th>'+xmlEscape(v)+'</th>').join('')+'</tr></thead><tbody>'+list.map(r=>'<tr>'+[r.line,...fields.map(f=>displayDates.get(r.line+','+f.i)??r.raw[f.i])].map(v=>'<td>'+xmlEscape(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>',null,true);
+  showModal('核对明细','<div class="formula"><strong>'+xmlEscape(title)+'</strong><br>'+xmlEscape(d.rule)+'</div><div class="tabs"><button id="detailA" aria-pressed="'+!other+'">'+(d.k==='ytd'?'累计明细':'本期明细')+'（'+d.a.length+'）</button>'+(d.ref?'<button id="detailB" aria-pressed="'+other+'">'+d.ref+'（'+d.other.length+'）</button>':'')+'</div><div class="detail-table"><table><thead><tr>'+head.map(v=>'<th>'+xmlEscape(v)+'</th>').join('')+'</tr></thead><tbody>'+list.map(r=>'<tr>'+[r.line??'无原表行号',...fields.map(f=>displayDates.get(r.inputIndex+','+f.i)??r.raw[f.i])].map(v=>'<td>'+xmlEscape(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>',null,true);
+  // Format only cells in this open detail table. Reuse the source worksheet lookup across drill-downs.
+  const table=modal.querySelector('.detail-table table');
+  const missing=[];
+  for(const [i,record] of list.entries()){
+   const sourceLine=record.line;
+   if(!sourceLine)continue;
+   for(const f of fields){
+    if(typeof record.raw[f.i]==='number'&&!displayDates.has(record.inputIndex+','+f.i)){
+     missing.push([i,sourceLine,f.i,record.raw[f.i]]);
+    }
+   }
+  }
+  if(missing.length&&host.loadSourceDateDisplay){
+   host.loadSourceDateDisplay().then(lookup=>{
+    if(!lookup||!modal.open||!table.isConnected)return;
+    for(const [i,line,col,value] of missing){
+     const text=lookup(line,col,value);
+     if(text!==undefined)table.tBodies[0].rows[i].cells[col+1].textContent=text;
+    }
+   });
+  }
   $('detailA').onclick=()=>panel(false);if($('detailB'))$('detailB').onclick=()=>panel(true);
  }
  panel(false);
@@ -174,11 +289,16 @@ function enableDialogDrag(){
 }
 function start(){
  enableDialogDrag();
- $('filterBtn').onclick=()=>setFilters();$('periodBtn').onclick=showPeriods;$('fieldsBtn').onclick=editFields;
- $('groupBtn').onclick=()=>{state.view='group';render()};$('crossBtn').onclick=()=>{if(!state.col)return editFields();state.view='cross';render()};
+ for(const [id,open] of [['filterBtn',inlineFilters],['periodBtn',inlinePeriods],['fieldsBtn',inlineFields]]){
+  const button=$(id);
+  button.setAttribute('aria-controls','statPanel');button.setAttribute('aria-expanded','false');
+  button.onclick=()=>{const same=editing?.button===button;closePanel();if(!same)open()};
+ }
+ $('groupBtn').onclick=()=>{closePanel();state.view='group';render()};
+ $('crossBtn').onclick=()=>{closePanel();if(!state.col)return inlineFields();state.view='cross';render()};
  const actions={save:()=>saveTemplate(),manage,batch:()=>batchPreview({templates:[...presets,...personal()],host,fields,matrix,$,checked,listChoices,showModal,closeModal,workbook,zipStore,triggerDownload})};
  function gated(key){if(host.owner)actions[key]();else host.login(key)}
- $('plans').onclick=()=>statMenu($('plans'),[['保存当前报表为模板',()=>gated('save')],['我的模板',()=>gated('manage')],['批量复用报表',()=>gated('batch')]]);
+ $('plans').onclick=()=>{closePanel();statMenu($('plans'),[['保存当前报表为模板',()=>gated('save')],['我的模板',()=>gated('manage')],['批量复用报表',()=>gated('batch')]])};
  render();
  if(host.owner && host.continueAction && actions[host.continueAction])actions[host.continueAction]();
 }
@@ -190,10 +310,27 @@ function render(){
  const {pool,visible,fields,cross,blocks,columns,lines,groupCount}=report;
  updateSummary(report);
   $('groupBtn').setAttribute('aria-pressed',String(!cross));$('crossBtn').setAttribute('aria-pressed',String(cross));
- $('rangeText').textContent='参与计算 '+pool.length+' 条　/　当前展示 '+visible.length+' 条';
+ const warnings=[];
+ function excluded(records,key,invalid,label){
+  const f=fieldsByKey.get(key);
+  if(!f)return;
+  let count=0,first;
+  for(const row of records){
+   if(isPresent(row.raw[f.i]) && invalid(row)){count++;first??=row}
+  }
+  if(count)warnings.push(names[key]+'有 '+count+' 条'+label+'未计入（'+(first.line?'首个源行 '+first.line:'首个数据行 '+(first.inputIndex+1))+'）');
+ }
+ if(state.date)excluded(rows,state.date,r=>!r[state.date],'无效日期');
+ const numberKeys=new Set([state.amount,...(state.met.includes('ratio')?[state.numerator,state.denominator]:[])]);
+ for(const key of numberKeys)excluded(visible,key,r=>r['n'+key]===null,'非数值');
+ $('rangeText').textContent='参与计算 '+pool.length+' 条　/　当前展示 '+visible.length+' 条'+(warnings.length?'　/　'+warnings.join('；'):'');
  $('foot').textContent=(cross?'交叉统计 · ':'分组汇总 · ')+groupCount+' 组';
  cellData=[];exportGrid=groupCount?report.grid:[];exportFormats=report.formats;
  publish(report);
+ if(editing){
+  $('previewStatus').hidden=JSON.stringify(editing.state)===JSON.stringify(state);
+  updateRatio();
+ }
  const table=$('table');table.className=cross?'cross':'';
  if(!groupCount){table.style.width='100%';table.innerHTML='<tbody><tr><td class="blank">当前范围没有可展示的记录。</td></tr></tbody>';return}
  function header(col,i){
@@ -215,7 +352,13 @@ function render(){
  table.innerHTML='<thead>'+heads+'</thead><tbody>'+body+'</tbody>';
  const headers=[];
  table.querySelectorAll('[data-column]').forEach(b=>{const i=Number(b.dataset.column);headers[i]=b.parentElement;b.onclick=()=>columnActions(b,columns[i])});
- columns.forEach((c,i)=>{c.values=lines.map(l=>l.cells[i].text)});
+ columns.forEach((c,i)=>{
+  c.values=lines.map(l=>l.cells[i].text);
+  if(editing?.button===$('fieldsBtn') && c.k && !editing.state.met.includes(c.k)){
+   headers[i].classList.add('draft-column');
+   for(const tr of table.tBodies[0].rows)tr.cells[i].classList.add('draft-column');
+  }
+ });
  bindColumnWidths(table,'statistics.workbench.'+state.view,columns,headers);
 }
 $('table').onclick=e=>{const button=e.target.closest('[data-value]');if(button)drill(cellData[Number(button.dataset.value)])};
@@ -230,7 +373,7 @@ function workbook(exportGridData=exportGrid,formats=exportFormats,widths=tableLa
  const types='application/vnd.openxmlformats-officedocument.spreadsheetml.';return zipStore({'[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="'+types+'sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="'+types+'worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="'+types+'styles+xml"/></Types>','_rels/.rels':'<Relationships xmlns="'+pkg+'"><Relationship Id="r1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>','xl/workbook.xml':'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="'+xmlEscape(sheetName)+'" sheetId="1" r:id="r1"/></sheets></workbook>','xl/_rels/workbook.xml.rels':'<Relationships xmlns="'+pkg+'"><Relationship Id="r1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="r2" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>','xl/styles.xml':'<styleSheet xmlns="'+ns+'"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>','xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'"><cols>'+exportGridData[0].map((h,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+(widths[i]?Math.round(Math.min(255,widths[i]/7)*256)/256:Math.max(16,String(h).length*2.2))+'" customWidth="1"/>').join('')+'</cols><sheetData>'+grid+'</sheetData></worksheet>'})}
 function csv(grid=exportGrid,formats=exportFormats){const lines=grid.map((r,i)=>r.map((v,j)=>{const n=i&&typeof v==='number'&&formats[j]==='pct'?pct(v):v;return '"'+String(n).replace(/"/g,'""')+'"'}).join(','));return new Blob(['\uFEFF',lines.join('\r\n')],{type:'text/csv;charset=utf-8'})}
 $('export').onclick=()=>{if(!exportGrid.length){showModal('导出报表','<p>当前范围没有可导出的数据。</p>');return}
- showModal('导出报表','<p>'+ (state.view==='group'?'分组汇总':'交叉统计') +' · 当前展示范围</p><label class="line">文件格式<select id="outFormat"><option value="xlsx">XLSX 工作簿</option><option value="csv">CSV 文件</option></select></label>',()=>{const fmt=$('outFormat').value,blob=fmt==='xlsx'?workbook():csv(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=host.file.replace(/\.[^.]+$/,'')+'-'+(state.view==='group'?'分组汇总':'交叉统计')+'.'+fmt;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)},false,'导出')};
+ showModal('导出报表','<p>'+ (state.view==='group'?'分组汇总':'交叉统计') +(editing&&!$('previewStatus').hidden?' · 当前预览范围':' · 当前展示范围')+'</p><label class="line">文件格式<select id="outFormat"><option value="xlsx">XLSX 工作簿</option><option value="csv">CSV 文件</option></select></label>',()=>{const fmt=$('outFormat').value,blob=fmt==='xlsx'?workbook():csv(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=host.file.replace(/\.[^.]+$/,'')+'-'+(state.view==='group'?'分组汇总':'交叉统计')+'.'+fmt;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000)},false,'导出')};
 // 调宽手柄的指针热区保持透明，键盘聚焦时加深分隔线。
 document.addEventListener('pointerdown',()=>{document.documentElement.dataset.widthInput='pointer'},true);
 document.addEventListener('keydown',event=>{

@@ -36,7 +36,7 @@ export async function loadPublished(guide: Guide = 'attendance'): Promise<Publis
   const url = String(import.meta.env.VITE_HELP_PUBLIC_URL ?? '')
   if (location.protocol === 'file:' || !url) return null
   const endpoint = new URL(url)
-  if (guide === 'cleaning') endpoint.searchParams.set('guide', guide)
+  if (guide !== 'attendance') endpoint.searchParams.set('guide', guide)
   if (endpoint.protocol !== 'https:' && !(import.meta.env.DEV && endpoint.origin === developmentApi)) return null
   const response = await fetch(endpoint, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) })
   if (!response.ok || !response.body) return null

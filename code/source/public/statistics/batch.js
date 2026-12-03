@@ -3,15 +3,16 @@ function batchPreview(api){
  let selection=new Set([templates[0].id]), sources=[], sequence=0, notice='';
  const fieldNames=Object.fromEntries(templates.flatMap(t=>t.settings.fields.map(f=>[f.key,f.name])));
  const sourceLabels=Object.fromEntries(templates.flatMap(t=>t.settings.fields.map(f=>[f.key,f.label])));
- addSheet(host.file,host.input.sheetName,fields.map(f=>f.name),matrix.slice(1),host.input.date1904);
- function addSheet(file,sheet,headers,data,date1904=false){
-  if(!headers.length||!data.length)return;
+ addSheet(host.file,host.input.sheetName,fields.map(f=>f.name),matrix.slice(1),host.input.date1904,host.input.sourceRows);
+ function addSheet(file,sheet,headers,data,date1904=false,sourceRows=[],firstDataLine=2){
+  const count=data.reduce((n,row)=>n+Number(isDataRow(row)),0);
+  if(!headers.length||!count)return;
   const mapping={};
   for(const [key,name] of Object.entries(fieldNames)) {
    const matches=headers.map((h,i)=>h===name?i:-1).filter(i=>i>=0);
    if(matches.length===1)mapping[key]=matches[0];
   }
-  sources.push({id:++sequence,file,sheet,headers,data,mapping,date1904,selected:true});
+  sources.push({id:++sequence,file,sheet,headers,data,count,mapping,date1904,sourceRows,firstDataLine,selected:true});
  }
  const chosen=()=>templates.filter(t=>selection.has(t.id));
  function required(){return [...new Set(chosen().flatMap(t=>requiredFields(t.settings)))]}
@@ -20,7 +21,7 @@ function batchPreview(api){
  function batch(){
   const cards=sources.map(s=>{
    const gap=missing(s);
-   return '<div class="batch-file"><input type="checkbox" data-pick="'+s.id+'" aria-label="选择'+xmlEscape(s.file+' '+s.sheet)+'" '+(!gap.length&&s.selected?'checked ':'')+(gap.length?'disabled':'')+'><div><b>'+xmlEscape(s.file)+'</b><small>'+xmlEscape(s.sheet)+' · '+s.data.length+' 条</small></div><span class="'+(gap.length?'unmatched':'matched')+'">'+(gap.length?'待匹配 '+gap.length+' 项':'已匹配')+'</span><button data-map="'+s.id+'">'+(gap.length?'匹配字段':'查看匹配')+'</button></div>'
+   return '<div class="batch-file"><input type="checkbox" data-pick="'+s.id+'" aria-label="选择'+xmlEscape(s.file+' '+s.sheet)+'" '+(!gap.length&&s.selected?'checked ':'')+(gap.length?'disabled':'')+'><div><b>'+xmlEscape(s.file)+'</b><small>'+xmlEscape(s.sheet)+' · '+s.count+' 条</small></div><span class="'+(gap.length?'unmatched':'matched')+'">'+(gap.length?'待匹配 '+gap.length+' 项':'已匹配')+'</span><button data-map="'+s.id+'">'+(gap.length?'匹配字段':'查看匹配')+'</button></div>'
   }).join('');
   showModal('批量复用报表','<fieldset><legend>报表模板</legend>'+listChoices('batchTemplate',templates.map(t=>t.id),selection,id=>templates.find(t=>t.id===id).name)+'</fieldset><div class="batch-head"><strong>工作簿与工作表</strong><button id="pickBooks">添加工作簿</button><input hidden type="file" id="realBooks" multiple accept=".xlsx,.xls,.csv"></div>'+cards+'<p role="status" class="feedback" id="issue"></p>',null,true);
   $('issue').textContent=notice;
@@ -39,8 +40,8 @@ function batchPreview(api){
     const book=XLSX.read(input.value,{type:input.type,cellDates:true,raw:true});
     const before=sources.length;
     for(const name of book.SheetNames){
-     const matrix=XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,defval:'',blankrows:false,raw:true});
-     if(matrix.length>1)addSheet(file.name,name,Array.from(matrix[0],v=>String(v??'').trim()),matrix.slice(1))
+     const matrix=XLSX.utils.sheet_to_json(book.Sheets[name],{header:1,defval:'',blankrows:true,raw:true});
+     if(matrix.length>1)addSheet(file.name,name,Array.from(matrix[0],v=>String(v??'').trim()),matrix.slice(1),!!book.Workbook?.WBProps?.date1904,[],XLSX.utils.decode_range(book.Sheets[name]['!ref']).s.r+2)
     }
     if(before===sources.length)failures.push(file.name+' 没有数据行')
    }catch{failures.push(file.name+' 无法读取')}
@@ -64,10 +65,15 @@ function batchPreview(api){
    for(const src of sources.filter(s=>s.selected&&!missing(s).length)){
 
     for(const t of chosen()){
-     const data=recordsOf(src.data,t.settings.fields,src.mapping,src.date1904);
+     const data=recordsOf(src.data,t.settings.fields,src.mapping,src.date1904,src.sourceRows,src.firstDataLine);
      for(const f of t.settings.fields.filter(f=>f.number)){
       const bad=data.find(row=>row['n'+f.key]===null && String(row.raw[src.mapping[f.key]]??'').trim()!=='');
-      if(bad)throw Error(src.file+' · '+src.sheet+' 第 '+bad.line+' 行「'+f.label+'」不是数值。');
+      if(bad)throw Error(src.file+' · '+src.sheet+' '+(bad.line?'第 '+bad.line+' 行':'当前数据第 '+(bad.inputIndex+1)+' 行（无原表行号）')+'「'+f.label+'」不是数值。');
+     }
+     const period=t.settings.fields.find(f=>f.key===t.settings.date);
+     if(period){
+      const bad=data.find(row=>isPresent(row.raw[src.mapping[period.key]]) && !row[period.key]);
+      if(bad)throw Error(src.file+' · '+src.sheet+' '+(bad.line?'第 '+bad.line+' 行':'当前数据第 '+(bad.inputIndex+1)+' 行')+'「'+period.label+'」日期无效。');
      }
      const r=composeReport(data,applySettings(t.settings,data),sourceLabels);if(!r.groupCount)throw Error(src.file+' · '+t.name+'：当前筛选范围内没有记录。');
      reports.push({file:src.file,sheet:src.sheet,title:t.name,rows:r.visible.length,blob:workbook(r.grid,r.formats,[],'统计结果')})

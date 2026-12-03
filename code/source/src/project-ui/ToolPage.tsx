@@ -1,9 +1,10 @@
 import { installAttendanceWindows } from '../attendance/attendanceWindows'
 import '../attendance/window-layout.css'
-import { openAttendanceHelp, openCleaningGuide } from '../attendance/AttendanceHelp'
+import { openAttendanceHelp, openCleaningGuide, openStatisticsHelp } from '../attendance/AttendanceHelp'
 import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { ToolDefinition } from '../tool-directory'
+import { StatisticsTour } from '../statistics-guide/StatisticsTour'
 import { CleaningTour } from '../cleaning/CleaningTour'
 import { AttendanceTour } from '../attendance/AttendanceTour'
 import { FirstVisitGuide, useFirstVisitGuide } from './FirstVisitGuide'
@@ -27,7 +28,8 @@ export function ToolPage({
   const attendance = tool.path === 'attendance'
   useEffect(() => { if (attendance) return installAttendanceWindows() }, [attendance])
   const cleaning = tool.path === 'cleaning'
-  const guide = useFirstVisitGuide(tool.path, !loaded && !attendance && !cleaning)
+  const statistics = tool.path === 'statistics'
+  const guide = useFirstVisitGuide(tool.path, !loaded && !attendance && !cleaning && !statistics)
   const guideButton = useRef<HTMLButtonElement>(null)
   const inlineGuide = guide.visible && !loaded
   const layout = [
@@ -43,7 +45,7 @@ export function ToolPage({
     guideButton.current?.focus()
   }
 
-  const guideCard = !attendance && guide.visible && (
+  const guideCard = !statistics && !attendance && guide.visible && (
     <FirstVisitGuide
       id="tool-guide"
       title="使用指南"
@@ -63,12 +65,13 @@ export function ToolPage({
             ref={guideButton}
             type="button"
             className="secondary"
-            aria-expanded={attendance || cleaning ? undefined : guide.visible}
-            aria-haspopup={attendance || cleaning ? 'dialog' : undefined}
+            aria-expanded={attendance || cleaning || statistics ? undefined : guide.visible}
+            aria-haspopup={attendance || cleaning || statistics ? 'dialog' : undefined}
             aria-controls={!cleaning && guide.visible ? 'tool-guide' : undefined}
             onClick={/* 根据工作台模块打开相应使用帮助。 */ () => {
               if (attendance) openAttendanceHelp()
               else if (cleaning) openCleaningGuide()
+              else if (statistics) openStatisticsHelp()
               else if (guide.visible) closeGuide()
               else guide.setVisible(true)
             }}
@@ -99,6 +102,7 @@ export function ToolPage({
         {inlineGuide && guideCard}
         {children}
       </section>
+      {statistics && <StatisticsTour ready={ready} loaded={loaded} />}
       {cleaning && <CleaningTour ready={ready} loaded={loaded} />}
       {attendance && <AttendanceTour ready={ready} existing={existing} />}
     </>

@@ -23,11 +23,12 @@ http.createServer(/* 用回环 HTTP 模拟帮助读取、编辑和发布接口�
       const token = randomUUID(); sessions.add(token); return send(200, { ok: true, data: token })
     }
     const actor = { uid: sessions.has(req.headers.authorization?.replace('Bearer ', '')) ? 'test-editor' : '', anonymous: false }
-    const cleaning = String(event.action).startsWith('cleaning:')
-    const { service, images, assets, reset } = fixtures[cleaning ? 'cleaning' : 'attendance']
+    const action = String(event.action)
+    const prefix = Object.keys(fixtures).find(name => action.startsWith(name + ':'))
+    const { service, images, assets, reset } = fixtures[prefix ?? 'attendance']
     await service.read(actor)
     let data
-    switch (cleaning ? event.action.slice(9) : event.action) {
+    switch (prefix ? action.slice(prefix.length + 1) : action) {
       case 'reset-fixture': reset(); data = null; break
       case 'read': {
         const snapshot = await service.readerState(actor)

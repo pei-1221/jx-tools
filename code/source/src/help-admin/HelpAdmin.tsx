@@ -3,6 +3,7 @@ import { adminCall as request, adminConfigured, developmentApi, hasSession, logi
 import { addScenarioChapter, builtinHelp } from './builtin'
 import { moveItem, removeArticle, validateHelp, type EditableArticle, type HelpDocument, type HelpRevision, type HelpState } from './model'
 import { guides, guideImage, type Guide } from './guides'
+import { targetNames } from '../statistics-guide/content'
 import { previewGuide } from '../attendance/AttendanceHelp'
 import { GuideArticle, type GuideZoom } from './GuideArticle'
 import './help-admin.css'
@@ -29,7 +30,7 @@ export function HelpAdmin() {
   const imageSource = /* 用当前模块的资源索引解析配图。 */ (id: string, urls: Record<string, string>) => guideImage(guide, id, urls)
   /** 按模块选择对应的后台调用名称。 */
   function adminCall<T>(action: string, params?: Record<string, unknown>) {
-    return request<T>(guide === 'cleaning' ? 'cleaning:' + action : action, params)
+    return request<T>(guide === 'attendance' ? action : guide + ':' + action, params)
   }
   const dirty = JSON.stringify(doc) !== saved
   const visible = editing || showDraft ? doc : published
@@ -54,7 +55,7 @@ export function HelpAdmin() {
   async function load() { const data = await adminCall<Loaded>('read'); accept(data); setSignedIn(true) }
   /** 读取指定模块的最新指南及后台状态。 */
   async function openModule(module: Guide) {
-    const data = await request<Loaded>(module === 'cleaning' ? 'cleaning:read' : 'read')
+    const data = await request<Loaded>(module === 'attendance' ? 'read' : module + ':read')
     accept(data, module)
     setGuide(module); setHistory([]); setNote(''); setQuery(''); setRelease(false); setSource('')
   }
@@ -132,22 +133,23 @@ export function HelpAdmin() {
       <label>密码<input type="password" autoComplete="current-password" value={password} onChange={/* 输入或选择改变时，更新密码。 */ e => setPassword(e.target.value)} required maxLength={128} /></label>
       <button disabled={!adminConfigured || busy}>{busy ? '正在登录…' : '登录'}</button>
     </form> : <>
-      <div className="help-admin-toolbar"><div className="guide-tabs" aria-label="选择指南">{(['attendance','cleaning'] as const).map(/* 按模块显示指南后台切换按钮。 */ id =>
-        <button key={id} aria-pressed={guide === id} disabled={editing || busy} onClick={/* 打开用户选中的另一份指南。 */ () => { if (id !== guide) void run(/* 读取新模块的发布和草稿状态。 */ () => openModule(id)) }}>{guides[id].name}</button>)}</div>
+      <div className="help-admin-toolbar"><div className="guide-tabs" aria-label="选择指南">{(['attendance','cleaning','statistics'] as const).map(/* 按模块显示指南后台切换按钮。 */ id =>
+        <button key={id} aria-pressed={guide === id || (id === 'statistics' && guide === 'statisticsTour')} disabled={editing || busy} onClick={/* 打开用户选中的另一份指南。 */ () => { if (id !== guide) void run(/* 读取新模块的发布和草稿状态。 */ () => openModule(id)) }}>{guides[id].name}</button>)}</div>
         <span role="status" title={publishedId ?? undefined}>{editing ? (dirty ? '有未保存修改' : '编辑中') : showDraft ? '草稿已保存' : publishedId ? '已发布版本' : developmentApi ? '随包指南' : '内置版本'}</span>
         <button className="secondary" disabled={editing || busy} onClick={/* 以读者视图预览当前草稿。 */ () => previewGuide({ guide, document: doc, images, article: active })}>预览草稿</button>
         <button disabled={editing || busy || revision === 0} onClick={/* 打开发布确认并预填本次说明。 */ () => { setRelease(!release); if (!note) setNote(name + '使用指南更新') }}>发布</button>
       </div>
+      {(guide==='statistics'||guide==='statisticsTour') && <div className="guide-actions" style={{marginBottom:14}}><div className="guide-tabs">{(['statistics','statisticsTour'] as const).map(id=><button key={id} aria-pressed={guide===id} disabled={editing||busy} onClick={()=>{if(id!==guide)void run(()=>openModule(id))}}>{id==='statistics'?'帮助文章':'新手指引'}</button>)}</div></div>}
       {release && <div className="guide-release"><label>本次发布说明<input value={note} maxLength={200} onChange={/* 编辑发布说明。 */ e => setNote(e.target.value)} /></label><button className="secondary" disabled={busy} onClick={/* 收起发布确认区。 */ () => setRelease(false)}>取消发布</button><button disabled={busy} onClick={/* 提交当前指南的发布请求。 */ () => void run(/* 执行草稿发布。 */ () => publish())}>发布{name}指南</button></div>}
       <fieldset className="help-admin-layout" disabled={busy}>
-        <aside><label className="guide-search">搜索操作或问题<input type="search" aria-label="搜索操作或问题" placeholder={guide === 'attendance' ? '例如：休息日有打卡' : '例如：筛选、合计'} value={query} disabled={editing} onChange={/* 更新问题搜索文字。 */ e => setQuery(e.target.value)} /></label>
+        <aside><label className="guide-search">搜索操作或问题<input type="search" aria-label="搜索操作或问题" placeholder={guide.startsWith('statistics') ? '例如：显示期间、累计金额' : guide === 'attendance' ? '例如：休息日有打卡' : '例如：筛选、合计'} value={query} disabled={editing} onChange={/* 更新问题搜索文字。 */ e => setQuery(e.target.value)} /></label>
         {visible.categories.map(/* 按分类生成匹配的文章列表。 */ (c, chapter) => {
           const hits = visible.articles.filter(/* 在标题、完成检查和步骤正文中筛选。 */ a => a.categoryId === c.id && (!query.trim() || [a.title, a.result, ...a.steps.map(/* 拼接操作标题与说明供检索。 */ s => s.title + s.text)].join(' ').includes(query.trim())))
           if (query.trim() && !hits.length) return null
           return <details className="guide-chapter" key={c.id} open={category === c.id || !!query.trim()}><summary>{chapter + 1} {c.title}</summary>
             {hits.map(/* 展示每个命中问题的目录入口。 */ a => <button className="guide-leaf" key={a.id} aria-current={a.id === active ? 'page' : undefined} disabled={editing} onClick={/* 切换到指定问题的正文。 */ () => choose(a.id)}>{a.title}</button>)}</details>
         })}
-        {editing && <details className="guide-organize"><summary>管理目录</summary><div className="help-admin-row"><h2>问题分类</h2><button className="secondary" onClick={addCategory} disabled={doc.categories.length >= 32}>新增分类</button></div>
+        {editing && guide!=='statisticsTour' && <details className="guide-organize"><summary>管理目录</summary><div className="help-admin-row"><h2>问题分类</h2><button className="secondary" onClick={addCategory} disabled={doc.categories.length >= 32}>新增分类</button></div>
           {doc.categories.map(/* 按草稿定义的顺序列出帮助分类及可用管理操作。 */ (c, index) => <div className="help-admin-category" key={c.id}><button aria-pressed={category === c.id} onClick={/* 点击时，切换分类并选择分类下的问题。 */ () => chooseCategory(c.id)}>{c.title}</button><button aria-label={`上移分类：${c.title}`} disabled={!index} onClick={/* 点击时，更新doc。 */ () => setDoc({ ...doc, categories: moveItem(doc.categories, index, -1) })}>↑</button><button aria-label={`下移分类：${c.title}`} disabled={index === doc.categories.length - 1} onClick={/* 点击时，更新doc。 */ () => setDoc({ ...doc, categories: moveItem(doc.categories, index, 1) })}>↓</button></div>)}
           <label>分类名称<input maxLength={60} value={doc.categories.find(/* 查找首个满足“标识等于category”的记录。 */ c => c.id === category)?.title ?? ''} onChange={/* 输入或选择改变时，更新doc。 */ e => setDoc({ ...doc, categories: doc.categories.map(/* 转换 categories 中的每一项，按标识等于category选择对应结果。 */ c => c.id === category ? { ...c, title: e.target.value } : c) })} /></label>
           <button className="secondary" disabled={doc.categories.length === 1} onClick={/* 确认删除分类后处理其包含的问题，发布前仅影响当前草稿。 */ () => { if (!confirm(`删除分类及其中 ${articles.length} 个问题？保存发布前不影响用户。`)) return; let next = doc; for (const a of articles) next = removeArticle(next, a.id); const cats = next.categories.filter(/* 保留满足“标识不等于category”的记录。 */ c => c.id !== category); setDoc({ ...next, categories: cats }); setCategory(cats[0].id); setActive(next.articles.find(/* 查找首个满足“分类标识等于标识”的记录。 */ a => a.categoryId === cats[0].id)?.id ?? '') }}>删除分类</button>
@@ -173,6 +175,12 @@ export function HelpAdmin() {
         {!article ? <p>在左侧新增或选择一个问题。</p> : !editing ? <>
           <div className="guide-reader"><GuideArticle guide={guide} article={article} articles={ordered} images={images} choose={choose}
             onZoom={/* 在弹窗中显示所选图片。 */ image => { setZoom(image); lightbox.current?.showModal() }} /></div>
+        </> : guide==='statisticsTour' ? <>
+          <label>步骤标题<input maxLength={120} value={article.title} onChange={e=>editArticle({title:e.target.value,steps:[{...article.steps[0],title:e.target.value}]})}/></label>
+          <label>指向的控件<select value={article.steps[0].target??'file'} onChange={e=>editArticle({steps:[{...article.steps[0],target:e.target.value}]})}>{Object.entries(targetNames).map(([key,label])=><option value={key} key={key}>{label}</option>)}</select></label>
+          <label>指引文字<textarea rows={3} maxLength={6000} value={article.steps[0].text} onChange={e=>editArticle({steps:[{...article.steps[0],text:e.target.value}]})}/></label>
+          <div className="guide-actions">{([-1,1] as const).map(d=><button key={d} className="secondary" disabled={!doc.articles[doc.articles.indexOf(article)+d]} onClick={()=>setDoc({...doc,articles:moveItem(doc.articles,doc.articles.indexOf(article),d)})}>{d===-1?'上移步骤':'下移步骤'}</button>)}<button className="secondary" onClick={()=>{const id=newId();const next={...article,id,title:'新步骤',steps:[{id:newId(),title:'新步骤',text:'请填写操作说明',image:'',target:'file'}]};setDoc({...doc,articles:[...doc.articles,next]});setActive(id)}}>添加步骤</button><button className="secondary" disabled={doc.articles.length===1} onClick={()=>{if(confirm('删除当前指引步骤？')){const next=removeArticle(doc,article.id);setDoc(next);setActive(next.articles[0].id)}}}>删除步骤</button></div>
+          {(() => {const target=article.steps[0].target??'file';return <figure><figcaption>控件位置预览</figcaption><img style={{maxWidth:'100%'}} src={'statistics/help/target-'+target+'.png'} alt={targetNames[target as keyof typeof targetNames]}/></figure>})()}
         </> : <>
           <div className="help-admin-row"><span /><button className="secondary" disabled={doc.articles.length === 1} onClick={/* 确认后移除问题和其他文章中指向它的相关链接。 */ () => { if (confirm('删除此问题及其相关链接？')) { const next = removeArticle(doc, article.id); setDoc(next); setActive(next.articles.find(/* 查找首个满足“分类标识等于category”的记录。 */ a => a.categoryId === category)?.id ?? '') } }}>删除问题</button></div>
           <label>问题标题<input maxLength={160} value={article.title} onChange={/* 输入或选择改变时，将当前问题的修改合入草稿。 */ e => editArticle({ title: e.target.value })} /></label>

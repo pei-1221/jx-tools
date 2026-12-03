@@ -1,6 +1,7 @@
 import cloudbase from '@cloudbase/node-sdk'
 import process from 'node:process'
 import { randomUUID } from 'node:crypto'
+import { statisticsImageIds } from '../../statistics-guide/content.ts'
 import { cleaningImageIds } from '../../cleaning/guide-document.ts'
 import { helpArticles } from '../../attendance/help-content.ts'
 import { imageIds, type HelpState, type HelpRevision, type HelpDocument } from '../model.ts'
@@ -35,7 +36,7 @@ function moduleStore(prefix: string, imageIds: Set<string>) {
   }
   return { store, service: new HelpService(store, imageIds, admins), prefix }
 }
-const guides = { attendance: moduleStore('', builtins), cleaning: moduleStore('cleaning-', cleaningImageIds) }
+const guides = { attendance: moduleStore('', builtins), cleaning: moduleStore('cleaning-', cleaningImageIds), statistics:moduleStore('statistics-',statisticsImageIds), statisticsTour:moduleStore('statisticsTour-',statisticsImageIds) }
 /** 仅记录操作名和筛选后的错误代码，保护身份与数据库细节。 */
 function logFailure(operation: string, error: unknown) {
   const candidate = error && typeof error === 'object' && 'code' in error ? error.code : undefined
@@ -72,8 +73,8 @@ export async function main(event: Record<string, unknown>) {
     try {
       const params = event.queryStringParameters ?? event.queryString ?? event.rawQueryString
       const guide = typeof params === 'string' ? new URLSearchParams(params).get('guide') : params && typeof params === 'object' && 'guide' in params ? params.guide : undefined
-      if (guide && guide !== 'attendance' && guide !== 'cleaning') return { statusCode: 404, headers, body: '{}' }
-      const module = guide === 'cleaning' ? 'cleaning' : 'attendance'
+      if (guide && guide !== 'attendance' && guide !== 'cleaning' && guide !== 'statistics' && guide !== 'statisticsTour') return { statusCode: 404, headers, body: '{}' }
+      const module = guide === 'cleaning' || guide === 'statistics' || guide === 'statisticsTour' ? guide : 'attendance'
       const { service, store } = guides[module]
       const version = await service.publicVersion()
       return { statusCode: version ? 200 : 404, headers, body: JSON.stringify(version ? { guide: module, version: version.id, document: version.document, images: await images(store, version.document, true) } : { error: '尚未发布' }) }
@@ -84,9 +85,9 @@ export async function main(event: Record<string, unknown>) {
     const actor = { uid: identity.uid, anonymous: identity.isAnonymous }
     requireAdmin(actor, admins)
     const action = String(event.action)
-    const cleaning = action.startsWith('cleaning:')
-    const { service, store, prefix } = guides[cleaning ? 'cleaning' : 'attendance']
-    switch (cleaning ? action.slice(9) : action) {
+    const module = (['cleaning','statistics','statisticsTour'] as const).find(id => action.startsWith(id + ':'))
+    const { service, store, prefix } = guides[module ?? 'attendance']
+    switch (module ? action.slice(module.length+1) : action) {
       case 'read': {
         const { state, published } = await service.readerState(actor)
         const [draftImages, publishedImages] = await Promise.all([
@@ -104,7 +105,7 @@ export async function main(event: Record<string, unknown>) {
       case 'upload': {
         if (typeof event.source !== 'string' || !event.source.trim() || event.source.length > 200) throw Error('请填写图片来源版本和场景（不超过200字）')
         const file = validatePng(event.base64), id = randomUUID()
-        const uploaded = await app.uploadFile({ cloudPath: `help-content/${cleaning ? 'cleaning/' : ''}${id}.png`, fileContent: file })
+        const uploaded = await app.uploadFile({ cloudPath: `help-content/${module ? module + '/' : ''}${id}.png`, fileContent: file })
         const asset = { id: `asset:${id}`, fileId: uploaded.fileID, source: event.source, createdAt: new Date().toISOString() }
         await db.collection(collection).doc(`${prefix}asset-${id}`).set({ ...asset, kind: 'asset' })
         const urls = await app.getTempFileURL({ fileList: [{ fileID: uploaded.fileID, maxAge: 3600 }] })

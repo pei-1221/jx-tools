@@ -1,5 +1,5 @@
 export type HelpCategory = { id: string; title: string }
-export type EditableStep = { id: string; title: string; text: string; image: string }
+export type EditableStep = { id: string; title: string; text: string; image: string; target?: string }
 export type EditableArticle = { id: string; categoryId: string; title: string; steps: EditableStep[]; result: string; related: string[] }
 export type HelpDocument = { schema: 1; categories: HelpCategory[]; articles: EditableArticle[] }
 export type HelpRevision = { id: string; createdAt: string; note: string; document: HelpDocument }
@@ -45,7 +45,9 @@ export function validateHelp(value: unknown, builtins: ReadonlySet<string>): Hel
       const s = record(item)
       const image = text(s.image, 100, '图片标识', true)
       if (image && !(image.startsWith('builtin:') && builtins.has(image.slice(8))) && !/^asset:[a-f0-9-]{36}$/.test(image)) throw Error('图片标识不正确')
-      return { id: id(s.id), title: text(s.title, 120, '步骤标题'), text: text(s.text, 6000, '步骤说明'), image }
+      const target = s.target
+      if (target !== undefined && (typeof target !== 'string' || !['file','source','fields','period','cross','export'].includes(target))) throw Error('指引控件无效')
+      return { ...(typeof target === 'string' ? {target} : {}), id: id(s.id), title: text(s.title, 120, '步骤标题'), text: text(s.text, 6000, '步骤说明'), image }
     })
     unique(steps.map(/* 转换 steps 中的每一项，取出标识。 */ s => s.id))
     return { id: id(a.id), categoryId, title: text(a.title, 160, '问题标题'), steps, result: text(a.result, 2000, '完成检查', true), related: list(a.related, 20).map(id) }
