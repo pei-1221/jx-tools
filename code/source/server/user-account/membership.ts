@@ -35,6 +35,14 @@ export function grantPaidOrder(store: RecordStore, order: string, paid: Paid, no
     await store.put('member-grant', order, paid)
   })
 }
+/** 限免期兼容旧客户端。上层已核验账号，任务应答无需读取或写入钱包。 */
+export function freeReuseReceipt(action: string, module: unknown, task: unknown) {
+  if ((module !== 'attendance' && module !== 'cleaning') || typeof task !== 'string' || !/^[a-f0-9]{64}$/.test(task))
+    throw new AccountError(400, '任务或模块无效。')
+  if (!['member-start','member-renew','member-claim','member-cancel'].includes(action))
+    throw new AccountError(400, '任务操作无效。')
+  return { settled: action !== 'member-cancel', source: 'free' as const }
+}
 /** 已登录的账号事务中处理预占、结算和释放，重复领取只读首次回执。 */
 export async function memberAction(store: RecordStore, owner: string, now: number, action: string, module?: unknown, task?: unknown) {
   const account = await wallet(store, owner)

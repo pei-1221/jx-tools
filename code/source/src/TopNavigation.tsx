@@ -116,7 +116,7 @@ export function TopNavigation({ currentTool }: { currentTool?: Tool }) {
             </NavLink>
           ))}
         </Disclosure>
-        <NavLink to="/services">增值服务</NavLink>
+        <NavLink className="jx-free-nav" to="/services">限免</NavLink>
         <NavLink to="/help">帮助中心</NavLink>
         <NavLink to="/support" target={currentTool ? "_blank" : undefined} rel="noopener">支持与反馈</NavLink>
       </nav>

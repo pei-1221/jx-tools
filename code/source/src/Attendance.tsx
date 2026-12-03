@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { RosterDialog } from './membership/RosterDialog'
 import { AttendanceReuse } from './membership/AttendanceReuse'
 import { useAccount } from './account/context'
 import { accountsEnabled } from './account/client'
@@ -85,13 +84,12 @@ export function Attendance({
   const monthField = useRef<HTMLInputElement>(null)
   const [requestedStep, setStep] = useState(state.calculated && state.workbench ? 2 : 0),
     [selectedKey, setSelectedKey] = useState('')
-  const [claimRequest,setClaimRequest]=useState<{sheets:ExportTable[];draft:boolean;name?:string;workspace:AttendanceWorkspace}>()
   const exporting=useRef(false)
-  const [claimBusy,setClaimBusy]=useState(false)
-  /** 复用仅在领取结果时确认权益，普通考勤保留原导出入口。 */
-  async function exportSheets(sheets:ExportTable[],draft:boolean,name?:string){
-    if(workspace.roster){setExportError('');setClaimRequest({sheets,draft,name,workspace});return}
-    await onExport(sheets,draft,name)
+  async function exportSheets(sheets:ExportTable[],draft:boolean,name?:string) {
+    if(exporting.current)return
+    exporting.current=true
+    try { setExportError(''); await onExport(sheets,draft,name) }
+    finally { exporting.current=false }
   }
   const [reportTab, setReportTab] = useState<'monthly' | 'days' | 'hours'>('monthly')
   const [selectedSession, setSelectedSession] = useState<number | undefined>()
@@ -375,10 +373,10 @@ export function Attendance({
       )}
       {inspectRules && accountUser && step >= 2 && source && <AttendanceReuse inspect closeInspector={()=>setInspectRules(false)} source={source} workspace={workspace} month={state.config.month}
         disabled={busy||saving} onPreview={()=>{}} onApply={onCalculate}/>}
-      {import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && source && step === 1 &&
+      {accountsEnabled && source && step === 1 &&
         <AttendanceReuse key={JSON.stringify([projectId,input.id,state.config.month])} source={source} workspace={workspace} month={state.config.month}
           onSaveCurrent={change} onPreview={setShowReuse} disabled={busy||saving||!importReady} onApply={async w=>{await onCalculate(w);setStep(2)}} />}
-      {step === 1 && !(import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && showReuse) && (
+      {step === 1 && !(accountsEnabled && showReuse) && (
         <RuleEditor
           workspace={workspace}
           month={state.config.month}
@@ -581,14 +579,7 @@ export function Attendance({
           onExport={exportSheets}
         />
       )}
-      {claimRequest&&claimRequest.workspace===workspace&&step>=2&&<RosterDialog title="领取本批考勤报表" close={()=>setClaimRequest(undefined)} busy={claimBusy}><p>考勤月卡或全模块会员有效期内可不限次领取。其他情况先用考勤试用，再用历史考勤次包，每批 1 次。原任务再次领取免费。</p><button disabled={claimBusy} onClick={async()=>{
-        if(exporting.current)return
-        exporting.current=true;setClaimBusy(true)
-        try{await onExport(claimRequest.sheets,claimRequest.draft,claimRequest.name);setClaimRequest(undefined);setExportError('')}
-        catch(e){setExportError(e instanceof Error?e.message:'领取失败，请重试。')}
-        finally{exporting.current=false;setClaimBusy(false)}
-      }}>领取 XLSX</button> <button disabled={claimBusy} className="secondary" onClick={()=>setClaimRequest(undefined)}>取消</button>{exportError&&<p role="alert">{exportError}</p>}</RosterDialog>}
-      {!claimRequest && exportError && <p role="alert">{exportError}</p>}
+      {exportError && <p role="alert">{exportError}</p>}
     </section>
   )
 }

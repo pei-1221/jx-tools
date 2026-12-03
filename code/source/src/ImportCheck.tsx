@@ -18,7 +18,7 @@ import {
   restoreCleaningResult,
 } from './cleaning/project-actions'
 import { DataPreview } from './DataPreview'
-import { claimReuse } from './membership/claim-reuse'
+import { runFreeReuse } from './membership/claim-reuse'
 import { useAccount } from './account/context'
 import { useLocalProject } from './useLocalProject'
 import { attendanceExportName } from './domain/attendance-export'
@@ -641,7 +641,6 @@ export function ImportCheck({
       {project && input && tool && (
         <div className="tool-content">
           {tool==='cleaning' && workInput && <QueryWorkbench key={[project.id,input.id,workInput.id,selectedResult?.id,replayTarget?.id,cleaningSession].join(':')}
-            reuseBatch={JSON.stringify([project.id,inputSource?.id,input.sheetName])}
             sourceSheetId={headerIndex(workInput)!==undefined?originalSheet?.id:undefined} onEditing={setEditingCleaning} input={workInput} result={editableResult} restored={restored}
             fileName={inputFileName} sourceBytes={inputSource?.bytes} mergeOwnerId={inputSource?.id} sheets={[...originalSheets,...project.versions.filter(/* 仅显示属于当前主表的外部数据源。 */ v=>v.kind==='source' && v.mergeOwnerId && v.mergeOwnerId===inputSource?.id)]} busy={busy || saving}
             recovery={fromAttendance && <button className="secondary" disabled={busy || saving}
@@ -732,8 +731,7 @@ export function ImportCheck({
                 const month=project.modules.attendance.config.month
                 const filename=attendanceExportName(name,month,draft)
                 if(project.modules.attendance.workbench?.roster){
-                  const batch=JSON.stringify([JSON.stringify([project.id,inputSource?.id,input.sheetName]),month])
-                  const {value}=await claimReuse('attendance',batch,'',inputSource?.bytes??project.bytes,space,()=>activeAttendance.current===claimIdentity,()=>dataTask('exportTables',{tables:sheets}))
+                  const value=await runFreeReuse(space,()=>activeAttendance.current===claimIdentity,()=>dataTask('exportTables',{tables:sheets}))
                   saveDownload(new Blob([Uint8Array.from(value)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),filename)
                 }else await downloads.tables(sheets,filename)
                 window.dispatchEvent(new Event('jx-exported'))

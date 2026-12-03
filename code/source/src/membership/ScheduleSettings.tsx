@@ -150,13 +150,13 @@ function PlanDialog(p:CardProps & {close:()=>void}){
       if(included?.length)value.singles=monthly.filter(r=>included.includes(r.key)).map(r=>r.single!)
       await p.store(n,value,update?p.saved[n]:undefined);select(n);setSaving(false)
     })}>保存方案</button></>:applying?<><button type="button" className="secondary" onClick={()=>{setApplying(null);setError('')}}>返回</button>
-    <button className="primary" type="button" disabled={applying.some(r=>r.selected&&!validDates(r))} onClick={()=>void run(async()=>{
+    <button className="secondary" aria-label="应用到本月" data-jx-free="限免" aria-description="限免" type="button" disabled={applying.some(r=>r.selected&&!validDates(r))} onClick={()=>void run(async()=>{
       const current=applyScheduleTemplate(p.template(p.saved[key]),p.plan,p.month)
       await p.apply(key,materializeSingles(current,applying,p.month,p.workspace,p.employees));p.close()
     })}>应用到本月</button></>:<><button type="button" className="jx-sc-link" onClick={()=>{setIncluded(null);setSaving(true);setError('')}}>保存本月规则</button>
     {key&&<button type="button" className="jx-sc-link" onClick={()=>void run(async()=>{if(await p.confirmDelete(key))await p.store(key,null,p.saved[key])})}>删除方案</button>}
     <button type="button" className="secondary" onClick={p.close}>关闭</button>
-    <button type="button" className="primary" disabled={!key||!!problem} onClick={()=>void run(async()=>{
+    <button type="button" className="secondary" aria-label="应用到本月" data-jx-free="限免" aria-description="限免" disabled={!key||!!problem} onClick={()=>void run(async()=>{
       if(singleItems.length){setApplying(singleItems.map(item=>makeDraft(item,p.month)));return}
       await p.apply(key,applyScheduleTemplate(p.template(p.saved[key]),p.plan,p.month));p.close()
     })}>应用到本月</button></>}</div></fieldset>{editor&&p.renderEditor(editor,key)}</dialog>

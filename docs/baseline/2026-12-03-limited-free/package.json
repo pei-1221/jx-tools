@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "pixelmatch": "^7.2.0",
+    "playwright-core": "^1.62.1",
+    "pngjs": "^7.0.0",
+    "xlsx": "^0.18.5"
+  }
+}
