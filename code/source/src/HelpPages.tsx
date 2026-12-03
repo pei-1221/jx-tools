@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { openAttendanceHelp, openCleaningGuide } from './attendance/AttendanceHelp'
+import { openAttendanceHelp, openCleaningGuide, openStatisticsHelp } from './attendance/AttendanceHelp'
 import { guides, type Guide } from './help-admin/guides'
 import { refreshPublishedHelp, usePublishedHelp } from './help-admin/published-help'
 import type { HelpDocument } from './help-admin/model'
@@ -16,7 +16,7 @@ const mailLink = 'mailto:' + supportEmail + '?subject=' + encodeURIComponent('JX
 /** 按稳定标识打开共用阅读器，标题取自当前发布版本。 */
 function ArticleRow({ article, guide = 'attendance' }: { guide?: Guide; article: HelpDocument['articles'][number] }) {
   return <button type="button" className="help-article-row"
-    onClick={/* 直接定位所选问题。 */ () => guide === 'cleaning' ? openCleaningGuide(article.id) : openAttendanceHelp(article.id)}>
+    onClick={/* 直接定位所选问题。 */ () => guide === 'statistics' ? openStatisticsHelp(article.id) : guide === 'cleaning' ? openCleaningGuide(article.id) : openAttendanceHelp(article.id)}>
     {article.title}<span aria-hidden="true">›</span>
   </button>
 }
@@ -98,7 +98,7 @@ export function HelpCenter() {
         <div className="help-reading-head"><h2>{title}</h2>
           {tool && <Link className="help-outline" to={'/' + tool.path}>打开{section === 'attendance' ? '考勤工具' : tool.label}</Link>}
         </div>
-        {section === 'attendance' || section === 'cleaning' ? <GuideDirectory guide={section} /> : tool ?
+        {section === 'attendance' || section === 'cleaning' || section === 'statistics' ? <GuideDirectory guide={section} /> : tool ?
           <div className="help-detail-group">
             <details open><summary>如何使用{tool.label}？</summary><GuideSteps steps={tool.guide} /></details>
             <details><summary>如何备份项目或换设备？</summary><p>在首页点击「备份项目」并保存项目包。在新设备打开首页，点击「恢复项目」并选择该文件。</p></details>

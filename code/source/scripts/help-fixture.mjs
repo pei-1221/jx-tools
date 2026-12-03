@@ -1,4 +1,5 @@
 import { HelpService } from '../src/help-admin/server/service.ts'
+import { statisticsImageIds } from '../src/statistics-guide/content.ts'
 import { cleaningImageIds } from '../src/cleaning/guide-document.ts'
 import { helpArticles } from '../src/attendance/help-content.ts'
 import { imageIds } from '../src/help-admin/model.ts'
@@ -39,4 +40,4 @@ function createFixture(imageIdsAllowed) {
     /** 清空测试草稿、修订与图片。 */
     reset() { state = null; revisions = []; assets.clear() } }
 }
-export const fixtures = { attendance: createFixture(new Set(helpArticles.flatMap(/* 汇总各篇内置帮助使用的截图。 */ a => a.steps.map(/* 提取操作步骤关联的截图标识。 */ s => s.shot)))), cleaning: createFixture(cleaningImageIds) }
+export const fixtures = { attendance: createFixture(new Set(helpArticles.flatMap(/* 汇总各篇内置帮助使用的截图。 */ a => a.steps.map(/* 提取操作步骤关联的截图标识。 */ s => s.shot)))), cleaning: createFixture(cleaningImageIds), statistics: createFixture(statisticsImageIds), statisticsTour: createFixture(statisticsImageIds) }

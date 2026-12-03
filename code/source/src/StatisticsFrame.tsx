@@ -1,6 +1,7 @@
 import type { DataVersion, Project } from './domain/project'
-import { resultVersion } from './domain/project'
-import type { Cell } from './domain/spreadsheet'
+import { resultVersion, sourceForVersion } from './domain/project'
+import { dataTask } from './workers/client'
+import type { Cell, DateDisplayLookup } from './domain/spreadsheet'
 import type { ProjectSpace } from './domain/local-project'
 
 type Props = {
@@ -19,6 +20,7 @@ type Host = {
   legacy?: {group:string;amount:string}
   saved?: unknown
   continueAction?:string
+  loadSourceDateDisplay:()=>Promise<DateDisplayLookup | undefined>
   login:(action:string)=>void
   save:(settings:ReportSettings,grid:Cell[][],group:number,amount:number)=>void
 }
@@ -29,8 +31,28 @@ export function StatisticsFrame({project,input,file,owner,edit,login}:Props) {
     if (!view) return
     const resume=owner && pending?.input===input.id && pending.project===project.id ? pending.action : undefined
     if (owner) pending=undefined
+    let dateDisplay: Promise<DateDisplayLookup | undefined> | undefined
+    const controller = new AbortController()
+    view.addEventListener('pagehide', () => controller.abort(), {once:true})
+    async function readSourceDates(): Promise<DateDisplayLookup | undefined> {
+      const columns = (input.operation?.config as {sourceColumns?:number[]} | undefined)?.sourceColumns
+      if (input.kind !== 'source' && !(input.kind === 'cleaning' && Array.isArray(columns))) return
+      const source = sourceForVersion(project, input.id)
+      if (!/\.xlsx?$/i.test(source.fileName)) return
+      const entries = await dataTask('dates', {bytes:source.bytes, name:source.fileName, sheet:input.sheetName}, controller.signal)
+      if (!entries) return
+      return (sourceRow, column, value) => {
+        const originalColumn = input.kind === 'source' ? column : columns?.[column]
+        if (sourceRow < 1 || originalColumn === undefined || originalColumn < 0) return
+        const cell = entries.dates.get(originalColumn)?.get(sourceRow)
+        return cell && cell.value === value ? cell.text : undefined
+      }
+    }
     view.openStatistics({
       file, input, owner, legacy:project.modules.statistics.config, saved:project.modules.statistics.config.report, continueAction:resume,
+      loadSourceDateDisplay() {
+        return dateDisplay ??= readSourceDates().catch(() => undefined)
+      },
       login(action) {
         const intent={action,input:input.id,project:project.id}
         pending=intent
