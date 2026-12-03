@@ -6,6 +6,7 @@ import { swapKeptProject } from './domain/local-project'
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Attendance } from './Attendance'
+import { StatisticsFrame } from './StatisticsFrame'
 import { Statistics } from './Statistics'
 import { QueryWorkbench } from './cleaning/QueryWorkbench'
 import { HeaderRowPicker } from './cleaning/HeaderRowPicker'
@@ -70,7 +71,7 @@ export function ImportCheck({
   mode?: Tool | 'home'
   onContinue: (tool: Tool) => void
 }) {
-  const { space } = useAccount()
+  const { space, loginToContinue } = useAccount()
   const store = useLocalProject(space)
   const { task, processing, cancel } = useDataTask()
   const downloads = fileDownloads(task)
@@ -92,7 +93,7 @@ export function ImportCheck({
   const adopt=useRef(store.adopt)
   adopt.current=store.adopt
   useLayoutEffect(()=>{
-    if(space.owner===null && project && (mode==='attendance'||mode==='cleaning') && project.modules[mode].inputId)
+    if(space.owner===null && project && (mode==='attendance'||mode==='cleaning'||mode==='statistics') && project.modules[mode].inputId)
       return registerGuest({space,project,tool:mode,adopt:next=>adopt.current(next)})
   },[space,mode,project])
   const onHome = mode === 'home'
@@ -658,7 +659,8 @@ export function ImportCheck({
               }}
             })}
             onExport={/* 按当前工作表及日期格式导出清洗结果。 */ (rows,format,dates) => downloadRows(rows,input.sheetName,'jx-cleaning.xlsx',format,dates)} />}
-          {(tool === 'statistics' || tool === 'chart') && (
+          {tool === 'statistics' && <StatisticsFrame key={JSON.stringify([space.owner,project.id,input.id])} project={project} input={input} file={inputFileName} owner={space.owner} edit={store.edit} login={loginToContinue} />}
+          {tool === 'chart' && (
             <Statistics
               view={tool}
               input={input}

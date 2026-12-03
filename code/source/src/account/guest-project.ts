@@ -1,7 +1,7 @@
 import {defaultAttendance, sourceForVersion, type Project, type Tool} from '../domain/project.ts'
 import {sameSpace, type ProjectSpace} from '../domain/local-project.ts'
 
-type Module = 'attendance' | 'cleaning'
+type Module = 'attendance' | 'cleaning' | 'statistics'
 type OpenGuest = {space:ProjectSpace; project:Project; tool:Module; adopt:(next:Project)=>void}
 let open:OpenGuest | undefined
 

@@ -54,7 +54,7 @@ export type CleaningState = {
 }
 export type SummaryState = {
   inputId: string
-  config: { group: string; amount: string }
+  config: { group: string; amount: string; report?: unknown }
   resultId?: string
 }
 export type AttendanceMapping = {
