@@ -1,0 +1,18 @@
+.jx-free-page.site-page { max-width:1120px; margin-inline:auto; padding-block:20px 36px; }
+.jx-free-page h1 { margin:0 0 20px; font-size:27px; line-height:1.35; }
+.jx-free-modules { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.jx-free-modules article { min-width:0; display:flex; flex-direction:column; align-items:flex-start; min-height:190px; padding:20px; background:white; border:1px solid #d7dfeb; border-radius:8px; }
+.jx-free-modules h2 { display:flex; align-items:center; gap:9px; margin:0; font-size:18px; }
+.jx-free-modules svg { width:20px; height:20px; color:#526f91; }
+.jx-free-modules ul { margin:15px 0 20px; padding-inline-start:20px; color:#43566d; font-size:14px; line-height:1.9; }
+.jx-free-page a.jx-free-enter { margin-top:auto; padding:7px 14px; border:1px solid #d7dfeb; border-radius:6px; background:white; color:#304868; font-size:13px; font-weight:600; text-decoration:none; }
+.jx-free-page a.jx-free-enter:hover { background:#edf3ff; color:#1e4ed8; }
+.jx-free-page a.jx-free-enter:focus-visible { outline:2px solid #535353; outline-offset:2px; }
+.jx-free-nav { min-inline-size:4em; justify-content:center; text-align:center; box-sizing:content-box; }
+button[data-jx-free] { position:relative; isolation:isolate; box-sizing:border-box; min-inline-size:max(126px,calc(5em + 68px)); height:38px; padding-inline:0; flex:none; text-align:center; white-space:nowrap; }
+button.secondary[data-jx-free] { background:#fff; color:#304868; border:1px solid #d7dfeb; }
+button[data-jx-free]:enabled:hover { background:#edf3ff; color:#1e4ed8; }
+button[data-jx-free]:focus-visible { outline:2px solid #535353; outline-offset:2px; }
+button[data-jx-free]::after { content:attr(data-jx-free); position:absolute; top:4px; right:4px; padding:0 4px; border:0; border-radius:6px; background:#e0f2e8; color:#226448; font:600 10px/14px "Microsoft YaHei","Noto Sans CJK SC",sans-serif; pointer-events:none; }
+.jx-personal-balance .jx-free-entitlement { flex:none; background:#e9f4ee; color:#216b4d; font-size:12px; font-weight:600; line-height:1.25; padding:3px 6px; border-radius:4px; }
+@media(max-width:700px){ .jx-free-modules {grid-template-columns:1fr} }

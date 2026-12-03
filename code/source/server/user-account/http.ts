@@ -1,4 +1,4 @@
-import { memberAction } from './membership.ts'
+import { memberAction, freeReuseReceipt } from './membership.ts'
 import { legalPage } from './legal-page.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { AccountError, EmailAccounts, sessionLifetime, mailPurposes, type MailPurpose } from './service.ts'
@@ -66,9 +66,9 @@ export function accountHttp(service: EmailAccounts, origin: string, legal: Legal
         case 'member-renew':
         case 'member-claim':
         case 'member-cancel':
-          return send(await service.withMember(token, (store, owner, now) => {
+          return send(await service.withMember(token, async (_store, owner) => {
             if (body.owner !== owner) throw new AccountError(409, '账号已切换，请重新打开任务。')
-            return memberAction(store, owner, now, action, body.module, body.task)
+            return freeReuseReceipt(action, body.module, body.task)
           }))
         case 'send': {
           const purpose = (body.purpose ?? 'login') as MailPurpose

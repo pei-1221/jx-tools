@@ -68,7 +68,7 @@ function stepTitle(q:Query){
 }
 
 type Props = {
-  reuseBatch:string; sourceSheetId?:string; onEditing?:(value:boolean)=>void
+  sourceSheetId?:string; onEditing?:(value:boolean)=>void
   mergeOwnerId?:string; fileName:string; sourceBytes?:Uint8Array; input: DataVersion; result?: DataVersion; sheets: DataVersion[]; busy: boolean
   onSave: (plan: Query[], output: Grid, file?:Project) => Promise<void>
   onExport: (rows: Cell[][], format: TableFormat, dates?:ExportDates) => void
@@ -76,7 +76,7 @@ type Props = {
 }
 
 /** 表头与工具栏共用同一草稿。确认前显示完整输出，确认后随项目保存。 */
-export function QueryWorkbench({ reuseBatch, input, result, sheets:storedSheets, mergeOwnerId, sourceSheetId, onEditing, fileName, sourceBytes, busy, onSave, onExport, recovery, restored }: Props) {
+export function QueryWorkbench({ input, result, sheets:storedSheets, mergeOwnerId, sourceSheetId, onEditing, fileName, sourceBytes, busy, onSave, onExport, recovery, restored }: Props) {
   const [stagedFile,setStagedFile]=useState<Project>()
   const [reading,setReading]=useState(false)
   const fileInput=useRef<HTMLInputElement>(null)
@@ -360,7 +360,7 @@ export function QueryWorkbench({ reuseBatch, input, result, sheets:storedSheets,
             </li>)}</ol>
           </>}
         </WorkbenchPopover>
-        {import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1' && accountsEnabled && <CleaningPlans input={input} current={current} steps={plan} sheets={sheets} batch={reuseBatch} fileName={fileName} bytes={sourceBytes} display={display} disabled={locked || !!editor || loadingFormats || !!recoveryIssue} commit={(next,output)=>onSave(next,output,stagedFile)} />}
+        {accountsEnabled && <CleaningPlans input={input} current={current} steps={plan} sheets={sheets} fileName={fileName} display={display} disabled={locked || !!editor || loadingFormats || !!recoveryIssue} commit={(next,output)=>onSave(next,output,stagedFile)} />}
         <TableExport label="导出" disabled={locked || !!editor || loadingFormats || !!recoveryIssue} onExport={exportResult} /></div>
     </div>
     {recovery}

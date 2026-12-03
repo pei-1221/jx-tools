@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ToolIcon } from '../ToolIcon'
 import { useAccount } from './context'
-import { request, type AccountUser } from './client'
+import type { AccountUser } from './client'
 import { SecurityDialog } from './AccountSettings'
 import { readPlans, type Plan, type Category } from './personal-plans'
 import './personal-account.css'
@@ -10,15 +10,7 @@ import './personal-account.css'
 const categories = ['cleaning','attendance'] as const
 const titles = { cleaning:'清洗方案', attendance:'考勤方案' }
 const modules = {cleaning:'数据清洗',attendance:'考勤核对'}
-type Balance = {memberUntil:number; trial:Record<Category,number>; packs:Record<Category,number>}
 type Result<T> = T | 'error' | null
-function balanceText(value:Result<Balance>, key:Category) {
-  if (!value) return '读取中…'
-  if (value === 'error') return '暂时无法读取'
-  if (value.memberUntil > Date.now()) return '有效至 '+new Date(value.memberUntil).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'})
-  return [value.trial[key] && '可试用 '+value.trial[key]+' 次',value.packs[key] && '剩余 '+value.packs[key]+' 次'].filter(Boolean).join(' · ') || '试用已用完'
-}
-
 function Chevron({direction}:{direction:'right'|'down'|'up'|'left'}) {
   return <svg className={'jx-personal-chevron '+direction} aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
 }
@@ -34,13 +26,11 @@ function Drawer({user,close,password}:{user:AccountUser;close:()=>void;password:
   const previous=useRef<Category|null>(null)
   const [category,setCategory]=useState<Category|null>(null),[expanded,setExpanded]=useState<string|null>(null)
   const [plans,setPlans]=useState<Record<Category,Result<Plan[]>>>({cleaning:null,attendance:null})
-  const [wallet,setWallet]=useState<Result<Balance>>(null)
   useEffect(()=>{const el=dialog.current;el?.showModal();return ()=>el?.close()},[])
   useEffect(()=>{
     let current=true
     const update=(key:Category,list:Result<Plan[]>)=>{if(current)setPlans(p=>({...p,[key]:list}))}
     for(const key of categories) readPlans(space,key).then(list=>update(key,list),()=>update(key,'error'))
-    request<Balance>('membership').then(data=>{if(current)setWallet(data)},()=>{if(current)setWallet('error')})
     return ()=>{current=false}
   },[space])
   useEffect(()=>{
@@ -63,7 +53,7 @@ function Drawer({user,close,password}:{user:AccountUser;close:()=>void;password:
       </section>:<>
         <div className="jx-personal-body">
           <div className="jx-personal-user"><span className="top-avatar" aria-hidden="true">用</span><strong>{user.label}</strong></div>
-          <section><h3>我的权益</h3>{categories.map(key=><div className="jx-personal-balance" key={key}><span>{modules[key]}</span><span>{balanceText(wallet,key)}</span></div>)}</section>
+          <section><h3>我的权益</h3>{categories.map(key=><div className="jx-personal-balance" key={key}><span>{modules[key]}</span><span className="jx-free-entitlement">限免</span></div>)}</section>
           <section><h3>我的方案</h3>{categories.map(key=><button className="jx-personal-row" data-category={key} key={key} onClick={()=>setCategory(key)}><ToolIcon name="folder"/><span>{titles[key]}</span><small>{Array.isArray(plans[key])?plans[key].length+' 个':plans[key]==='error'?'暂时无法读取':'…'}</small><Chevron direction="right"/></button>)}</section>
         </div>
         <div className="jx-personal-settings"><h3><Link to="/account" onClick={close}>账号设置</Link></h3>

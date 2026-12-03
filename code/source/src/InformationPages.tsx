@@ -105,34 +105,7 @@ export function InformationPage({ path }: { path: string }) {
     case '/help':
       return <HelpCenter />
     case '/services':
-      if (import.meta.env.VITE_MEMBERSHIP_PREVIEW === '1') return <MembershipPage />
-      return (
-        <section className="site-page" aria-labelledby="services-title">
-          <h1 id="services-title">增值服务</h1>
-          <div className="site-grid">
-            <section className="site-card">
-              <h2>免费使用</h2>
-              <ul>
-                <li>数据清洗、统计、制图和考勤核对</li>
-                <li>考勤异常批量补充、结果导出和本地备份</li>
-              </ul>
-              <p>
-                <strong>免费</strong> · 免登录使用
-              </p>
-            </section>
-            <section className="site-card">
-              <h2>
-                会员权益 <small>规划中</small>
-              </h2>
-              <ul>
-                <li>批量处理独立文件</li>
-                <li>保存并一键复用处理流程</li>
-              </ul>
-              <p>暂未开放购买</p>
-            </section>
-          </div>
-        </section>
-      )
+      return <MembershipPage />
     case '/support':
       return <SupportPage />
     case '/about':

@@ -5,15 +5,16 @@ import {saveGuestTemplate} from '../membership/guest-save'
 import {cleaningTemplate} from '../membership/reuse-data'
 import type {DataVersion} from '../domain/project'
 import {queryHistory,type Grid,type Query} from './table-query'
-import {applyPaid,portableSteps,previewPrefix,resumePayment,stepDetail,stepName,type RecordedStep,type Choices} from './cleaning-plan-run'
+import {portableSteps,previewPrefix,stepDetail,stepName,type RecordedStep,type Choices} from './cleaning-plan-run'
+import { runFreeReuse } from '../membership/claim-reuse'
 import './cleaning-plans.css'
 
-type Props={input:DataVersion;current:Grid;steps:RecordedStep[];sheets:DataVersion[];batch:string;fileName:string;bytes?:Uint8Array;disabled:boolean;commit:(steps:Query[],grid:Grid)=>Promise<void>;display?:(row:number,column:number,value:Grid['rows'][number][number])=>string|undefined}
+type Props={input:DataVersion;current:Grid;steps:RecordedStep[];sheets:DataVersion[];fileName:string;disabled:boolean;commit:(steps:Query[],grid:Grid)=>Promise<void>;display?:(row:number,column:number,value:Grid['rows'][number][number])=>string|undefined}
 const messageOf=(e:unknown)=> e instanceof Error?e.message:'操作失败，请重试。'
 const loginIntent='jx-cleaning-open-reuse'
 
 /** 工具栏及两个弹窗仅在数据清洗工作台实例内渲染。 */
-export function CleaningPlans({input,current,steps,sheets,batch,fileName,bytes,disabled,commit,display}:Props){
+export function CleaningPlans({input,current,steps,sheets,fileName,disabled,commit,display}:Props){
   const {user,space,loginToContinue}=useAccount()
   const [mode,view]=useState<'save'|'reuse'|null>(null),[plans,setPlans]=useState<Record<string,Query[]>>({})
   const [name,setName]=useState(''),[chosen,choose]=useState(''),[cut,selectStep]=useState(0),[page,setPage]=useState(0)
@@ -33,11 +34,6 @@ export function CleaningPlans({input,current,steps,sheets,batch,fileName,bytes,d
       sessionStorage.removeItem(loginIntent);view('reuse')
     }else if(location.hash.split('?')[1]==='reuse=1')view('reuse')
   },[user,fileName])
-  useEffect(()=>{
-    let live=true
-    resumePayment(space,steps).catch(()=>{if(live)report('结果已保存，权益待核对。请重试结算。')})
-    return ()=>{live=false}
-  },[space,steps])
   useEffect(()=>{
     const node=modal.current
     if(!mode||!node)return
@@ -139,13 +135,12 @@ export function CleaningPlans({input,current,steps,sheets,batch,fileName,bytes,d
   async function apply(){
     if(!saved||!selected||disabled||preview.failed||unresolved||editing)throw Error('请重新选择可以执行的步骤。')
     const list=portableSteps(preview.mapped)
-    const related=JSON.stringify(list.filter(q=>q.action==='tables').map(q=>[q.sheet]))
-    await applyPaid(space,batch,related,bytes,()=>active.current,async token=>{
+    await runFreeReuse(space,()=>active.current,async()=>{
       const writeId=crypto.randomUUID()
       const complete:RecordedStep[]=[...steps,...list]
-      complete[complete.length-1]={...complete[complete.length-1],cleaningApplyReceipt:token,cleaningApplyWrite:writeId}
+      complete[complete.length-1]={...complete[complete.length-1],cleaningApplyWrite:writeId}
       await commit(complete,after)
-      // 旧工作台将写入错误显示在项目区，必须核实这一次写入才可结算。
+      // 旧工作台将写入错误显示在项目区，通过这次写入的标识确认操作完成。
       const project=await loadProject(undefined,space)
       const version=project&&'versions' in project?project.versions.find(v=>v.id===project.modules.cleaning.resultId):undefined
       const history=queryHistory(version) as RecordedStep[]|undefined
@@ -163,14 +158,14 @@ export function CleaningPlans({input,current,steps,sheets,batch,fileName,bytes,d
     title.addEventListener('pointermove',move);title.addEventListener('lostpointercapture',end)
   }
   useEffect(()=>{
-    if(mode||!notice||notice.includes('权益待核对'))return
+    if(mode||!notice)return
     const timer=setTimeout(()=>report(''),4500)
     return ()=>clearTimeout(timer)
   },[notice,mode])
-  const status=notice&&<div className="jx-plan-message" role="status">{notice} {notice.includes('权益待核对')&&<button type="button" onClick={()=>void run(()=>resumePayment(space,steps))}>重试结算</button>}</div>
+  const status=notice&&<div className="jx-plan-message" role="status">{notice}</div>
   return <>
     <button type="button" className="secondary" disabled={disabled||!steps.length||working} onClick={()=>open('save')}>保存方案</button>
-    <button type="button" className="secondary" disabled={disabled||working} onClick={()=>open('reuse')}>复用方案</button>
+    <button type="button" className="secondary" aria-label="复用方案" data-jx-free="限免" aria-description="限免" disabled={disabled||working} onClick={()=>open('reuse')}>复用方案</button>
     {!mode&&status}
     {mode&&<dialog ref={modal} className={'jx-clean-plan '+(mode==='reuse'?'jx-plan-wide':'')} aria-labelledby="jx-clean-plan-title" onCancel={e=>{e.preventDefault();close()}}>
       <header><h2 id="jx-clean-plan-title" onPointerDown={drag}>{mode==='save'?'保存方案':'复用方案'}</h2><button type="button" className="jx-plan-x" aria-label="关闭" disabled={working} onClick={close}>×</button></header>

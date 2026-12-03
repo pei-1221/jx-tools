@@ -72,7 +72,7 @@ export function AttendanceExport({
         reports.draft,
         attendanceExportName(name, month, reports.draft)
       )
-      setMessage(workspace.roster?'请确认领取本批考勤报表。':'已发起文件下载，请在浏览器下载列表查看。')
+      setMessage('已发起文件下载，请在浏览器下载列表查看。')
     } catch (c) {
       setFailure(c instanceof Error ? c.message : '导出失败，请重试。')
     } finally {
