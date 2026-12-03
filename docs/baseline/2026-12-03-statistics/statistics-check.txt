@@ -1,0 +1,13 @@
+summary 金额合计
+7,650.00元
+记录条数
+18条
+人数
+8人
+Guest → login kept filtered report and saved template
+01-费用明细-费用流水-部门汇总.xlsx [ '总计', 17450, 42 ]
+02-分公司费用-同名字段-部门汇总.xlsx [ '总计', 400, 2 ]
+03-分公司费用-异名字段-部门汇总.xlsx [ '总计', 550, 1 ]
+Verified real XLS and CSV conversion
+Verified XLSX and ZIP, multi-template matching, zero denominator, account A/B isolation
+PASS
