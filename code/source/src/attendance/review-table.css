@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: 9px;
   padding: 12px;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #d1ddec;
   border-radius: 8px;
   box-shadow: 0 2px 4px #2f4c7c04;
 }
@@ -17,7 +17,7 @@
   order: 0;
   gap: 20px;
   padding: 0;
-  border-bottom: 1px solid var(--jx-border);
+  border-bottom: 1px solid #dbe4f2;
 }
 .attendance-review-surface .attendance-tabs button {
   padding: 0 10px 9px;
@@ -29,7 +29,7 @@
 }
 .attendance-review-surface .attendance-tabs button.selected {
   color: #1656ec;
-  border-bottom: 3px solid var(--jx-border);
+  border-bottom: 3px solid #316cf4;
   font-weight: 700;
 }
 .review-table-toolbar {
@@ -59,7 +59,7 @@
   height: 35px;
   padding: 7px 8px 7px 32px !important;
   font-size: 12px !important;
-  border-color: var(--jx-border) !important;
+  border-color: #cbd6e7 !important;
 }
 .review-department {
   flex: 0.85;
@@ -73,7 +73,7 @@
 .review-filter-buttons {
   display: flex;
   gap: 7px;
-  border-left: 1px solid var(--jx-border);
+  border-left: 1px solid #cbd4e4;
   padding-left: 12px;
 }
 .review-filter-buttons button {
@@ -82,19 +82,19 @@
   height: 32px;
   color: #40516d;
   font-size: 12px;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #d8e1ee;
   background: #fff;
 }
 .review-filter-buttons button.active {
-  background: var(--jx-light);
-  color: var(--jx-light-text);
-  border-color: var(--jx-border);
+  background: #d9e6ff;
+  color: #1b55e6;
+  border-color: #b5cbf6;
 }
 .attendance-review-surface .monthly-scroll {
   flex: 1;
   min-height: 0;
   max-height: none;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #d2dceb;
   border-radius: 3px;
 }
 .attendance-review-surface .monthly-scroll table {
@@ -107,8 +107,8 @@
   min-width: 0;
   padding: 2px 4px;
   text-align: center;
-  border-right: 1px solid var(--jx-border);
-  border-bottom: 1px solid var(--jx-border);
+  border-right: 1px solid #e4e9f1;
+  border-bottom: 1px solid #d9e2ef;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -181,7 +181,7 @@
   color: #5b6980;
 }
 .attendance-review-surface .attendance-cell.focused {
-  border: 2px solid var(--jx-border);
+  border: 2px solid #2663ff;
   background: #fff7e9;
   box-shadow: 0 0 0 1px #c5d6ff;
 }
@@ -190,7 +190,7 @@
   border: 0 !important;
   color: #285cce !important;
   background: transparent !important;
-  text-decoration: underline;
+  text-decoration: none;
   font-size: 12px !important;
 }
 .review-table-pagination {
@@ -228,7 +228,7 @@
   align-items: center;
   gap: 8px;
   flex: 0 0 36px;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #dde5f0;
   background: #f8faff;
   border-radius: 4px;
   padding: 5px 8px;
@@ -273,7 +273,7 @@
   white-space: nowrap;
   font-size: 11px;
   padding: 4px 7px;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #cbd6e8;
   border-radius: 4px;
   background: #fff;
   color: #42536f;
@@ -289,7 +289,7 @@
   width: min(560px, 80vw);
   background: #fff;
   padding: 18px;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #bdcee8;
   border-radius: 8px;
   box-shadow: 0 12px 40px #253a6533;
   z-index: 15;
@@ -303,7 +303,7 @@
   justify-content: space-between;
   flex: 0 0 32px;
   padding: 6px 12px;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #d7e1ef;
   border-radius: 6px;
   font-size: 11px;
   color: #4c5b75;
@@ -319,6 +319,6 @@
   height: 16px;
 }
 .review-calculation-note span + span {
-  border-left: 1px solid var(--jx-border);
+  border-left: 1px solid #ccd7e7;
   padding-left: 14px;
 }

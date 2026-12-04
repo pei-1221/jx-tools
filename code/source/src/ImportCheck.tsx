@@ -6,6 +6,7 @@ import { swapKeptProject } from './domain/local-project'
 import { useLayoutEffect, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { Attendance } from './Attendance'
+import { CancelSupplement, ReportSupplement, useSupplementWorkspace } from './ReportSupplement'
 import { StatisticsFrame } from './StatisticsFrame'
 import { Statistics } from './Statistics'
 import { QueryWorkbench } from './cleaning/QueryWorkbench'
@@ -60,7 +61,6 @@ import { ToolPage } from './project-ui/ToolPage'
 import { ProjectBackup } from './project-ui/ProjectBackup'
 import { FileTaskStatus } from './project-ui/FileTaskStatus'
 import './project-ui/project.css'
-import './project-ui/project-dialogs.css'
 export type { Tool } from './domain/project'
 
 /** 协调文件导入、工具切换、版本恢复和导出任务。 */
@@ -72,7 +72,8 @@ export function ImportCheck({
   onContinue: (tool: Tool) => void
 }) {
   const { space, loginToContinue } = useAccount()
-  const store = useLocalProject(space)
+  const rawStore=useLocalProject(space)
+  const {store,active:supplementing}=useSupplementWorkspace(rawStore,mode)
   const { task, processing, cancel } = useDataTask()
   const downloads = fileDownloads(task)
   const { project, busy, saving } = store
@@ -94,8 +95,8 @@ export function ImportCheck({
   adopt.current=store.adopt
   useLayoutEffect(()=>{
     if(space.owner===null && project && (mode==='attendance'||mode==='cleaning'||mode==='statistics') && project.modules[mode].inputId)
-      return registerGuest({space,project,tool:mode,adopt:next=>adopt.current(next)})
-  },[space,mode,project])
+      return registerGuest({space,project:rawStore.project!,tool:supplementing?'statistics':mode,adopt:next=>adopt.current(next)})
+  },[space,mode,project,rawStore.project,supplementing])
   const onHome = mode === 'home'
   const tool = mode && mode !== 'home' ? mode : undefined
   const input =
@@ -319,7 +320,7 @@ export function ImportCheck({
         ? sourceForVersion(project, project.modules[project.lastTool].inputId).id : undefined)}
       tool={tool}
       mode={packageMode}
-      project={project}
+      project={rawStore.project}
       onClose={/* 窗口关闭后，更新packageMode。 */ () => setPackageMode(undefined)}
       onRestore={restoreSnapshot}
     />
@@ -368,7 +369,7 @@ export function ImportCheck({
     ? cleaningVersionHistory(worksheetVersions.map(/* 转换 worksheetVersions 中的每一项，组装包含数据、number的记录。 */ (data, index) => ({ data, number: index + 1 })))
     : []
   const selectedCleaningVersion = cleaningResult ?? replayTarget ?? input
-  const canRollback = !!project && !!selectedCleaningVersion && !replayTarget &&
+  const canRollback = !supplementing && !!project && !!selectedCleaningVersion && !replayTarget &&
     !project.modules.cleaning.context && versionNumber(selectedCleaningVersion) > 0 &&
     worksheetVersions.slice(versionNumber(selectedCleaningVersion)).some(/* 检查是否存在满足“kind等于“cleaning””的记录。 */ ({ kind }) => kind === 'cleaning')
   /** 把选定的历史版本恢复到工作区。 */
@@ -418,7 +419,7 @@ export function ImportCheck({
   )
   const fromAttendance = tool === 'cleaning' && project?.modules.cleaning.context === 'attendance'
   const cleaningState = project?.modules.cleaning
-  const selectedResult=cleaningResult ?? (input?.kind==='cleaning' && !cleaningState?.pipeline && !cleaningState?.draft?.edits.length && !replayTarget && !cleaningState?.redoId ? input : undefined)
+  const selectedResult=cleaningResult ?? (!supplementing && input?.kind==='cleaning' && !cleaningState?.pipeline && !cleaningState?.draft?.edits.length && !replayTarget && !cleaningState?.redoId ? input : undefined)
   const parent=tool==='cleaning' && selectedResult?.parentId && project ? versionById(project,selectedResult.parentId) : input
   const restored=tool==='cleaning' && parent && cleaningState ? recoveredQuery(parent,cleaningState,selectedResult) : undefined
   const editableResult=selectedResult && (queryHistory(selectedResult)||restored) ? selectedResult : undefined
@@ -490,12 +491,13 @@ export function ImportCheck({
       </select>
     )
     return <DataProjectPanel key={JSON.stringify([project.id, tool, input.id])}
-      version={version} initialOpen={fromAttendance && !cleaningResult} disabled={busy || saving}
+      reportManager={tool==='statistics'||supplementing} version={version} initialOpen={fromAttendance && !cleaningResult} disabled={busy || saving}
       history={tool === 'cleaning' ? {
         undo: cleaningResult ? () => changeResult('undo') : undefined,
         redo: cleaningState?.redoId ? () => changeResult('redo') : undefined,
       } : undefined}
       versionActions={<>
+        {supplementing && <CancelSupplement raw={rawStore} onReturn={()=>onContinue('statistics')} />}
         {tool === 'cleaning' && canRollback && <button type="button" className="secondary" onClick={() => void rollback()}>回退到此版本</button>}
         {tool === 'cleaning' && rollbackError && <p role="alert">{rollbackError}</p>}
         {inAttendanceStrip && newer && <button type="button" className="secondary" onClick={() => void move(tool, newer.id)}>使用新版数据</button>}
@@ -593,6 +595,7 @@ export function ImportCheck({
               >
                 更换文件
               </button>
+              {(tool==='statistics'||supplementing) && <ReportSupplement raw={rawStore} active={supplementing} editing={editingCleaning} onReturn={()=>onContinue('statistics')} />}
               {renderDataProjectPanel(false)}
             </div>
             {input.footerRows && (

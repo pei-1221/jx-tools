@@ -80,7 +80,7 @@ export function Attendance({
 }) {
   const blocks = isBlockSheet(input.rows)
   const workspace = state.workbench ?? defaultWorkspace(blocks)
-  const [showReuse, setShowReuse]=useState(!!workspace.roster)
+  const [showReuse, setShowReuse]=useState(false)
   const monthField = useRef<HTMLInputElement>(null)
   const [requestedStep, setStep] = useState(state.calculated && state.workbench ? 2 : 0),
     [selectedKey, setSelectedKey] = useState('')
@@ -97,13 +97,14 @@ export function Attendance({
   const [bulkOpen, setBulkOpen] = useState(false)
   const [exportError, setExportError] = useState('')
   const [receipt, setReceipt] = useState<DayChange[]>([])
+  const includeRosterLabels = !!workspace.roster || (requestedStep === 1 && accountsEnabled)
   const read = useMemo(/* 按依赖缓存计算结果，识别考勤人员、日期、打卡证据与源表位置。 */ () => {
     try {
       return {
         source: readAttendanceSource(
           input,
           state.config.month,
-          state.config.mapping
+          state.config.mapping, includeRosterLabels
         ),
         error: '',
       }
@@ -113,7 +114,7 @@ export function Attendance({
         error: c instanceof Error ? c.message : '读取失败',
       }
     }
-  }, [input, state.config.month, state.config.mapping])
+  }, [input, state.config.month, state.config.mapping, includeRosterLabels])
   const calculated = useMemo(/* 按依赖缓存计算结果，组合班次、打卡和补充记录计算工作台结果，创建与当前源表类型匹配的初始工作区。 */ () => {
     if (!state.calculated || !state.workbench || !read.source)
       return { results: undefined, error: '' }
@@ -152,7 +153,7 @@ export function Attendance({
       return
     }
     if (!state.workbench) onWorkspace(workspace)
-    setShowReuse(!!workspace.roster)
+    setShowReuse(false)
     setStep(1)
   }
   const firstPending = results?.find(/* 查找首个满足“待处理”的记录。 */ (d) => d.pending)
@@ -368,14 +369,14 @@ export function Attendance({
           busy={busy || saving}
           onReplace={onReplace}
           projectPanel={projectPanel}
-          onRules={step >= 2 && accountUser && accountsEnabled && import.meta.env.VITE_MEMBERSHIP_PREVIEW==='1' ? ()=>setInspectRules(true) : openRules}
+          onRules={workspace.roster && accountUser && accountsEnabled && import.meta.env.VITE_MEMBERSHIP_PREVIEW==='1' ? ()=>setInspectRules(true) : openRules}
         />
       )}
-      {inspectRules && accountUser && step >= 2 && source && <AttendanceReuse inspect closeInspector={()=>setInspectRules(false)} source={source} workspace={workspace} month={state.config.month}
-        disabled={busy||saving} onPreview={()=>{}} onApply={onCalculate}/>}
+      {inspectRules && accountUser && step >= 1 && source && <AttendanceReuse inspect closeInspector={()=>setInspectRules(false)} source={source} workspace={workspace} month={state.config.month}
+        disabled={busy||saving} onPreview={()=>{}} onApply={step===1?async w=>{change(w)}:onCalculate}/>}
       {accountsEnabled && source && step === 1 &&
-        <AttendanceReuse key={JSON.stringify([projectId,input.id,state.config.month])} source={source} workspace={workspace} month={state.config.month}
-          onSaveCurrent={change} onPreview={setShowReuse} disabled={busy||saving||!importReady} onApply={async w=>{await onCalculate(w);setStep(2)}} />}
+        <AttendanceReuse fileName={fileName} key={JSON.stringify([projectId,input.id,state.config.month])} source={source} workspace={workspace} month={state.config.month}
+          onSaveCurrent={change} onPreview={setShowReuse} disabled={busy||saving||!importReady} onApply={async w=>{await onCalculate(w);setShowReuse(false);setStep(2)}} />}
       {step === 1 && !(accountsEnabled && showReuse) && (
         <RuleEditor
           workspace={workspace}

@@ -58,20 +58,22 @@ export function SessionCards({
 }) {
   const manual = workspace.punchOverrides?.some(/* 检查是否存在满足“员工等于当天结果的员工且日期等于当天结果的日期”的记录。 */ (p) => p.employee === day.employee && p.date === day.date)
   const counts = manual ? countDay(day, workspace) : undefined
+  const split = day.datePunches
+  const cards = split?.length ? split.map(part => part.session) : day.sessions
   return (
     <div className="session-cards">
-      {day.sessions.map(/* 转换 sessions 中的每一项，生成内容区。 */ (session, index) => (
+      {cards.map(/* 转换 sessions 中的每一项，生成内容区。 */ (session, index) => (
         <section
-          key={session.label}
+          key={split?.[index]?.key ?? session.label}
           className={
             'session-card' +
-            (activeSession === index ? ' selected-session' : '')
+            (activeSession === (split?.[index]?.parent ?? index) ? ' selected-session' : '')
           }
-          aria-label={session.label + '打卡核对'}
+          aria-label={(split?.length ? '分段上班 ' + showTime(session.scheduled[0]).slice(0, 5) : session.label) + '打卡核对'}
         >
           <div className="session-card-heading">
             <strong>
-              {session.label} ·{' '}
+              {split?.length ? '上班' : session.label} ·{' '}
               {session.scheduled.map(/* 转换 scheduled 中的每一项，截取所需范围。 */ (n) => showTime(n).slice(0, 5)).join('—')}
             </strong>
             <SessionBadge session={session} workspace={workspace} />
@@ -80,9 +82,9 @@ export function SessionCards({
             {['上班节点', '下班节点'].map(/* 区分上下班节点，显示各自采用的真实卡点。 */ (label, i) => (
               <div key={label}>
                 <span>{label}</span>
-                {onEditPunch && <button type="button" className="punch-edit-button" disabled={busy}
-                  aria-label={`${session.label}${i === 0 ? '上班卡' : '下班卡'}修改`}
-                  onClick={/* 点击时，通知调用方执行 onEditPunch。 */ () => onEditPunch((day.dayRules??workspace.rules).mode === 'two' ? (i === 0 ? 0 : 3) : index * 2 + i)}>修改</button>}
+                {onEditPunch && (!split || split.length > 0) && <button type="button" className="punch-edit-button" disabled={busy}
+                  aria-label={`${split?.length ? showTime(session.scheduled[0]).slice(0, 5) : session.label}${i === 0 ? '上班卡' : '下班卡'}修改`}
+                  onClick={/* 点击时，通知调用方执行 onEditPunch。 */ () => onEditPunch(split ? 4 + index * 2 + i : (day.dayRules??workspace.rules).mode === 'two' ? (i === 0 ? 0 : 3) : index * 2 + i)}>修改</button>}
                 <b>
                   {session.selected[i]
                     ? showTime(session.selected[i]!.seconds).replace(/:00$/, '')

@@ -1,5 +1,5 @@
 import {transferMatrixRows,transferMatrixCell,detailSessionLabels} from './shift-transfer.ts'
-import { makeMetricReports, refreshLegacyLeaveResults } from './report-metrics.ts'
+import { dayHourMetrics, makeMetricReports, refreshLegacyLeaveResults } from './report-metrics.ts'
 import {
   hoursExplanation,
 } from '../attendance-report-labels.ts'
@@ -30,6 +30,7 @@ export function makeAttendanceReports(
   results = refreshLegacyLeaveResults(source, results, month, w)
   const dates = monthDates(month)
   const sessionLabels = detailSessionLabels(results)
+  const hasDateSegments = results.some(day => day.datePunches)
   const detailRows: Cell[][] = [
     [
       '工号',
@@ -64,16 +65,23 @@ export function makeAttendanceReports(
         label + '认可工作小时',
         label + '待核对',
       ]),
+      ...(hasDateSegments ? ['排休工时(h)'] : []),
     ],
     ...results.map(/* 按员工和日期展开已算好的时长、原始卡与异常，形成逐日明细。 */ (d) => {
       const e = source.employees.find(/* 查找首个满足“标识等于员工”的记录。 */ (e) => e.id === d.employee)!
+      const metrics = hasDateSegments ? dayHourMetrics(d, w) : undefined
+      const segmentNotes = (d.datePunches ?? []).map(({ session }) => {
+        const times = session.scheduled.map(showTime).join('–')
+        const evidence = session.selected.map(p => p ? showTime(p.seconds) + ' [' + p.cell + ']' : '缺卡')
+        return '分段上班 ' + times + ' 采用卡 ' + evidence.join(' / ')
+      })
       return [
         e.id,
         e.name,
         e.department,
         d.date,
         d.statuses.map(attendanceLabel).join('/'),
-        hours(d.expectedSeconds),
+        hours(d.datePunches && metrics ? metrics.expected : d.expectedSeconds),
         hours(d.workedSeconds),
         hours(d.leaveSeconds),
         hours(d.absenceSeconds - d.leaveSeconds),
@@ -88,19 +96,9 @@ export function makeAttendanceReports(
         d.punches
           .map(/* 转换 punches 中的每一项，合并 showTime(p.seconds) + ' [' + p.cell 和 “]”。 */ (p) => showTime(p.seconds) + ' [' + p.cell + ']')
           .join('；'),
-        d.notes
-          .map(
-            /** 转换 补充记录 中的每一项，将考勤内部状态映射为展示名称。 */
-            (n) =>
-              attendanceLabel(n.type) +
-              ' ' +
-              n.start +
-              '—' +
-              n.end +
-              ' ' +
-              n.reason
-          )
-          .join('；'),
+        [...segmentNotes, ...d.notes.map(note =>
+          attendanceLabel(note.type) + ' ' + note.start + '—' + note.end + ' ' + note.reason
+        )].join('；'),
         hours(d.businessSeconds),
         hours(d.recognizedSeconds),
         ...leaveTypes.map(/* 转换 leaveTypes 中的每一项，把秒数换算为小时。 */ (type) => hours(d.leaveByTypeSeconds[type])),
@@ -114,6 +112,7 @@ export function makeAttendanceReports(
           session.pending ? '待核对' : '已计算',
         ]),
         ...Array((sessionLabels.length - d.sessions.length) * 6).fill(''),
+        ...(metrics ? [hours(metrics.rest)] : []),
       ]
     }),
   ]

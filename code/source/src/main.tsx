@@ -12,6 +12,16 @@ import { tools } from './tool-directory'
 import './style.css'
 import './attendance/review.css'
 import './site-shell.css'
+import './membership/current-rule-actions.css'
+import './membership/schedule-settings.css'
+import './project-ui/project-dialogs.css'
+import './cleaning/dropdown-buttons.css'
+import './project-ui/data-project-panel.css'
+import './account/personal-account.css'
+import './cleaning/cleaning-plans.css'
+import './project-ui/backup-files.css'
+import './membership/limited-free.css'
+import './project-ui/report-supplement.css'
 
 /** 解析页面路由并装载相应工具或后台。 */
 function App() {

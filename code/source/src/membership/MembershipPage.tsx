@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
 import { ToolIcon } from '../ToolIcon'
-import './limited-free.css'
 
 const modules = [
   { path: 'cleaning', title: '数据清洗', features: ['清洗步骤方案复用'] },

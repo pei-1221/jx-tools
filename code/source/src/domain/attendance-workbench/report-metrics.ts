@@ -4,7 +4,7 @@ import { calculateWorkbench } from './calculate.ts'
 import { resolveSchedule } from './roster.ts'
 import { isRestDate } from './calendar.ts'
 import { dayCountRows } from './day-counts.ts'
-import { shiftSegments, workSegments } from './day-schedule.ts'
+import { workSegments } from './day-schedule.ts'
 import { hours, intersect, length, monthDates, seconds, subtract } from './time.ts'
 import type { Interval } from './time.ts'
 import type { Cell } from '../spreadsheet.ts'
@@ -64,9 +64,11 @@ export function dayHourMetrics(d: DayResult, w: AttendanceWorkspace) {
   const duty = workSegments(w.rules)
   const expected = calendarRest ? 0 : length(duty)
   const rest = calendarRest ? 0 : length(duty.flatMap(/* 展开 duty 中的每一项，转换各项数据。 */ s => span(d, ['休息日确认']).map(/* 只计算落入当前班段的已确认休息时间。 */ n => intersect(s, n))))
-  const unknown = (d.transferCounts?d.sessions.map(s=>s.scheduled):shiftSegments(w)).reduce(/* 逐班段累加仍缺少充分依据的工时。 */ (sum, s, i) => {
-    if (!d.sessions[i].issues.some(/* 检查是否存在满足“issue不等于“半天天数待确认””的记录。 */ issue => issue !== '半天天数待确认')) return sum
-    return sum + length(d.workingIntervals.flatMap(/* 展开 workingIntervals 中的每一项，从原时段中扣除指定区间。 */ a => subtract(intersect(a, s), span(d, absenceTypes))))
+  const sessions = d.datePunches?.map(part => part.session) ?? d.sessions
+  const unknown = sessions.reduce((sum, session) => {
+    if (!session.issues.some(issue => issue !== '半天天数待确认')) return sum
+    return sum + length(d.workingIntervals.flatMap(interval =>
+      subtract(intersect(interval, session.scheduled), span(d, absenceTypes))))
   }, 0)
   const absence = d.absenceSeconds - d.leaveSeconds
   const accounted = d.recognizedSeconds + d.leaveSeconds + absence + rest + unknown

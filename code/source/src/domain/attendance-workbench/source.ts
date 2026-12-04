@@ -43,7 +43,8 @@ function timeTokens(value: Cell): number[] {
 export function readAttendanceSource(
   data: DataVersion,
   month: string,
-  mapping: AttendanceMapping
+  mapping: AttendanceMapping,
+  includeRosterLabels = true
 ): AttendanceSource {
   const dates = monthDates(month)
   if (!isBlockSheet(data.rows)) {
@@ -67,6 +68,7 @@ export function readAttendanceSource(
     )
     // 只从当前月份的有效员工行读取姓名和部门，跨月调动不会污染本月匹配。
     function labels(headers:string[]){
+      if (!includeRosterLabels) return new Map<string,string>()
       const columns=data.rows[0]?.flatMap((v,i)=>headers.includes(String(v).trim())?[i]:[])??[]
       const values=new Map<string,string>()
       if(columns.length!==1)return values

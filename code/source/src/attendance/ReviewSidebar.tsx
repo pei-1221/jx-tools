@@ -131,7 +131,7 @@ export function ReviewSidebar({
           )}
           <p className="review-rule-caption">
             <ReviewIcon name="info" />
-            {(selected.dayRules??workspace.rules).mode === 'four'
+            {selected.datePunches ? '指定日期按各上班时段取卡，早退沿用原规则宽限。' : (selected.dayRules??workspace.rules).mode === 'four'
               ? `中午间隔 ${(selected.dayRules??workspace.rules).gapMinutes} 分钟；仅在 ${(selected.dayRules??workspace.rules).noonFrom}—${(selected.dayRules??workspace.rules).noonTo} 内取卡。`
               : '上班取窗口内最早卡，下班取最晚卡。'}
             {selected.rest ? '休息日有卡须人工审核。' : ''}

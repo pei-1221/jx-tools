@@ -5,7 +5,6 @@ import { useAccount } from './context'
 import type { AccountUser } from './client'
 import { SecurityDialog } from './AccountSettings'
 import { readPlans, type Plan, type Category } from './personal-plans'
-import './personal-account.css'
 
 const categories = ['cleaning','attendance'] as const
 const titles = { cleaning:'清洗方案', attendance:'考勤方案' }

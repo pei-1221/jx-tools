@@ -102,7 +102,7 @@ export type Project = {
   versions: DataVersion[]
   modules: {
     cleaning: CleaningState
-    statistics: SummaryState
+    statistics: SummaryState & {supplement?:{token:string;cleaning:CleaningState}}
     chart: SummaryState
     attendance: AttendanceState
   }

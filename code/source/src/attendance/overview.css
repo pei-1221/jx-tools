@@ -1,13 +1,13 @@
 .import-overview { margin-top:20px; min-width:0; }
 .import-overview-metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin:16px 0; }
-.import-overview-metrics>div { border:1px solid var(--jx-border); border-radius:7px; padding:12px; background:#f8faff; }
+.import-overview-metrics>div { border:1px solid #dce5f4; border-radius:7px; padding:12px; background:#f8faff; }
 .import-overview-metrics span { display:block; font-size:12px; color:#6c819f; }
 .import-overview-metrics strong { display:block; font-size:20px; margin-top:6px; }
 .import-warning { padding:12px; background:#fff4df; color:#945f13; border-radius:6px; }
 .import-issues { max-height:260px; overflow:auto; }
 .import-issues th { position:sticky; top:0; }
 .import-issues td { white-space:normal; overflow-wrap:anywhere; }
-.import-located { padding:14px; border:1px solid var(--jx-border); border-radius:7px; margin:14px 0; }
+.import-located { padding:14px; border:1px solid #a8bef6; border-radius:7px; margin:14px 0; }
 .import-preview-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:18px; flex-wrap:wrap; }
 .import-preview-heading label { display:flex; gap:8px; align-items:center; }
 .import-overview>.table-scroll { max-height:380px; overflow:auto; }
@@ -15,9 +15,9 @@
 .record-change-receipt strong,.record-change-receipt b { display:block; margin-bottom:7px; }
 .record-change-receipt ul { margin:7px 0; padding-left:18px; }
 .record-change-receipt small { display:block; margin:8px 0; }
-.hours-explanation { background:#edf4ff; border:1px solid var(--jx-border); border-radius:6px; padding:12px; font-size:12px; line-height:1.8; margin:12px 0; }
+.hours-explanation { background:#edf4ff; border:1px solid #dae6fa; border-radius:6px; padding:12px; font-size:12px; line-height:1.8; margin:12px 0; }
 .hours-explanation p { margin:5px 0; }
-.hours-summary-scroll tfoot td, .days-summary-scroll tfoot td { background:#eaf1ff; font-weight:600; border-top:2px solid var(--jx-border); white-space:nowrap; }
+.hours-summary-scroll tfoot td, .days-summary-scroll tfoot td { background:#eaf1ff; font-weight:600; border-top:2px solid #cfddf7; white-space:nowrap; }
 .hours-summary-scroll tfoot td[colspan="3"], .days-summary-scroll tfoot td[colspan="3"] { text-align:center; }
 .export-check-summary { margin:0 0 16px; }
 .export-check-summary .export-result-notice { display:block; margin-top:12px; }

@@ -1,0 +1,34 @@
+.roster-overlay {
+  --muted: #516277;
+  --line: #dce1e7;
+  --ink: #1e4ed8;
+  --light: #edf3ff;
+  --primary: #3867d6;
+  color: #203149;
+  font: 16px/1.55 "Segoe UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+.roster-overlay :is(h2,p) { line-height: inherit; color: inherit; margin: 0; }
+.roster-overlay button {
+  background: white; color: #263a56; border: 1px solid var(--line); border-radius: 7px;
+  min-width: 0; min-height: 0; padding: 7px 14px; box-shadow: none;
+  cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.55; text-decoration: none;
+}
+.roster-overlay button:not(:disabled):hover { background: var(--light); color: var(--ink); }
+.roster-overlay button:disabled { color: #718099; cursor: default; background: #eff1f4; border-color: #e0e4ea; }
+.roster-overlay .text { color: #274e9e; background: transparent; border: 0; padding: 5px 7px; }
+.roster-overlay .primary { color: white; background: var(--primary); border-color: transparent; }
+.roster-overlay .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.roster-overlay .roster-dialog {
+  position: fixed; inset: 0; margin: auto; background: white; color: #203149;
+  font-size: 14px; border: 1px solid #dce1e7; border-radius: 12px;
+  width: min(570px, calc(100vw - 28px)); max-height: 88dvh; padding: 18px; overflow: auto;
+}
+.roster-overlay .roster-dialog h2 { font-size: 18px; }
+.roster-overlay .roster-dialog .actions { justify-content: flex-end; margin-top: 14px; }
+.roster-overlay .editor-fields label { display: block; margin: 9px 0; font-size: 14px; }
+.roster-overlay :where(dialog:not(.st-transfer-editor)) :is(button,a,input,select):focus-visible { outline: 2px solid #535353; outline-offset: 2px; }
+
+.roster-overlay .roster-dialog .move-actions button { padding: 7px 14px; }
+
+.roster-overlay .issue-place { color: #6c4b18; background: #fff9ee; border-color: #ecdbb5; border-radius: 7px; padding: 10px 14px; }
+.roster-overlay .issue-place label { color: #68778d; width: 100%; gap: normal; }
