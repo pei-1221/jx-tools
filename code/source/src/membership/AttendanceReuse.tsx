@@ -1,3 +1,5 @@
+import { DateSegmentFields } from './DateSegmentFields'
+import { departureLimit, segmentLabel, validateSegments, type DateSegment } from '../domain/attendance-workbench/date-segments'
 import { ShiftTransferFields, TransferRows } from './ShiftTransferDialog'
 import type { ShiftTransfer } from '../domain/attendance-workbench/shift-transfer'
 import { confirmAttendanceAction } from '../attendance/attendanceWindows'
@@ -21,13 +23,14 @@ import './schedule-settings.css'
 
 type Saved = Roster | ShiftGroup[]
 type Target = { employee: Employee; date: string; schedule: Schedule }
-type Edit = Scope & { period: 'regular' | 'week' | 'date'; when: string; start: string; end: string; rest: boolean; index?: number; replace?: number[]; copyIndex?: number }
+type Edit = Scope & { segments?: DateSegment[]; period: 'regular' | 'week' | 'date'; when: string; start: string; end: string; rest: boolean; index?: number; replace?: number[]; copyIndex?: number }
 type Props = { draftEditor?:DraftEditor; onSaveCurrent?: (w:AttendanceWorkspace)=>void; inspect?: boolean; closeInspector?: () => void; source: AttendanceSource; workspace: AttendanceWorkspace; month: string; disabled: boolean; onApply: (w: AttendanceWorkspace) => Promise<void>; onPreview: (v: boolean) => void }
 const all: Scope = { by: 'all', value: '' }
 /** 显示员工当天的最终班次及生效依据。 */
 function scheduleTime(s: Schedule) {
   if (s.issue) return '待修正'
   if (s.rest) return s.scheduledRest ? '全天排休' : '休息日'
+  if (s.segments) return segmentLabel(s.segments)
   return s.rules.points[0].scheduled + '–' + s.rules.points[3].scheduled
 }
 /** 现有项目草稿、可复用模板与单日排班分别保存，预览通过后进入原人工核对流程。 */
@@ -194,11 +197,23 @@ export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInsp
     if (period === 'date' && (!effectiveDates.length || effectiveDates.some(d => !days.includes(d)))) {
       throw Error('请选择本月日期。')
     }
+    const segments = period === 'date' && !rest ? edit.segments : undefined
+    if (segments) validateSegments(segments)
+    function checkCoverage(plan: Roster) {
+      if (!segments) return
+      const w = {...workspace, roster:{name,plan}}
+      for (const date of effectiveDates) for (const person of source.employees) {
+        if (!targets.some(t => t.by === 'all' || t.value === (t.by === 'department' ? person.department : person.id))) continue
+        const schedule = resolveSchedule(w, person, date)
+        if (schedule.issue) throw Error(person.name + ' ' + date + ' · ' + schedule.issue)
+      }
+    }
     if(draftEditor){
       const seed=draftEditor.slot
       const unchanged=!!seed.rest===rest && (seed.start??'')===start && (seed.end??'')===end
-      const setting=unchanged?seed:rest?{rest:true}:{...(start?{start}:{}),...(end?{end}:{})}
+      const setting=segments?{segments}:unchanged && !seed.segments?seed:rest?{rest:true}:{...(start?{start}:{}),...(end?{end}:{})}
       const entries=effectiveDates.flatMap(when=>targets.map(scope=>({...setting,...scope,period:'date' as const,when})))
+      checkCoverage({...current,adjustments:[...current.adjustments.filter(a=>a.period==='week'),...entries]})
       draftEditor.save({...current,adjustments:entries});return
     }
     const matches = (row: Scope) => targets.some(scope => sameScope(scope, row))
@@ -221,11 +236,12 @@ export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInsp
       if (!rest && !start && !end && period==='week') throw Error('请填写要调整的时间。')
       const removed = replace ?? (index === undefined ? [] : [index])
       const remaining = current.adjustments.filter((a, i) => !removed.includes(i) && !(bulk && existing.some(row => row === a)))
-      const changes = rest ? { rest: true } : { ...(start ? {start} : {}), ...(end ? {end} : {}) }
+      const changes = segments ? {segments} : rest ? { rest: true } : { ...(start ? {start} : {}), ...(end ? {end} : {}) }
       const entries = effectiveDates.flatMap(date => targets.map(scope => ({ ...scope, period, when: date, ...changes })))
       next.adjustments = [...remaining, ...entries]
     }
     templateRoster(next)
+    checkCoverage(next)
     if(!inspect && onSaveCurrent) onSaveCurrent({...workspace,roster:{name:workspace.roster?.name || name || '当前考勤规则',plan:next}})
     if(inspect) await onApply({...workspace,roster:{name:name || '当前考勤规则',plan:next}})
     setPlan(next)
@@ -260,7 +276,7 @@ export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInsp
     }
   }
   function listRows() {
-    return <><ul className="roster-rules">{[...current.groups.map((g, i) => ({ label: scopeText(g) + ' · 常规工作日', time: g.rules.points[0].scheduled + '–' + g.rules.points[3].scheduled, i, period: 'regular' as const })), ...current.adjustments.map((a, i) => ({ label: scopeText(a) + ' · ' + (a.period === 'week' ? '每' + weekdays[Number(a.when)] : a.when), time: a.rest ? '全天排休' : (a.start || '沿用') + '–' + (a.end || '沿用'), i, period: a.period }))].map(row => <li key={row.period + row.i}>
+    return <><ul className="roster-rules">{[...current.groups.map((g, i) => ({ label: scopeText(g) + ' · 常规工作日', time: g.rules.points[0].scheduled + '–' + g.rules.points[3].scheduled, i, period: 'regular' as const })), ...current.adjustments.map((a, i) => ({ label: scopeText(a) + ' · ' + (a.period === 'week' ? '每' + weekdays[Number(a.when)] : a.when), time: a.rest ? '全天排休' : a.segments ? segmentLabel(a.segments) : (a.start || '沿用') + '–' + (a.end || '沿用'), i, period: a.period }))].map(row => <li key={row.period + row.i}>
       <span>{row.label} {row.time}</span>
       {inspect ? <span className="current-rule-actions">
         <button type="button" className="text" disabled={busy || disabled} onClick={() => copyRule(row.period, row.i)}>复制</button>
@@ -293,13 +309,27 @@ export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInsp
     setTransferActive(false)
     if (edit.period !== arrangement) patch({ period: arrangement, when: arrangement === 'date' ? selectedDates[0] || '' : '1', rest: false })
   }
+  const canSplit = !!edit && !transfer && edit.period === 'date' && !edit.rest
+  const baseForSplit = {...workspace,roster:{name,plan:{...current,adjustments:current.adjustments.filter(a=>a.period==='week')}}}
+  const splitDate = (showPicker ? selectedDates[0] : edit?.when) || ''
+  const splitScopes = showPicker ? scopes : edit ? [edit] : []
+  const splitRules = canSplit && splitDate ? source.employees.filter(person => splitScopes.some(t =>
+    t.by==='all' || t.value===(t.by==='department'?person.department:person.id)))
+    .map(person=>resolveSchedule(baseForSplit,person,splitDate)).filter(s=>!s.issue && !s.rest).map(s=>s.rules) : []
+  const graceValues = new Set(splitRules.map(r=>r.graceMinutes))
+  function startSegments() {
+    if (!edit) return
+    const start = edit.start || splitRules.map(r=>r.points[0].scheduled).sort()[0] || workspace.rules.points[0].scheduled
+    const end = splitRules.map(r=>r.points[3].scheduled).sort().at(-1) || workspace.rules.points[3].scheduled
+    patch({segments:[{kind:'work',start,end:edit.end,until:departureLimit(edit.end)},{kind:'rest',start:edit.end,end}]})
+  }
   const patch = (v: Partial<Edit>) => setEdit(old => old && ({ ...old, ...v }))
   function cardRows(data:Roster) {
     const entries=[...data.groups.map((g,i)=>({slot:{...g,period:'regular' as const,when:''},scopes:[g],indices:[i]})),
       ...data.adjustments.map((g,i)=>({slot:g,scopes:[g],indices:[i]})).filter(r=>r.slot.period==='week'||days.includes(r.slot.when))]
     return scheduleRows(data,source.employees,entries, r=>{
       const a=data.adjustments[r.indices[0]]
-      return {summary:a.rest?'全天排休':(a.start||'沿用')+'–'+(a.end||'沿用')}
+      return {summary:a.rest?'全天排休':a.segments?segmentLabel(a.segments):(a.start||'沿用')+'–'+(a.end||'沿用')}
     },r=>{const index=r.indices[0], period=r.slot.period;return {
       copy:()=>copyRule(period,index), edit:()=>{setLocated(undefined);openRow(period,index)},
       remove:()=>void perform(()=>deleteRule(period,index))}},
@@ -487,7 +517,7 @@ export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInsp
         {edit.replace && edit.replace.length > 1 && <label>采用的安排
           <select data-roster-focus aria-label="采用的安排" value={edit.index} onChange={e => openRow(edit.period, Number(e.target.value), edit.replace)}>{edit.replace.map(i => {
             const a = edit.period === 'regular' ? current.groups[i].rules : current.adjustments[i]
-            return <option key={i} value={i}>{'points' in a ? a.points[0].scheduled + '–' + a.points[3].scheduled : a.rest ? '全天排休' : (a.start || '沿用') + '–' + (a.end || '沿用')}</option>
+            return <option key={i} value={i}>{'points' in a ? a.points[0].scheduled + '–' + a.points[3].scheduled : a.rest ? '全天排休' : a.segments ? segmentLabel(a.segments) : (a.start || '沿用') + '–' + (a.end || '沿用')}</option>
           })}</select>
         </label>}
 
@@ -545,7 +575,8 @@ export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInsp
             scopes={scopes} initialDates={transferDraft.initialDates} original={transferDraft.original} copyFrom={transferDraft.copyFrom} submitRef={transferSubmit} onReady={setTransferReady}/>
         </fieldset>}
         {!transfer && <>
-        {!edit.rest && <div className="shift-times">
+        {canSplit && edit.segments && <DateSegmentFields rows={edit.segments} grace={graceValues.size===1?[...graceValues][0]:undefined} change={segments=>patch({segments})}/>}
+        {!edit.rest && !(canSplit && edit.segments) && <div className="shift-times">
           <label>上班时间
             <input data-roster-focus={located && !edit.replace?.length ? true : undefined} type="time" step="1" value={edit.start} onChange={e => patch({ start: e.target.value })} />
           </label>
@@ -554,6 +585,7 @@ export function AttendanceReuse({ draftEditor, onSaveCurrent, inspect, closeInsp
           </label>
         </div>}
 
+        {canSplit && !edit.segments && <button type="button" className="text date-add" onClick={startSegments}>＋ 添加时段</button>}
         <small>{edit.period === 'date' ? '仅调整指定日期。' : '时间留空时沿用原班次。'}</small>
         </>}
         <div className="actions">

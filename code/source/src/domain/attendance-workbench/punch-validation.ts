@@ -25,8 +25,9 @@ export function validatePunchOverrides(w: AttendanceWorkspace): void {
   for (const choice of [...(w.punchOverrides ?? []), ...(w.punchAudit ?? [])]) {
     if (!choice || typeof choice.employee !== 'string' || !choice.employee ||
         !validDate(choice.date) || !['two', 'four'].includes(choice.mode) ||
-        !Number.isInteger(choice.node) || ![0, 1, 2, 3].includes(choice.node) ||
-        (choice.mode === 'two' && ![0, 3].includes(choice.node)) ||
+        !Number.isInteger(choice.node) || choice.node < 0 ||
+        (choice.node >= 4 ? typeof choice.segmentKey !== 'string' || !/^\d+\/\d+\/\d+$/.test(choice.segmentKey) :
+          choice.mode === 'two' && ![0, 3].includes(choice.node)) ||
         typeof choice.reason !== 'string' || !choice.reason.trim()) throw Error('手工取卡记录结构无效。')
   }
   for (const choice of w.punchOverrides ?? []) {

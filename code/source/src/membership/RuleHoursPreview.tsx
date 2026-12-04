@@ -1,3 +1,4 @@
+import { effectivePieces } from '../domain/attendance-workbench/date-segments'
 import { useState } from 'react'
 import type { Employee, AttendanceWorkspace } from '../domain/attendance-workbench/types'
 import { resolveSchedule, scopeText, weekdays, type Scope, type Roster } from '../domain/attendance-workbench/roster'
@@ -23,7 +24,7 @@ export function RuleHoursPreview({ slot, index, plan, workspace, employees, date
   const [person,setPerson]=useState('')
   const rows=inScope.map(employee=>{
     const s=resolveSchedule(current,employee,date)
-    const list:Pieces=s.issue||s.rest?[]:pieces?pieces(s):workSegments(s.rules).map(span=>({kind:'work',span}))
+    const list:Pieces=s.issue||s.rest?[]:pieces?pieces(s):s.segments?effectivePieces(s.segments,s.rules):workSegments(s.rules).map(span=>({kind:'work',span}))
     const amount=(kind:'work'|'rest')=>length(list.filter(p=>p.kind===kind).map(p=>p.span))
     return {employee,list,work:amount('work'),rest:amount('rest'),issue:s.issue}
   })

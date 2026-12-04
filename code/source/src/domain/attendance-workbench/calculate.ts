@@ -1,3 +1,4 @@
+import { dateWindows, datePunches, effectivePieces } from './date-segments.ts'
 import { multiTransferDay, checkTransferRest } from './transfer-day.ts'
 import { resolveSchedule } from './roster.ts'
 import { unusedPunchReason } from './unused-reason.ts'
@@ -15,7 +16,7 @@ import { dayCountResult } from './day-counts.ts'
 import { needsShortenedShiftDeparture, shiftSegments, workSegments, workingIntervals, validateScheduleRecord } from './day-schedule.ts'
 import { makeSessions } from './sessions.ts'
 import { validateRules, validateSupplements } from './rules.ts'
-import { intersect, length, monthDates, seconds, subtract } from './time.ts'
+import { intersect, length, monthDates, seconds, showTime, subtract } from './time.ts'
 import type { Interval } from './time.ts'
 
 /* 在所选月逐人逐日计算预期、实记及待核对时长，源表存在问题时先阻止核算。 */
@@ -73,19 +74,27 @@ export function calculateWorkbench(
       if(r.transferParts && r.transferParts.length>2)return checkTransferRest(multiTransferDay(source,employee,date,r,workspace,calculateWorkbench,dayCountResult),r)
       const baseSegments=shiftSegments(workspace)
       notes.forEach(note=>validateScheduleRecord(workspace,note))
+      const rows = schedule.rest ? undefined : schedule.segments
+      const windows = rows && dateWindows(rows,r,baseSegments)
+      const spans = windows?.map(window=>window.span) ?? baseSegments
+      if (rows) for (const [i,piece] of effectivePieces(rows,r).entries()) {
+        if (piece.kind === 'rest') notes.push({id:'roster-rest:'+i,employee:employee.id,date,type:'休息日确认',
+          start:showTime(piece.span[0]),end:showTime(piece.span[1]),confirmSchedule:true,reason:'指定日期排休'})
+      }
       const calendarRest = isRestDate(date, r)
       const active = workingIntervals(workspace, calendarRest, notes)
       const rest = !length(active)
       const inactive = baseSegments.flatMap(/* 排除员工当日已确认无需出勤的时段。 */ (segment) => subtract(segment, active))
       const issues: string[] = [],
-        statuses: DayStatus[] = [],
-        selected: (SourcePunch | null)[] = [null, null, null, null]
+        statuses: DayStatus[] = []
       const absence = notes.filter(/* 找出可以影响应打卡区间的缺勤或外出登记。 */ (n) =>
         (absenceTypes as readonly string[]).includes(n.type)
       )
       const cuts: Interval[] = [...inactive, ...absence.map(/* 把开始和结束时间统一成当日秒数，以计算时间交集。 */ (n): Interval => [
         seconds(n.start), seconds(n.end),
       ])]
+      const selected: (SourcePunch | null)[] = windows
+        ? datePunches(windows, records, r, active.flatMap(span=>subtract(span,cuts))) : [null,null,null,null]
       const leave = absence
         .filter(/* 请假单列，不将外出或旷工算作假期。 */ (n) => n.type !== '外出' && n.type !== '旷工')
         .map(/* 保留获批假的实际起止时间。 */ (n) => [seconds(n.start), seconds(n.end)] as Interval)
@@ -121,7 +130,7 @@ export function calculateWorkbench(
         earlySeconds = 0,
         confirmedSegments = 0,
         overtimeSeconds = 0
-      const sessionMetrics = baseSegments.map(/* 为各段班次单独累计工时、迟到、早退及待核对原因。 */ () => ({
+      const sessionMetrics = spans.map(/* 为各段班次单独累计工时、迟到、早退及待核对原因。 */ () => ({
         workedSeconds: 0,
         lateSeconds: 0,
         earlySeconds: 0,
@@ -135,41 +144,45 @@ export function calculateWorkbench(
             Math.floor(p.seconds / 60) <= Math.floor(seconds(to) / 60)
         )
       if (!rest) {
-        selected[0] = eligible(r.points[0].from, r.points[0].to)[0] ?? null
-        selected[3] = eligible(r.points[3].from, r.points[3].to).at(-1) ?? null
-        if (r.mode === 'four') {
-          const noon = eligible(r.noonFrom, r.noonTo)
-          const morningRemaining = subtract(baseSegments[0], cuts),
-            afternoonRemaining = subtract(baseSegments[1], cuts)
-          const morningRequired =
-            !!morningRemaining.length &&
-            morningRemaining.at(-1)![1] === baseSegments[0][1]
-          const afternoonRequired =
-            !!afternoonRemaining.length &&
-            afternoonRemaining[0][0] === baseSegments[1][0]
-          if (morningRequired) selected[1] = noon[0] ?? null
-          if (afternoonRequired) {
-            // When morning is fully excused, select first noon card for afternoon.
-            selected[2] = selected[1]
-              ? (noon.find(
-                  /* 取满足最小间隔的第一张下午上班卡。 */
-                  (p) => p.seconds >= selected[1]!.seconds + r.gapMinutes * 60
-                ) ?? null)
-              : (noon[0] ?? null)
+        if (!windows) {
+          selected[0] = eligible(r.points[0].from, r.points[0].to)[0] ?? null
+          selected[3] = eligible(r.points[3].from, r.points[3].to).at(-1) ?? null
+          if (r.mode === 'four') {
+            const noon = eligible(r.noonFrom, r.noonTo)
+            const morningRemaining = subtract(baseSegments[0], cuts),
+              afternoonRemaining = subtract(baseSegments[1], cuts)
+            const morningRequired =
+              !!morningRemaining.length &&
+              morningRemaining.at(-1)![1] === baseSegments[0][1]
+            const afternoonRequired =
+              !!afternoonRemaining.length &&
+              afternoonRemaining[0][0] === baseSegments[1][0]
+            if (morningRequired) selected[1] = noon[0] ?? null
+            if (afternoonRequired) {
+              // When morning is fully excused, select first noon card for afternoon.
+              selected[2] = selected[1]
+                ? (noon.find(
+                    /* 取满足最小间隔的第一张下午上班卡。 */
+                    (p) => p.seconds >= selected[1]!.seconds + r.gapMinutes * 60
+                  ) ?? null)
+                : (noon[0] ?? null)
+            }
           }
         }
         for (const override of workspace.punchOverrides ?? []) {
           if (override.employee !== employee.id || override.date !== date) continue
           const punch = records.find(/* 用原始证据身份重新匹配手选卡点。 */ (p) => samePunch(p, override.punch))
-          if (override.mode !== r.mode || !punch) {
+          const slot = windows ? override.node - 4 : override.node
+          if (override.mode !== r.mode || !punch || slot < 0 || slot >= selected.length ||
+              override.segmentKey !== windows?.[Math.floor(slot/2)]?.key) {
             const message = '手工取卡依据已变更，请重新选择或恢复自动取卡'
             issues.push(message)
             sessionMetrics.forEach(/* 将失效的人工取卡提示写入受影响的分段结果。 */ (metric) => metric.issues.push(message))
             continue
           }
-          selected[override.node] = punch
+          selected[slot] = punch
         }
-        const nodePairs =
+        const nodePairs = windows ? windows.map((_,i)=>[2*i,2*i+1]) :
           r.mode === 'four'
             ? [
                 [0, 1],
@@ -177,7 +190,7 @@ export function calculateWorkbench(
               ]
             : [[0, 3]]
         nodePairs.forEach(/* 对每组上下班卡独立处理缺卡、请假豁免和实记时长。 */ ([i, j], segmentIndex) => {
-          const segment = baseSegments[segmentIndex],
+          const segment = spans[segmentIndex],
             required = subtract(segment, cuts)
           if (sessionMetrics[segmentIndex].issues.length) return
           if (!required.length) {
@@ -207,11 +220,12 @@ export function calculateWorkbench(
               )
           )
           if (
-            reused ||
+            reused || (windows && selected.some((p,k)=>p && ((k<i && arrival && p.seconds>=arrival.seconds) ||
+                (k>j && departure && p.seconds<=departure.seconds)))) ||
             (arrival && departure && arrival.seconds >= departure.seconds)
           ) {
             const issue =
-              (r.mode === 'two'
+              (windows ? showTime(segment[0]).slice(0,5)+' 班次' : r.mode === 'two'
                 ? '班次'
                 : segmentIndex === 0
                   ? '上午'
@@ -222,7 +236,7 @@ export function calculateWorkbench(
           }
           if ((!arrival && !waiveIn) || (!departure && !waiveOut)) {
             const issue =
-              (r.mode === 'two'
+              (windows ? showTime(segment[0]).slice(0,5)+' 班次' : r.mode === 'two'
                 ? '班次'
                 : segmentIndex === 0
                   ? '上午'
@@ -329,7 +343,22 @@ export function calculateWorkbench(
       const used = new Set(
         selected.filter(/* 剔除未匹配到卡点的排班节点。 */ (p): p is SourcePunch => !!p).map(/* 以原始证据编号判断哪些打卡已经采用。 */ (p) => p.id)
       )
+      const displayCards = windows ? Array<SourcePunch|null>(4).fill(null) : selected
+      const detailPunches = windows?.map((window,i)=>({key:window.key,parent:window.parent,
+        session:makeSessions([window.span],[sessionMetrics[i]],[selected[2*i],null,null,selected[2*i+1]],absence,rest,issues,active,[[]])[0]}))
+      const totals = windows ? baseSegments.map((_,parent)=>{
+        const indices = windows.map((window,i)=>window.parent===parent?i:-1).filter(i=>i>=0)
+        if (indices.length) {
+          displayCards[2*parent] = selected[2*indices[0]]
+          displayCards[r.mode==='two'?3:2*parent+1] = selected[2*indices.at(-1)!+1]
+        }
+        const parts = indices.map(i=>sessionMetrics[i])
+        return {workedSeconds:parts.reduce((sum,p)=>sum+p.workedSeconds,0),
+          lateSeconds:parts.reduce((sum,p)=>sum+p.lateSeconds,0),earlySeconds:parts.reduce((sum,p)=>sum+p.earlySeconds,0),
+          issues:[...new Set(parts.flatMap(p=>p.issues))]}
+      }) : sessionMetrics
       const result: DayResult = {
+        ...(detailPunches && {datePunches:detailPunches}),
         ...(workspace.roster ? {dayRules:r} : {}),
         employee: employee.id,
         date,
@@ -337,8 +366,8 @@ export function calculateWorkbench(
         workingIntervals: active,
         sessions: makeSessions(
           baseSegments,
-          sessionMetrics,
-          selected,
+          totals,
+          displayCards,
           absence,
           rest,
           issues,
@@ -346,12 +375,12 @@ export function calculateWorkbench(
           restIssues
         ),
         punches: records,
-        selected,
+        selected:displayCards,
         unused: records
           .filter(/* 保留未采用证据，供核对每次打卡。 */ (p) => !used.has(p.id))
           .map(/* 为每张未采用的卡展示与当日规则相符的原因。 */ (p) => ({
             punch: p,
-            reason: unusedPunchReason(p, workspace, selected, active, cuts, notes, calendarRest),
+            reason: windows ? '指定日期分段取卡未采用，可在人工核对中查看原始卡点' : unusedPunchReason(p, workspace, selected, active, cuts, notes, calendarRest),
           })),
         statuses: [...new Set(statuses)],
         issues,

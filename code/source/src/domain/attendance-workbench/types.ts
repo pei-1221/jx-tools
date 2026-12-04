@@ -120,6 +120,7 @@ export type PunchOverride = {
   employee: string
   date: string
   node: number
+  segmentKey?: string
   mode: Rules['mode']
   punch: SourcePunch
   reason: string
@@ -129,6 +130,7 @@ export type PunchAudit = {
   employee: string
   date: string
   node: number
+  segmentKey?: string
   mode: Rules['mode']
   reason: string
   before: SourcePunch | null
@@ -189,6 +191,7 @@ export type SessionResult = {
   earlySeconds: number
 }
 export type DayResult = {
+  datePunches?: {key: string; parent: number; session: SessionResult}[]
   transferCounts?: number[]
   dayRules?: Rules
   sessions: SessionResult[]

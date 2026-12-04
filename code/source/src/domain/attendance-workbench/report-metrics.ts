@@ -64,8 +64,9 @@ export function dayHourMetrics(d: DayResult, w: AttendanceWorkspace) {
   const duty = workSegments(w.rules)
   const expected = calendarRest ? 0 : length(duty)
   const rest = calendarRest ? 0 : length(duty.flatMap(/* 展开 duty 中的每一项，转换各项数据。 */ s => span(d, ['休息日确认']).map(/* 只计算落入当前班段的已确认休息时间。 */ n => intersect(s, n))))
-  const unknown = (d.transferCounts?d.sessions.map(s=>s.scheduled):shiftSegments(w)).reduce(/* 逐班段累加仍缺少充分依据的工时。 */ (sum, s, i) => {
-    if (!d.sessions[i].issues.some(/* 检查是否存在满足“issue不等于“半天天数待确认””的记录。 */ issue => issue !== '半天天数待确认')) return sum
+  const classified = d.datePunches?.map(p=>p.session) ?? d.sessions
+  const unknown = (d.datePunches || d.transferCounts?classified.map(s=>s.scheduled):shiftSegments(w)).reduce(/* 逐班段累加仍缺少充分依据的工时。 */ (sum, s, i) => {
+    if (!classified[i].issues.some(/* 检查是否存在满足“issue不等于“半天天数待确认””的记录。 */ issue => issue !== '半天天数待确认')) return sum
     return sum + length(d.workingIntervals.flatMap(/* 展开 workingIntervals 中的每一项，从原时段中扣除指定区间。 */ a => subtract(intersect(a, s), span(d, absenceTypes))))
   }, 0)
   const absence = d.absenceSeconds - d.leaveSeconds

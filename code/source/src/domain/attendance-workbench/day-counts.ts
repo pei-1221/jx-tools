@@ -2,7 +2,7 @@ import { transferDayCounts } from './shift-transfer.ts'
 import type { AttendanceWorkspace, DayResult } from './types.ts'
 import { isRestDate } from './calendar.ts'
 import { leaveTypes } from './types.ts'
-import { halfDaySegments, shiftSegments } from './day-schedule.ts'
+import { halfDaySegments } from './day-schedule.ts'
 import { intersect, length, seconds } from './time.ts'
 
 export const dayCountHeaders = [
@@ -29,17 +29,19 @@ function baseDayCount(day:DayResult,w:AttendanceWorkspace){
       counts[10] += 0.5
       continue
     }
+    const sessions = (day.datePunches?.map(p=>p.session) ?? day.sessions).filter(session=>
+      active.some(span=>length([intersect(half,intersect(span,session.scheduled))])>0))
     if (expected !== length([half])) {
-      const sessionIndex = shiftSegments(w).findIndex(/* 找到负责核对这个半天打卡的班段，两卡制可由同一班段覆盖全天。 */ (segment) => length([intersect(segment, half)]) > 0)
-      const session = day.sessions[sessionIndex]
-      const [arrival, departure] = session.selected
       const approvedRest = length(day.notes.filter(/* 只采纳明确改变排班的休息确认作为休息证据。 */ (note) => note.type === '休息日确认' && note.confirmSchedule)
         .map(/* 跨越午休或另一半天的休息记录只取与本半天相交的部分。 */ (note) => intersect(half, [seconds(note.start), seconds(note.end)])))
       const otherArrangement = day.notes.some(/* 核对同一半天是否还有休假、外出或旷工，避免同时记为单一出勤。 */ (note) => [...leaveTypes, '外出', '旷工'].includes(note.type) &&
         length([intersect(half, [seconds(note.start), seconds(note.end)])]) > 0)
-      if (approvedRest + expected === length([half]) && !otherArrangement &&
-          !session.issues.some(/* 筛出会阻断出勤判定的实质异常；天数待确认标记由此处单独处理。 */ (issue) => issue !== '半天天数待确认') && arrival && departure &&
-          length(active.map(/* 在员工确有出勤义务的时段内检查真实上下班卡是否覆盖了工作时间。 */ (interval) => intersect(intersect(interval, half), [arrival.seconds, departure.seconds]))) > 0) {
+      if (approvedRest + expected === length([half]) && !otherArrangement && sessions.length &&
+          sessions.every(session=>{
+            const [arrival,departure]=session.selected
+            return !session.issues.some(issue=>issue!=='半天天数待确认') && arrival && departure &&
+              active.some(span=>length([intersect(intersect(span,half),[arrival.seconds,departure.seconds])])>0)
+          })) {
         counts[1] += 0.5
         continue
       }
@@ -68,8 +70,7 @@ function baseDayCount(day:DayResult,w:AttendanceWorkspace){
       }
       continue
     }
-    const sessionIndex = shiftSegments(w).findIndex(/* 取得这个半天对应的打卡班段，沿用已计算的异常。 */ (segment) => length([intersect(segment, half)]) > 0)
-    if (day.sessions[sessionIndex].issues.some(/* 缺卡等实质异常保留待确认，避免把未核实半天计入出勤。 */ (issue) => issue !== '半天天数待确认')) {
+    if (sessions.some(session => session.issues.some(issue => issue !== '半天天数待确认'))) {
       counts[11]++
       pending.push(halfIndex)
     } else {

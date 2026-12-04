@@ -1,3 +1,4 @@
+import { validateSegments, type DateSegment } from './date-segments.ts'
 import { adjustedDay, validateTransfers, type ShiftTransfer } from './shift-transfer.ts'
 import { isRestDate, setCalendarDate } from './calendar.ts'
 import { validateRules } from './rules.ts'
@@ -6,9 +7,9 @@ import type { AttendanceWorkspace, Employee, Rules } from './types.ts'
 
 export type Scope = { by: 'all' | 'department' | 'employee'; value: string }
 export type ShiftGroup = Scope & { rules: Rules }
-export type Adjustment = Scope & { period: 'week' | 'date'; when: string; start?: string; end?: string; rest?: boolean }
+export type Adjustment = Scope & { period: 'week' | 'date'; when: string; segments?: DateSegment[]; start?: string; end?: string; rest?: boolean }
 export type Roster = { transfers?: ShiftTransfer[]; groups: ShiftGroup[]; adjustments: Adjustment[] }
-export type Schedule = { rules: Rules; reason: string; rest: boolean; scheduledRest?: boolean; issue?: string; indices?: number[]; groupIssue?: boolean }
+export type Schedule = { segments?: DateSegment[]; rules: Rules; reason: string; rest: boolean; scheduledRest?: boolean; issue?: string; indices?: number[]; groupIssue?: boolean }
 export const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 export const priorityText = '指定日期 → 每周重复 → 常规工作日。同一层按员工 → 部门 → 全体。'
 
@@ -57,6 +58,10 @@ export function validateRoster(data: Roster) {
   data.groups.forEach(g => validateRules(g.rules))
   for (const a of data.adjustments) {
     if (!(a.period === 'week' ? /^[0-6]$/.test(a.when) : a.period === 'date' && validDate(a.when)) || (a.rest !== undefined && typeof a.rest !== 'boolean')) throw Error('排班生效日期无效。')
+    if (a.segments !== undefined) {
+      if (a.period !== 'date' || a.rest || a.start || a.end) throw Error('仅指定日期的调整班次可以设置分段。')
+      validateSegments(a.segments)
+    }
     for (const time of [a.start, a.end]) if (time !== undefined) seconds(time)
   }
 }
@@ -91,7 +96,10 @@ function resolveBaseSchedule(w: AttendanceWorkspace, person: Employee, date: str
   const weekday = new Date(date + 'T00:00:00Z').getUTCDay()
   const weekly = matching(plan.adjustments, person, a => a.period === 'week' && a.when === String(weekday))
   const daily = matching(plan.adjustments, person, a => a.period === 'date' && a.when === date)
-  const explicitWork = daily.some(x => !x.item.rest)
+  const segments = daily[0]?.item.segments
+  if (daily.some(row => JSON.stringify(row.item.segments) !== JSON.stringify(segments)))
+    return {rules, rest, reason, issue:'同级规则冲突', indices:daily.map(row=>row.index)}
+  const explicitWork = daily.some(x => !x.item.rest && !x.item.segments)
   const layers = [...(!rest || explicitWork ? [weekly] : []), daily].filter(rows => rows.length)
   const fields: { start?: string; end?: string } = {}
   const errors = new Map<string, number[]>()
@@ -104,7 +112,7 @@ function resolveBaseSchedule(w: AttendanceWorkspace, person: Employee, date: str
     if (kinds.size > 1) errors.set('安排', latest)
     else {
       errors.delete('安排')
-      rest = !!first.rest
+      if (!first.segments) rest = !!first.rest
     }
     for (const field of ['start', 'end'] as const) {
       const values = new Set(rows.map(r => r.item[field]).filter((v): v is string => v !== undefined).map(v => showTime(seconds(v)).replace(/^(\d\d:\d\d):00$/, '$1')))
@@ -126,7 +134,10 @@ function resolveBaseSchedule(w: AttendanceWorkspace, person: Employee, date: str
       return { rules, rest, reason, issue: e instanceof Error ? e.message : '班次时间无效', indices: latest }
     }
   }
-  return { rules, rest, scheduledRest: rest && (layers.length > 0 || rules.restDates.includes(date)), reason: rest && !layers.length ? '工作日历 · 休息日' : reason }
+  if (segments && !rest && (seconds(segments[0].start) > seconds(rules.points[0].scheduled) ||
+      seconds(segments.at(-1)!.end) < seconds(rules.points[3].scheduled)))
+    return {rules, rest, reason, issue:'指定日期时段须覆盖原班次 '+rules.points[0].scheduled+'–'+rules.points[3].scheduled, indices:latest}
+  return { rules, ...(segments && {segments}), rest, scheduledRest: rest && (layers.length > 0 || rules.restDates.includes(date)), reason: rest && !layers.length ? '工作日历 · 休息日' : reason }
 }
 /** 人工核对时根据同一排班解析器选取当天实际规则。 */
 export function employeeWorkspace(w: AttendanceWorkspace, employees: Employee[], id: string, date: string) {
