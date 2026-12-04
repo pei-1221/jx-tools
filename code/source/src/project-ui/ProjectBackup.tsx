@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import './backup-files.css'
 import { ToolIcon } from '../ToolIcon'
 import { backupFileLabels, backupHistory, backupSelection } from '../domain/backup-selection'
 import type { ProjectSnapshot, Tool } from '../domain/project'

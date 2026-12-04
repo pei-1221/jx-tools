@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AttendanceSource, AttendanceWorkspace, DayResult } from '../domain/attendance-workbench/types'
+import { matchesPunchNode, selectedPunchAt } from '../domain/attendance-workbench/punch-validation'
 import { changePunchSelection } from '../domain/attendance-workbench/punch-selection'
 import { calculateWorkbench } from '../domain/attendance-workbench/calculate'
 import { hours, showTime } from '../domain/attendance-workbench/time'
@@ -27,7 +28,8 @@ function ExistingPunchSelectionDialog({ source, workspace, day, month, node, bus
   const dialog = useRef<HTMLDialogElement>(null)
   const saving = useRef(false)
   const initial = useRef(workspace)
-  const [selected, setSelected] = useState(day.selected[node]?.id ?? '')
+  const original = selectedPunchAt(day, node)
+  const [selected, setSelected] = useState(original?.id ?? '')
   const [reason, setReason] = useState('')
   const [automatic, setAutomatic] = useState(false)
   const [pending, setPending] = useState(false)
@@ -36,9 +38,9 @@ function ExistingPunchSelectionDialog({ source, workspace, day, month, node, bus
   const employee = source.employees.find(/* 按当天结果中的工号关联员工档案。 */ (e) => e.id === day.employee)
   /** 把卡点秒数转换为界面时间。 */
   const stamp = (value: number) => showTime(value).replace(/:00$/, '')
-  const label = node === 0 || node === 2 ? '上班卡' : '下班卡'
+  const label = node % 2 === 0 ? '上班卡' : '下班卡'
   const hasOverride = (workspace.punchOverrides ?? []).some(/* 匹配同一员工、日期下当前节点或旧模式遗留的人工选择。 */ (p) =>
-    p.employee === day.employee && p.date === day.date && (p.node === node || p.mode !== (day.dayRules??workspace.rules).mode))
+    p.employee === day.employee && p.date === day.date && (p.node === node || p.mode !== (day.dayRules??workspace.rules).mode || !matchesPunchNode(day, p.node, p.segmentKey)))
   const preview = useMemo(/* 在临时工作区试算人工选卡，供保存前核对当天结果。 */ () => {
     if (!automatic && !selected) return { error: '请选择当天采用的卡点。' }
     try {
@@ -47,6 +49,7 @@ function ExistingPunchSelectionDialog({ source, workspace, day, month, node, bus
       return { day: calculateWorkbench(source, month, next).find(/* 按工号和日期关联同一天的计算结果。 */ (d) => d.employee === day.employee && d.date === day.date)! }
     } catch (cause) { return { error: cause instanceof Error ? cause.message : '无法预览' } }
   }, [source, month, workspace, day.employee, day.date, node, automatic, selected])
+  const adopted = preview.day && selectedPunchAt(preview.day, node)
   useEffect(/* 同步组件与外部状态，打开模态窗口。 */ () => {
     const el = dialog.current
     el?.showModal()
@@ -90,7 +93,7 @@ function ExistingPunchSelectionDialog({ source, workspace, day, month, node, bus
           </div>
           {automatic && <p className="punch-auto">恢复该节点的自动取卡</p>}
           {preview.day && <div className="punch-comparison">
-            <div><span>采用卡点</span><span>{day.selected[node] ? stamp(day.selected[node]!.seconds) : '—'}</span><span>→</span><strong>{preview.day.selected[node] ? stamp(preview.day.selected[node]!.seconds) : '—'}</strong></div>
+            <div><span>采用卡点</span><span>{original ? stamp(original.seconds) : '—'}</span><span>→</span><strong>{adopted ? stamp(adopted.seconds) : '—'}</strong></div>
             <div><span>打卡工时</span><span>{hours(day.workedSeconds)}h</span><span>→</span><strong>{hours(preview.day.workedSeconds)}h</strong></div>
           </div>}
           {preview.day && <p className="punch-outcome">{preview.day.pending

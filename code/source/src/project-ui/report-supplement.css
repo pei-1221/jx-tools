@@ -1,0 +1,11 @@
+.project-source-actions button.jx-report-supplement,.project-source-actions .jx-report-manager{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;font-weight:600}
+.project-source-actions button.jx-report-supplement{height:35px;padding:0 15px;border:1px solid #d5e3fa;border-radius:7px;background:#e6efff;color:#244e9e;line-height:1;text-decoration:none}
+.project-source-actions button.jx-report-supplement:hover:not(:disabled){background:#dae7ff;color:#1b438c}
+.project-source-actions button.jx-report-supplement:focus-visible{outline:2px solid #535353;outline-offset:2px}
+.project-source-actions button.jx-report-supplement:disabled{opacity:.55}
+.jx-report-supplement svg,.jx-report-manager svg{width:17px;height:17px;flex:none}
+.jx-report-fields{margin:auto;padding:20px;border:1px solid #d5dfed;border-radius:9px;min-width:min(360px,92vw);max-height:80vh;color:#26394f}
+.jx-report-fields::backdrop{background:#18294150}
+.jx-report-fields h2{margin:0 0 14px;font-size:17px}
+.jx-report-fields label,.jx-report-fields footer{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:10px}
+.jx-report-fields footer{justify-content:flex-end}

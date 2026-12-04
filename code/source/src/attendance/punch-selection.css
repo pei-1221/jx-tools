@@ -1,7 +1,7 @@
 .attendance-punch-dialog {
   position: fixed; inset: 0; margin: auto; width: min(540px, calc(100vw - 32px));
   max-width: none; max-height: calc(100dvh - 40px); overflow: auto; padding: 24px;
-  border: 1px solid var(--jx-border); border-radius: 12px; background: #fff; color: #243b53;
+  border: 1px solid #d8e2f0; border-radius: 12px; background: #fff; color: #243b53;
   box-shadow: 0 18px 50px #172b4d33;
 }
 .attendance-punch-dialog::backdrop { background: #243b534d; }
@@ -11,7 +11,7 @@
 .attendance-punch-dialog .punch-person { margin: 8px 0 24px; color: #66758b; }
 .attendance-punch-dialog fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
 .attendance-punch-dialog legend { margin-bottom: 12px; font-size: 16px; font-weight: 600; }
-.attendance-punch-dialog .punch-options { border: 1px solid var(--jx-border); border-radius: 8px; overflow: auto; max-height: 180px; }
+.attendance-punch-dialog .punch-options { border: 1px solid #d8e2f0; border-radius: 8px; overflow: auto; max-height: 180px; }
 .attendance-punch-dialog .punch-options label { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 12px 16px; margin: 0; color: #243b53; cursor: pointer; }
 .attendance-punch-dialog .punch-options label.chosen { background: #e5efff; }
 .attendance-punch-dialog .punch-options input { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 0; accent-color: #2864ef; }
@@ -33,16 +33,16 @@
 }
 
 .punch-day-result { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: #f0f4fb; border-radius: 8px; padding: 16px 8px; }
-.punch-day-result > div { text-align: center; border-right: 1px solid var(--jx-border); }
+.punch-day-result > div { text-align: center; border-right: 1px solid #d8e2f0; }
 .punch-day-result > div:last-child { border-right: 0; }
 .punch-day-result span { display: block; font-size: 13px; }
 .punch-day-result strong { display: block; color: #2864ef; font-size: 20px; margin-top: 8px; }
 
 .attendance-punch-dialog .attendance-confirm-check { display:flex; flex-direction:row; align-items:center; gap:10px; margin:0 0 20px; font-weight:600; }
 .attendance-confirm-check input, .attendance-confirm-cards input, .attendance-bulk-confirm input[type=checkbox] { width:18px; height:18px; min-height:0; margin:0; padding:0; accent-color:#2864ef; }
-.attendance-confirm-cards { overflow:auto; border:1px solid var(--jx-border); border-radius:8px; margin-bottom:16px; max-height:260px; }
+.attendance-confirm-cards { overflow:auto; border:1px solid #d8e2f0; border-radius:8px; margin-bottom:16px; max-height:260px; }
 .attendance-confirm-cards table { width:100%; border-collapse:collapse; font-size:13px; }
-.attendance-confirm-cards :is(th, td) { padding:10px 8px; text-align:center; border-bottom:1px solid var(--jx-border); }
+.attendance-confirm-cards :is(th, td) { padding:10px 8px; text-align:center; border-bottom:1px solid #e5ebf5; }
 .attendance-confirm-cards th { background:#f0f4fa; }
 .attendance-confirm-cards tr.chosen { background:#e5efff; }
 .attendance-confirm-cards small { color:#718096; }

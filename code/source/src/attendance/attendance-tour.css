@@ -1,7 +1,7 @@
 .attendance-tour-layer { position:fixed; inset:0; z-index:10000; pointer-events:none; }
 .attendance-tour-shade { position:fixed; background:rgb(30 45 66 / 44%); pointer-events:auto; }
-.attendance-tour-focus { position:fixed; border:2px solid var(--jx-focus); border-radius:10px; box-shadow:0 0 0 3px rgb(83 83 83 / 14%); pointer-events:none; }
-.attendance-tour-layer .attendance-tour-card { position:fixed; box-sizing:border-box; width:min(460px, calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:20px; border:1px solid var(--jx-border); border-radius:10px; background:#fff; color:#1d2a41; box-shadow:0 10px 32px rgb(18 34 60 / 24%); pointer-events:auto; font-size:14px; line-height:1.65; outline:none; }
+.attendance-tour-focus { position:fixed; border:2px solid #83a4ff; border-radius:10px; box-shadow:0 0 0 3px rgb(75 117 255 / 18%); pointer-events:none; }
+.attendance-tour-layer .attendance-tour-card { position:fixed; box-sizing:border-box; width:min(460px, calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; padding:20px; border:1px solid #dce4f1; border-radius:10px; background:#fff; color:#1d2a41; box-shadow:0 10px 32px rgb(18 34 60 / 24%); pointer-events:auto; font-size:14px; line-height:1.65; outline:none; }
 .attendance-tour-top { display:flex; justify-content:space-between; align-items:center; color:#647b9f; font-size:13px; }
 .attendance-tour-layer .attendance-tour-top button { border:0; background:transparent; color:#647b9f; font-size:22px; padding:0 5px; min-height:28px; }
 .attendance-tour-layer .attendance-tour-card h2 { margin:10px 0 8px; font-size:18px; line-height:1.4; color:#1d2a41; }
@@ -12,7 +12,7 @@
 @media(max-width:480px) { .attendance-tour-layer .attendance-tour-card { padding:16px; } }
 @media print { .attendance-tour-layer { display:none !important; } }
 
-.attendance-tour-arrow { position:fixed; width:12px; height:12px; transform:rotate(45deg); background:#fff; border-top:1px solid var(--jx-border); border-left:1px solid var(--jx-border); z-index:1; }
+.attendance-tour-arrow { position:fixed; width:12px; height:12px; transform:rotate(45deg); background:#fff; border-top:1px solid #dce4f1; border-left:1px solid #dce4f1; z-index:1; }
 
 /* 清洗时可直接操作表头、条件或预览结果。 */
 .cleaning-tour .attendance-tour-shade,.cleaning-tour .attendance-tour-arrow { pointer-events:none; }

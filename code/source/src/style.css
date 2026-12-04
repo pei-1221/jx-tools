@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@import './cleaning/dropdown-buttons.css';
 
 :root {
   --jx-light: #edf3ff;
@@ -73,13 +72,13 @@ p {
 }
 .card {
   background: #fff;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #e2e8f0;
   border-radius: 10px;
   padding: 23px;
   min-width: 0;
 }
 .pill {
-  border: 1px solid var(--jx-border);
+  border: 1px solid #e3e9f1;
   border-radius: 4px;
   padding: 3px 7px;
 }
@@ -100,7 +99,7 @@ select {
   max-width: 100%;
   background: #fff;
   color: #33415a;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #d9e1eb;
   border-radius: 6px;
 }
 input[type='file'] {
@@ -119,10 +118,10 @@ input::file-selector-button {
   cursor: pointer;
 }
 button {
-  background: var(--jx-primary);
+  background: #3867d6;
   color: #fff;
   padding: 9px 14px;
-  border: 1px solid transparent;
+  border: 1px solid #3867d6;
   border-radius: 6px;
   font: inherit;
   font-size: 12px;
@@ -130,8 +129,8 @@ button {
   cursor: pointer;
   line-height: 1.5;
 }
-button:where(:hover:not(:disabled)) {
-  background: var(--jx-primary-hover);
+button:hover:not(:disabled) {
+  background: #2c55b5;
 }
 button:disabled {
   color: #9ba8bc;
@@ -141,12 +140,11 @@ button:disabled {
 }
 button.secondary {
   background: #fff;
-  border-color: var(--jx-border);
+  border-color: #dce4ef;
   color: #677c9e;
 }
 button.secondary:hover:not(:disabled) {
-  background: var(--jx-light);
-  color: var(--jx-light-text);
+  background: #edf3ff;
 }
 button.secondary:disabled {
   color: #b2bdcc;
@@ -156,12 +154,12 @@ button span {
   margin-left: 10px;
 }
 :focus-visible {
-  outline: 2px solid var(--jx-focus);
+  outline: 3px solid #7fa6f1;
   outline-offset: 3px;
 }
 .backup-panel {
   margin-top: 18px;
-  border-top: 1px solid var(--jx-border);
+  border-top: 1px solid #edf1f6;
   padding-top: 15px;
   font-size: 12px;
   color: #8290a4;
@@ -191,7 +189,7 @@ summary {
   margin-block: 12px;
 }
 .cleaning-controls {
-  border-top: 1px solid var(--jx-border);
+  border-top: 1px solid #edf1f6;
   margin-top: 20px;
   padding-top: 20px;
 }
@@ -241,7 +239,7 @@ summary {
   font-size: 36px;
   font-weight: 300;
   color: #91aad7;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #e3ebf8;
   background: #f5f8fe;
   border-radius: 16px;
   margin-bottom: 20px;
@@ -269,7 +267,7 @@ summary {
   align-items: center;
   justify-content: center;
   text-align: center;
-  border-top: 1px solid var(--jx-border);
+  border-top: 1px solid #edf1f7;
   margin-top: 22px;
 }
 .metric-row {
@@ -278,7 +276,7 @@ summary {
   gap: 20px;
   padding: 19px 22px;
   background: #f7f9fd;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #eaf0f8;
   border-radius: 8px;
   margin-block: 20px;
 }
@@ -314,7 +312,7 @@ summary {
 .table-scroll {
   overflow: auto;
   width: 100%;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #e2e8f1;
   border-radius: 7px;
   max-height: 65vh;
 }
@@ -330,7 +328,7 @@ td {
   padding: 14px 18px;
   text-align: left;
   white-space: pre;
-  border-bottom: 1px solid var(--jx-border);
+  border-bottom: 1px solid #edf1f6;
 }
 th {
   position: sticky;
@@ -494,7 +492,7 @@ canvas {
 }
 
 .transfer-panel {
-  border-top: 1px solid var(--jx-border);
+  border-top: 1px solid #edf1f6;
   margin-top: 20px;
   padding-top: 20px;
 }
@@ -550,13 +548,13 @@ canvas {
   gap: 12px;
   padding: 13px 10px;
   background: #fff;
-  border-color: var(--jx-border);
+  border-color: #dfe7f4;
   color: #667b9c;
 }
 .attendance-steps button.selected {
-  background: var(--jx-light);
-  color: var(--jx-light-text);
-  border-color: var(--jx-border);
+  background: #e7efff;
+  color: #2257d5;
+  border-color: #b4c9f5;
 }
 .attendance-steps b {
   border: 1px solid currentColor;
@@ -568,7 +566,7 @@ canvas {
 .attendance-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border: 1px solid var(--jx-border);
+  border: 1px solid #e1e8f4;
   border-radius: 10px;
   background: #fff;
   padding: 18px 20px;
@@ -602,7 +600,7 @@ canvas {
 .attendance-tabs {
   display: flex;
   gap: 8px;
-  border-bottom: 1px solid var(--jx-border);
+  border-bottom: 1px solid #e8edf5;
   padding-bottom: 12px;
 }
 .attendance-tabs button {
@@ -611,9 +609,9 @@ canvas {
   border-color: transparent;
 }
 .attendance-tabs button.selected {
-  color: var(--jx-light-text);
-  border-color: var(--jx-border);
-  background: var(--jx-light);
+  color: #245ce0;
+  border-color: #baccf3;
+  background: #eef3ff;
 }
 .monthly-scroll {
   max-height: 540px;
@@ -704,7 +702,7 @@ canvas {
   align-items: center;
   gap: 15px;
   background: #fff;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #e1e8f2;
   border-radius: 8px;
   padding: 12px 16px;
   font-size: 12px;
@@ -738,7 +736,7 @@ canvas {
 }
 .punch-list span {
   padding: 4px 7px;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #dce5f1;
   border-radius: 5px;
   font-size: 12px;
 }
@@ -749,7 +747,7 @@ canvas {
 .selected-punches > div {
   display: flex;
   justify-content: space-between;
-  border-bottom: 1px solid var(--jx-border);
+  border-bottom: 1px solid #edf1f6;
   padding: 8px 0;
 }
 .selected-punches dd {
@@ -757,7 +755,7 @@ canvas {
   font-variant-numeric: tabular-nums;
 }
 .records-panel {
-  border-top: 1px solid var(--jx-border);
+  border-top: 1px solid #e4ebf4;
   margin-top: 16px;
   padding-top: 12px;
 }
@@ -776,7 +774,7 @@ textarea {
   padding: 9px;
   color: #33415a;
   background: #fff;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #d9e1eb;
   border-radius: 6px;
   width: 100%;
   min-height: 75px;
@@ -790,7 +788,7 @@ textarea {
 }
 .record-item {
   padding: 10px 0;
-  border-bottom: 1px solid var(--jx-border);
+  border-bottom: 1px solid #e6ebf4;
   font-size: 12px;
 }
 .issue-list {
@@ -809,7 +807,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #dce5f1;
   padding: 8px 18px;
   background: #fff;
   border-radius: 10px;
@@ -825,7 +823,7 @@ textarea {
   gap: 14px;
 }
 .rule-node {
-  border: 1px solid var(--jx-border);
+  border: 1px solid #e2e9f3;
   border-radius: 8px;
   padding: 15px;
 }
@@ -873,12 +871,12 @@ textarea {
   margin-top: 22px;
 }
 .cleaning-rule-panel {
-  border-right: 1px solid var(--jx-border);
+  border-right: 1px solid #e5ebf4;
   padding-right: 22px;
 }
 .manual-correction-fields {
   background: #f1f6ff;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #c5d7f5;
   border-radius: 8px;
   margin-bottom: 12px;
   padding: 12px;
@@ -931,7 +929,7 @@ textarea {
 .cleaning-steps li {
   color: #7e8b9f;
   background: #f4f6fa;
-  border: 1px solid var(--jx-border);
+  border: 1px solid #e6ebf3;
   padding: 8px 14px;
   border-radius: 5px;
   font-size: 12px;
@@ -939,7 +937,7 @@ textarea {
 .cleaning-steps li.active {
   color: #245acf;
   background: #eaf1ff;
-  border-color: var(--jx-border);
+  border-color: #bbcff6;
 }
 @media (max-width: 850px) {
   .cleaning-work-grid {
@@ -947,7 +945,7 @@ textarea {
   }
   .cleaning-rule-panel {
     border-right: 0;
-    border-bottom: 1px solid var(--jx-border);
+    border-bottom: 1px solid #e5ebf4;
     padding: 0 0 20px;
   }
 }
@@ -990,10 +988,4 @@ textarea {
     position: static;
     max-height: none;
   }
-}
-
-/* 选中标记独立于悬停底色，移到相邻项时仍能识别当前项。 */
-:where(button.selected,button.active,button[aria-pressed="true"],button[aria-current="page"],a[aria-current="page"],.top-control[data-active]) {
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
 }

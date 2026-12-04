@@ -1,0 +1,19 @@
+.statistics-handbook p { white-space:pre-line;line-height:1.85 }
+.statistics-handbook .statistics-step { margin:0 0 34px }
+.statistics-handbook .statistics-step.option { margin-top:-10px }
+.statistics-handbook .statistics-step :is(h3,h4,h5) { margin:0 0 6px;font-size:18px;line-height:1.5 }
+.statistics-handbook .statistics-step h5 { font-size:16px }
+.statistics-handbook .statistics-step p { margin:6px 0 14px }
+.statistics-handbook .attendance-help-image img { display:block;width:100%;height:auto }
+.statistics-handbook .statistics-group-title { color:#32527b;font-size:21px;margin:0 0 14px;scroll-margin-top:12px }
+.statistics-group-links { display:flex;gap:4px 16px;flex-wrap:wrap;margin:0 0 20px }
+.statistics-group-links button { background:transparent;border:0;box-shadow:none;color:#285798;padding:2px;min-height:30px }
+.statistics-guide-tools { margin:8px 0 18px }
+.statistics-guide-tools a { display:inline-block;color:#234f91;text-decoration:none;border:1px solid var(--jx-border);padding:7px 12px;border-radius:6px }
+.statistics-question { padding:0 0 10px }
+.statistics-question summary { cursor:pointer;border:0;padding:10px 0 }
+.statistics-question p { margin:4px 0 12px }
+.attendance-help nav .statistics-nav-category { border:0;font-weight:600 }
+.attendance-help nav .statistics-nav-category summary { border:0;padding:10px 12px }
+.attendance-help nav details.statistics-nav-category button { padding-left:28px }
+.statistics-handbook button,.statistics-handbook a { text-decoration:none }

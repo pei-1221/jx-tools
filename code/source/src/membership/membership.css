@@ -49,7 +49,7 @@
 .member-link:hover:not(:disabled),.member-trial-option a:hover {
   background:var(--jx-light)!important;
   color:var(--jx-light-text)!important;
-  text-decoration:underline;
+  text-decoration:none;
 }
 .member-modules button[aria-pressed=true] {text-decoration:none}
 
@@ -69,7 +69,7 @@ dialog:has(> .order-body) .order-summary p{margin:6px 0 0;color:#495c72;font-siz
 dialog:has(> .order-body) .order-consent input{appearance:auto;width:16px;height:16px;margin:4px 0 0;accent-color:var(--jx-primary, #3867d6)}
 .order-consent label{cursor:pointer}
 dialog:has(> .order-body) button.order-link{display:inline-block;padding:0;border:0;background:transparent;color:#215d9b;font:inherit;line-height:inherit;white-space:nowrap;cursor:pointer}
-.order-link:hover{text-decoration:underline}
+.order-link:hover{text-decoration:none}
 .order-footer{border-top:1px solid #e2e8f0;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px}
 dialog:has(> .order-body) .order-footer p{color:#5c6b7c;font-size:12px;line-height:19px;margin:0}
 .order-buttons{display:flex;justify-content:flex-end;gap:8px;flex-shrink:0}

@@ -1,3 +1,4 @@
+import { scopeNames } from './roster-list'
 import { useState } from 'react'
 import type { Scope } from '../domain/attendance-workbench/roster'
 import type { Employee } from '../domain/attendance-workbench/types'
@@ -29,7 +30,7 @@ export function RuleScopePicker({ scopes, employees, change, panelId, panel, ope
   const triggerId = panelId + '-trigger'
   const names = new Map(employees.map(person => [person.id, person.name + '（' + person.id + '）']))
   const title = (scope: Scope) => scope.by === 'all' ? '全体员工' : scope.by === 'department' ? scope.value : names.get(scope.value) || scope.value
-  const selected = scopes.map(title).join('、') || '选择部门或员工'
+  const selected = scopes.map(scopeNames(employees)).join('、') || '选择部门或员工'
 
   if (!panel) return <div className="jx-scope-field">
     <label htmlFor={triggerId}>适用范围</label>

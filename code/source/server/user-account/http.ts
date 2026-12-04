@@ -14,7 +14,7 @@ const fields: Record<string, readonly string[]> = {
 }
 
 /** 独立的同源账号接口。正式服务使用安全 Cookie，浏览器端取不到会话令牌。 */
-export function accountHttp(service: EmailAccounts, origin: string, legal: LegalTexts, memberEnabled = false) {
+export function accountHttp(service: EmailAccounts, origin: string, legal: LegalTexts, memberEnabled = false, localWindows = false) {
   const secure = origin.startsWith('https://')
   if (new URL(origin).origin !== origin || (!secure && !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))) throw Error('账号服务需要 HTTPS 或本机回环地址')
   const cookieName = secure ? '__Host-jx-user' : 'jx-user-local'
@@ -28,13 +28,18 @@ export function accountHttp(service: EmailAccounts, origin: string, legal: Legal
       const path = (req.url ?? '').split('?')[0]
       const token = (req.headers.cookie ?? '').split(/;\s*/).find(item => item.startsWith(cookieName + '='))?.slice(cookieName.length + 1) ?? ''
       if (req.method === 'GET') {
-        if (path === '/api/account/membership' && memberEnabled && !service.closedMailbox)
-          return send(await service.withMember(token, (store, owner, now) => memberAction(store, owner, now, 'membership')))
+        if (path === '/api/account/membership' && memberEnabled && !service.closedMailbox) {
+          const balance = await service.withMember(token, (store, owner, now) => memberAction(store, owner, now, 'membership'))
+          if (localWindows && 'memberUntil' in balance) {
+            return send({memberUntil: balance.memberUntil, trial: balance.trial, packs: balance.packs})
+          }
+          return send(balance)
+        }
         if (path === '/api/account/session') return send({ user: await service.session(token), version: service.version })
         if (path === '/api/account/terms' || path === '/api/account/privacy') {
           res.setHeader('Content-Type', 'text/html; charset=utf-8')
           res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
-          return res.end(path.endsWith('/terms') ? legalPage(legal.terms, '用户服务协议') : legalPage(legal.privacy, '隐私政策'))
+          return res.end(path.endsWith('/terms') ? legalPage(legal.terms, '用户服务协议', localWindows) : legalPage(legal.privacy, '隐私政策', localWindows))
         }
       }
       const action = path.replace(/^\/api\/account\//, '')

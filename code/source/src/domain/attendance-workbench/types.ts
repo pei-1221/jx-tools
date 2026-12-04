@@ -117,6 +117,7 @@ export type JournalEntry = {
   after?: Supplement
 }
 export type PunchOverride = {
+  segmentKey?: string
   employee: string
   date: string
   node: number
@@ -125,6 +126,7 @@ export type PunchOverride = {
   reason: string
 }
 export type PunchAudit = {
+  segmentKey?: string
   at: string
   employee: string
   date: string
@@ -189,6 +191,7 @@ export type SessionResult = {
   earlySeconds: number
 }
 export type DayResult = {
+  datePunches?: {key: string; parent: number; session: SessionResult}[]
   transferCounts?: number[]
   dayRules?: Rules
   sessions: SessionResult[]

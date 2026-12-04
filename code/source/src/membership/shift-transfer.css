@@ -81,7 +81,7 @@ dialog.roster-dialog.st-transfer-editor,
   border: 0; border-radius: 3px; box-shadow: none; background: transparent; letter-spacing: normal; min-height: 0; cursor: pointer;
 }
 .st-fields button.st-link { color: #315caa; padding: 1px 0; font-size: 13px; font-weight: 600; line-height: 24px; }
-.st-fields button.st-link:hover { text-decoration: underline; }
+.st-fields button.st-link:hover { text-decoration: none; }
 .st-fields button.st-remove { width: 28px; height: 25px; padding: 0; font-size: 17px; font-weight: 400; line-height: 25px; color: #718094; }
 .st-fields button.st-remove-band { position: absolute; right: 1px; width: 16px; height: 26px; padding: 0; color: #727c88; }
 .st-fields .st-remove:hover, .st-fields .st-remove-band:hover { background: #f0f2f5; color: #344257; }

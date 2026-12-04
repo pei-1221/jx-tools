@@ -1,3 +1,4 @@
+import { localGuides } from '../guide/local.ts'
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -23,11 +24,14 @@ const accounts = new EmailAccounts(recordStore(db),secret,'trial-20261125', asyn
 })
 const api = accountHttp(accounts,origin,{
   terms:readFileSync(join(docs,'user-agreement-draft.md'),'utf8'), privacy:readFileSync(join(docs,'privacy-policy-draft.md'),'utf8')
-},true)
+},true,true)
 const mime: Record<string,string> = { '.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.txt':'text/plain' }
+const guidePassword=randomBytes(9).toString('hex')
+const guides=localGuides(state,origin,root,guidePassword)
 createServer((req,res) => {
   if (req.headers.host !== '127.0.0.1:' + port) { res.writeHead(403).end(); return }
   const url = new URL(req.url ?? '/',origin)
+  if(url.pathname.startsWith('/api/guide/')) { void guides(req,res,url);return }
   if (url.pathname.startsWith('/api/account/')) { void api(req,res); return }
   const file = resolve(root,'.' + (url.pathname === '/' ? '/index.html' : url.pathname))
   if (req.method !== 'GET' || !file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404).end(); return }
@@ -38,6 +42,7 @@ createServer((req,res) => {
   process.exitCode = 1
 }).listen(port,'127.0.0.1', () => {
   const url = origin + '/#/cleaning'
+  console.log('使用指南本机后台',origin+'/#/help-admin','账号 editor，密码',guidePassword)
   console.log('本机验收：',url,'  使用 a@example.test 或 b@example.test。验证码显示在此窗口。')
   // 核实服务已监听后再打开浏览器；终端保留地址，方便手动打开。
   if (process.platform === 'win32' && process.argv[5] === '--open-browser' && process.env.SystemRoot) {

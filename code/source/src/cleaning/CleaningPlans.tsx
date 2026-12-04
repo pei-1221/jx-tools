@@ -7,7 +7,6 @@ import type {DataVersion} from '../domain/project'
 import {queryHistory,type Grid,type Query} from './table-query'
 import {portableSteps,previewPrefix,stepDetail,stepName,type RecordedStep,type Choices} from './cleaning-plan-run'
 import { runFreeReuse } from '../membership/claim-reuse'
-import './cleaning-plans.css'
 
 type Props={input:DataVersion;current:Grid;steps:RecordedStep[];sheets:DataVersion[];fileName:string;disabled:boolean;commit:(steps:Query[],grid:Grid)=>Promise<void>;display?:(row:number,column:number,value:Grid['rows'][number][number])=>string|undefined}
 const messageOf=(e:unknown)=> e instanceof Error?e.message:'操作失败，请重试。'

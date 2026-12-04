@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import './data-project-panel.css'
 
 type PanelProps = {
+  reportManager?:boolean
   version: ReactNode
   transfer: ReactNode
   versionActions?: ReactNode
@@ -87,10 +87,10 @@ export function DataProjectPanel(props: PanelProps) {
     action()
   }
   return <>
-    <button type="button" className="secondary jx-data-project-trigger jx-dropdown-button"
+    <button type="button" className={'secondary jx-data-project-trigger jx-dropdown-button'+(props.reportManager?' jx-report-manager':'')}
       ref={trigger} aria-expanded={open} aria-controls={id} disabled={props.disabled}
-      onClick={() => setOpen(value => !value)}>数据与项目</button>
-    {open && <div id={id} ref={panel} className="jx-data-project-panel" role="region" aria-label="数据与项目">
+      onClick={() => setOpen(value => !value)}>{props.reportManager?<><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>项目管理</>:'数据与项目'}</button>
+    {open && <div id={id} ref={panel} className="jx-data-project-panel" role="region" aria-label={props.reportManager?'项目管理':'数据与项目'}>
       <strong>数据版本</strong>
       <div className="jx-data-project-version">
         {props.version}

@@ -32,7 +32,7 @@ export function persistAttendance(
         const source = readAttendanceSource(
           data,
           state.config.month,
-          state.config.mapping
+          state.config.mapping, !!state.workbench?.roster
         )
         const results = calculateWorkbench(
           source,
@@ -96,7 +96,7 @@ export type AttendanceSaveContext = {
   inputId: string
   month: string
 }
-export type AttendanceSaveKind = 'records' | 'symbols'
+export type AttendanceSaveKind = 'records' | 'symbols' | 'roster'
 
 /** Produce one complete snapshot before writing: records and results never diverge. */
 /** 把更新后的考勤工作区写入当前项目，并按模块约定更新计算状态。 */
@@ -118,6 +118,16 @@ export function updateAttendanceWorkspace(
     )
   }
   validateWorkspace(workbench)
+  if (kind === 'roster') {
+    const next = { ...(state.workbench ?? workbench), roster: workbench.roster }
+    return {
+      ...current,
+      lastTool: 'attendance',
+      modules: { ...current.modules, attendance: {
+        ...state, workbench: next, calculated: false, choices: {}, detailId: undefined, summaryId: undefined,
+      } },
+    }
+  }
   if (kind === 'symbols') {
     // Symbol editing cannot overwrite a shift or a concurrent supplement draft.
     const next = {

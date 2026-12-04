@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { adminCall as request, adminConfigured, developmentApi, hasSession, login, logout, prepareImage } from './client'
+import { adminCall as request, adminConfigured, developmentApi, localHelp, hasSession, login, logout, prepareImage } from './client'
 import { addScenarioChapter, builtinHelp } from './builtin'
 import { moveItem, removeArticle, validateHelp, type EditableArticle, type HelpDocument, type HelpRevision, type HelpState } from './model'
 import { guides, guideImage, type Guide } from './guides'
@@ -125,7 +125,7 @@ export function HelpAdmin() {
         setDoc(structuredClone(builtinHelp)); setSaved(JSON.stringify(builtinHelp)); setNote(''); setQuery('')
       })
     }}>退出登录</button>}</header>
-    {developmentApi && <p role="status" className="help-admin-notice">本机验收环境 · 数据仅在本次验收中有效，发布仅供本机查看</p>}
+    {(developmentApi || localHelp) && <p role="status" className="help-admin-notice">本机验收环境 · 数据仅在本次验收中有效，发布仅供本机查看</p>}
     {!adminConfigured && <p className="help-admin-notice">管理员服务尚未接入。配置 CloudBase 身份认证、帮助云函数及安全域名后可登录；离线文件只提供内置帮助。</p>}
     {message && <p role={failed ? 'alert' : 'status'} className={failed ? 'help-admin-error' : 'help-admin-notice'}>{message}</p>}
     {!signedIn ? <form className="help-admin-login" onSubmit={/* 提交表单时，包装异步编辑操作，统一处理等待状态和错误。 */ event => { event.preventDefault(); void run(/* 登录成功后获取可编辑内容，操作结束时清除输入的密码。 */ async () => { try { await login(username, password); await load() } finally { setPassword('') } }) }}>
@@ -135,7 +135,7 @@ export function HelpAdmin() {
     </form> : <>
       <div className="help-admin-toolbar"><div className="guide-tabs" aria-label="选择指南">{(['attendance','cleaning','statistics'] as const).map(/* 按模块显示指南后台切换按钮。 */ id =>
         <button key={id} aria-pressed={guide === id || (id === 'statistics' && guide === 'statisticsTour')} disabled={editing || busy} onClick={/* 打开用户选中的另一份指南。 */ () => { if (id !== guide) void run(/* 读取新模块的发布和草稿状态。 */ () => openModule(id)) }}>{guides[id].name}</button>)}</div>
-        <span role="status" title={publishedId ?? undefined}>{editing ? (dirty ? '有未保存修改' : '编辑中') : showDraft ? '草稿已保存' : publishedId ? '已发布版本' : developmentApi ? '随包指南' : '内置版本'}</span>
+        <span role="status" title={publishedId ?? undefined}>{editing ? (dirty ? '有未保存修改' : '编辑中') : showDraft ? '草稿已保存' : publishedId ? '已发布版本' : (developmentApi || localHelp) ? '随包指南' : '内置版本'}</span>
         <button className="secondary" disabled={editing || busy} onClick={/* 以读者视图预览当前草稿。 */ () => previewGuide({ guide, document: doc, images, article: active })}>预览草稿</button>
         <button disabled={editing || busy || revision === 0} onClick={/* 打开发布确认并预填本次说明。 */ () => { setRelease(!release); if (!note) setNote(name + '使用指南更新') }}>发布</button>
       </div>
