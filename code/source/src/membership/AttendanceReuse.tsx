@@ -2,7 +2,7 @@ import { DateHours } from './DateHours'
 import { RosterPreview, scheduleTime } from './RosterPreview'
 import { RosterDatePanel } from './RosterDatePanel'
 import { DateCollision, type Collision } from './DateCollision'
-import { adjustmentDescription, matchesEmployee, ruleListRows, scopeNames, type RuleRow } from './roster-list'
+import { adjustmentDescription, adjustmentSummary, matchesEmployee, ruleListRows, scopeNames, type RuleRow } from './roster-list'
 import { DateSegments, defaultDepartureLimit } from './DateSegments'
 import { type RosterSegment } from '../domain/attendance-workbench/roster-segments'
 import { ShiftTransferFields, TransferRows } from './ShiftTransferDialog'
@@ -46,6 +46,7 @@ export function AttendanceReuse({ fileName='', draftEditor, onSaveCurrent, inspe
   const [transferReady, setTransferReady] = useState(false)
   const [selectedDates, setSelectedDates] = useState<string[]>(draftEditor?.dates.filter(Boolean)??[])
   const [saveMode, setSaveMode] = useState<'once' | 'update' | 'copy'>('once')
+  const [choice,setChoice] = useState('')
   const [collision,setCollision] = useState<Collision>()
   const [ruleName, setRuleName] = useState('')
   const [datesOpen, setDatesOpen] = useState(false)
@@ -106,6 +107,7 @@ export function AttendanceReuse({ fileName='', draftEditor, onSaveCurrent, inspe
     setCollision(undefined)
     if(draftEditor){draftEditor.close();return}
     resetTransfer()
+    setChoice('')
     setEdit(undefined)
     setScopeOpen(false)
     setDatesOpen(false)
@@ -162,6 +164,7 @@ export function AttendanceReuse({ fileName='', draftEditor, onSaveCurrent, inspe
     await saveTransfer(next)
   }
   function locate(t: Target) {
+    setChoice('')
     resetTransfer()
     setSelectedDates([])
     setDatesOpen(false)
@@ -182,6 +185,7 @@ export function AttendanceReuse({ fileName='', draftEditor, onSaveCurrent, inspe
   }
   async function applyEdit() {
     if (!edit) return
+    if (located && (edit.replace?.length??0)>1 && !choice) throw Error('请选择采用的安排。')
     const { by, value, period, when, start, end, rest, index, replace } = edit
     const next = { ...current }
     const segments = period === 'date' && !rest ? edit.segments : undefined
@@ -259,10 +263,10 @@ export function AttendanceReuse({ fileName='', draftEditor, onSaveCurrent, inspe
     }
     const project = {...workspace, roster:{name:activeName, plan:next}}
     if (inspect) await onApply(project)
-    else onSaveCurrent?.(project)
+    else if (!preview) onSaveCurrent?.(project)
     setPlan(next)
     closeEditor()
-    setManage(!!inspect || preview)
+    setManage(!!inspect || (preview && !located))
     if (preview) { setPrevious(current); setMessage(saveMode==='once'?'仅用于本次':saveMode==='copy'?'已另存为新规则':'已更新原规则') }
 
 
@@ -387,11 +391,11 @@ export function AttendanceReuse({ fileName='', draftEditor, onSaveCurrent, inspe
         setSaved(await reuseTemplates<Saved>(space,'attendance',{name:key,...value?{value}:{},expected:previous}))
         if(value){onSaveCurrent?.({...workspace,roster:{name:key,plan:current}});setName(key)}
       }} confirmDelete={key=>confirmAttendanceAction('删除已保存的方案「'+key+'」？','删除方案','确认删除')}/>}
-    {conflict&&<button className="secondary" onClick={()=>{setPlan(current);showPreview(true)}}>查看排班异常</button>}
+    {conflict&&<button className="secondary" onClick={()=>{setPlan(current);setName(workspace.roster?.name || '当前考勤规则');setPrevious(undefined);setMessage('');showPreview(true)}}>查看排班异常</button>}
     {preview && user && !inspect && <RosterPreview source={source} workspace={workspace} month={month} fileName={fileName} name={name}
       rows={rows} plan={current} previous={previous} dept={dept} selectDept={setDept} receipt={message}
       manage={()=>setManage(true)} edit={()=>startEdit(dept?{by:'department',value:dept}:all,'regular','')}
-      details={setDetail} locate={locate} showIssues={()=>setIssuesOpen(true)} back={()=>showPreview(false)}
+      details={setDetail} locate={locate} showIssues={()=>setIssuesOpen(true)} back={()=>{if(previous)onSaveCurrent?.({...workspace,roster:{name:name||'当前考勤规则',plan:current}});showPreview(false)}}
       apply={()=>void perform(()=>onApply({...workspace,roster:{name:name||'当前考勤规则',plan:current}}))}
       disabled={disabled} busy={busy}/>}
     {hoursDate && <DateHours days={rows} date={hoursDate} close={()=>setHoursDate('')}/>}
@@ -463,17 +467,24 @@ export function AttendanceReuse({ fileName='', draftEditor, onSaveCurrent, inspe
         } else void perform(applyEdit)
       }}><fieldset className="editor-fields" disabled={busy}>
 
-        {located && <p className="roster-warn">{located.employee.department} · {located.employee.name} · {located.employee.id} · {located.date} {located.schedule.issue}</p>}
-
-        {edit.replace && edit.replace.length > 1 && <label>采用的安排
-          <select data-roster-focus aria-label="采用的安排" value={edit.index} onChange={e => openRow(edit.period, Number(e.target.value), edit.replace)}>{edit.replace.map(i => {
-            const a = edit.period === 'regular' ? current.groups[i].rules : current.adjustments[i]
-            return <option key={i} value={i}>{'points' in a ? a.points[0].scheduled + '–' + a.points[3].scheduled : a.rest ? '全天排休' : (a.start || '沿用') + '–' + (a.end || '沿用')}</option>
-          })}</select>
-        </label>}
-
+        {located && <div className="issue-place"><strong>{located.employee.name} · {located.employee.id} · {located.date}</strong><p>{located.schedule.issue}</p>
+          {(edit.replace?.length??0)>1 && <label>采用的安排
+            <select data-roster-focus value={choice} onChange={e=>{
+              const value=e.target.value
+              setChoice(value)
+              if(value) openRow(edit.period,value==='custom'?edit.replace![0]:Number(value),edit.replace)
+            }}><option value="">请选择</option>{edit.replace!.map(i=>{
+              const row=edit.period==='regular'?current.groups[i].rules:current.adjustments[i]
+              return <option key={i} value={i}>{'points' in row?row.points[0].scheduled+'–'+row.points[3].scheduled:adjustmentSummary(row)}</option>
+            })}<option value="custom">自定义时间</option></select></label>}
+        </div>}
         <div className="edit-grid">
-        {showPicker ? <RuleScopePicker {...scopeProps} /> : <label>适用范围<input readOnly value={scopeNames(source.employees)(edit)} /></label>}
+        {showPicker ? <RuleScopePicker {...scopeProps} /> : located ? <label>适用范围
+          <select disabled value={JSON.stringify([edit.by,edit.value])}>
+            <option value={JSON.stringify(['all',''])}>全体员工</option>
+            {[...new Set(source.employees.map(p=>p.department))].filter(Boolean).map(d=><option key={d} value={JSON.stringify(['department',d])}>{d}（部门）</option>)}
+            {source.employees.map(p=><option key={p.id} value={JSON.stringify(['employee',p.id])}>{p.name}（{p.id}）</option>)}
+          </select></label> : <label>适用范围<input readOnly value={scopeNames(source.employees)(edit)} /></label>}
 
         <label>安排方式
           <select disabled={!!draftEditor || edit.index !== undefined || edit.copyIndex !== undefined || !!located || !!transfer?.original || !!transfer?.copyFrom} value={transfer ? 'transfer' : edit.period}
@@ -502,7 +513,7 @@ export function AttendanceReuse({ fileName='', draftEditor, onSaveCurrent, inspe
 
         {edit.period !== 'regular' && <label className="jx-day-arrangement">当天安排
           <select value={edit.enabled === false ? 'inherit' : edit.rest ? 'rest' : 'work'} onChange={e => patch({ enabled:e.target.value!=='inherit',rest:e.target.value==='rest' })}>
-            {showPicker && <option value="inherit">沿用原安排</option>}
+            {(showPicker || located) && <option value="inherit">沿用原安排</option>}
             <option value="work">调整班次</option>
             <option value="rest">排休</option>
           </select>

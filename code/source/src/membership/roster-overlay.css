@@ -29,3 +29,6 @@
 .roster-overlay :where(dialog:not(.st-transfer-editor)) :is(button,a,input,select):focus-visible { outline: 2px solid #535353; outline-offset: 2px; }
 
 .roster-overlay .roster-dialog .move-actions button { padding: 7px 14px; }
+
+.roster-overlay .issue-place { color: #6c4b18; background: #fff9ee; border-color: #ecdbb5; border-radius: 7px; padding: 10px 14px; }
+.roster-overlay .issue-place label { color: #68778d; width: 100%; gap: normal; }

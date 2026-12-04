@@ -11,8 +11,8 @@
 .ar-brand { letter-spacing:.5px; color:#1c2838; white-space:nowrap; font-size:15px; font-weight:750 }
 .ar-brand b { color:#fff; background:#222936; border-radius:7px; padding:5px 6px; font-size:13px }
 .ar-top nav { gap:4px }
-.ar-top nav :is(a,button) { background:0 0; border:0 }
-.ar-top nav [aria-current] { background:var(--light); color:var(--ink) }
+.ar-preview .ar-top nav :is(a,button) { background:0 0; border:0 }
+.ar-preview .ar-top nav [aria-current] { background:var(--light); color:var(--ink) }
 .ar-local { color:var(--muted); margin-left:auto; font-size:13px }
 .ar-local:before,.ar-page.ar-preview .ok i { content:""; background:#3a856b; border-radius:50%; width:7px; height:7px; display:inline-block }
 .ar-page.ar-preview .ar-main { max-width:1296px; margin:auto; padding:28px clamp(16px,3vw,40px) 32px }
